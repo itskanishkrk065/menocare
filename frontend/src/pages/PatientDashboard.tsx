@@ -958,46 +958,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* DEDICATED DESTINATION: SYMPTOMS & FACTORS                    */}
         {/* ============================================================ */}
         {activeTab === 'symptoms_factors' && (
-          <div className="space-y-4">
-            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-lg font-semibold text-charcoal">
-                  Symptoms, Assessments &amp; Quick Relief
-                </h2>
-                <p className="text-xs text-charcoal-muted">
-                  Take a structured Symptom Assessment or use guided breathing exercises anytime.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsMrsOpen(true)}
-                  className="h-9 px-3 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Heart className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
-                  <span>Symptom Assessment</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsBreathingOpen(true)}
-                  className="h-9 px-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Wind className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
-                  <span>Breathing Exercises</span>
-                </button>
-              </div>
-            </div>
-
-            <SymptomsAndFactorsView
-              history={history}
-              userId={user?.id}
-              onOpenCheckIn={() => setIsCheckInOpen(true)}
-              onSelectSymptomForTrend={(code) => {
-                setSelectedSymptomCode(code);
-                setActiveTab('overview');
-              }}
-            />
-          </div>
+          <SymptomsAndFactorsView
+            history={history}
+            userId={user?.id}
+            onOpenCheckIn={() => setIsCheckInOpen(true)}
+            onOpenMrs={() => setIsMrsOpen(true)}
+            onOpenBreathing={() => setIsBreathingOpen(true)}
+            onSelectSymptomForTrend={(code) => {
+              setSelectedSymptomCode(code);
+              setActiveTab('overview');
+            }}
+          />
         )}
 
         {/* Tab 2 & 3: Calendar & Medications (Unified with Segmented Switcher) */}

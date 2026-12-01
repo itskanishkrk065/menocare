@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Flame,
   Coffee,
@@ -6,128 +6,192 @@ import {
   Zap,
   Activity,
   Moon,
-  Sparkles,
+  Droplets,
+  Wind,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
+import {
+  computeFactorPatterns,
+  countRecentHabitDays,
+  type DailyFactorLogsByDate,
+} from './factorCorrelation';
 
 interface TriggerCorrelatorCardProps {
   userId?: string;
+  history?: any[];
 }
 
-export const TriggerCorrelatorCard: React.FC<TriggerCorrelatorCardProps> = ({ userId }) => {
-  const storageKey = `menocare_tracked_factors_${userId || 'default'}`;
+const TRIGGERS = [
+  { id: 'caffeine_late', label: 'Late Caffeine', icon: Coffee },
+  { id: 'alcohol_evening', label: 'Evening Alcohol', icon: Wine },
+  { id: 'spicy_food', label: 'Spicy Meal', icon: Flame },
+  { id: 'stress_high', label: 'High Stress', icon: Zap },
+  { id: 'room_warm', label: 'Warm Room', icon: Moon },
+  { id: 'intense_exercise_late', label: 'Late Workout', icon: Activity },
+];
 
-  const [selectedTriggers, setSelectedTriggers] = useState<string[]>(() => {
+const HABITS = [
+  { id: 'hydration', label: 'Hydration 6+ cups', icon: Droplets },
+  { id: 'movement', label: '20m Walk / Move', icon: Activity },
+  { id: 'wind_down', label: 'Cool & Wind Down', icon: Wind },
+  { id: 'steady_bedtime', label: 'Steady Bedtime', icon: Moon },
+];
+
+export const TriggerCorrelatorCard: React.FC<TriggerCorrelatorCardProps> = ({
+  userId,
+  history = [],
+}) => {
+  const storageKey = `menocare_daily_factors_${userId || 'default'}`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const [logsByDate, setLogsByDate] = useState<DailyFactorLogsByDate>(() => {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
       }
     } catch {
       // ignore storage errors
     }
-    return ['caffeine_late', 'stress_high'];
+    return {};
   });
-  const [isSaved, setIsSaved] = useState(false);
 
-  const TRIGGERS = [
-    { id: 'caffeine_late', label: 'Caffeine after 2 PM', icon: Coffee, desc: 'Can trigger hot flashes or disrupt sleep' },
-    { id: 'alcohol_evening', label: 'Evening Alcohol', icon: Wine, desc: 'May cause night sweats or sleep awakenings' },
-    { id: 'spicy_food', label: 'Spicy or Rich Meal', icon: Flame, desc: 'Can bring on sudden facial flushing' },
-    { id: 'stress_high', label: 'High Daily Stress', icon: Zap, desc: 'Elevates heart rate, tension, and heat spikes' },
-    { id: 'room_warm', label: 'Warm Bedroom (>20°C)', icon: Moon, desc: 'Makes nocturnal sweating more likely' },
-    { id: 'intense_exercise_late', label: 'Late Evening Workout', icon: Activity, desc: 'Keeps core body temperature high near bedtime' },
-  ];
+  const todayLog = logsByDate[todayIso] || { triggers: [], habits: [] };
 
-  const toggleTrigger = (id: string) => {
-    setIsSaved(false);
-    setSelectedTriggers((prev) =>
-      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
-    );
-  };
-
-  const handleSave = () => {
+  const persist = (next: DailyFactorLogsByDate) => {
+    setLogsByDate(next);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(selectedTriggers));
+      localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       // ignore storage errors
     }
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
   };
 
+  const toggleItem = (kind: 'triggers' | 'habits', id: string) => {
+    const current = todayLog[kind] || [];
+    const updatedList = current.includes(id)
+      ? current.filter((x) => x !== id)
+      : [...current, id];
+    persist({
+      ...logsByDate,
+      [todayIso]: {
+        triggers: kind === 'triggers' ? updatedList : todayLog.triggers,
+        habits: kind === 'habits' ? updatedList : todayLog.habits,
+      },
+    });
+  };
+
+  const habitDays7d = useMemo(
+    () => countRecentHabitDays(logsByDate, todayIso, 7),
+    [logsByDate, todayIso]
+  );
+
+  const patterns = useMemo(
+    () => computeFactorPatterns(history, logsByDate),
+    [history, logsByDate]
+  );
+
   return (
-    <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2DBD0]/70 pb-3">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-xl bg-peach-soft text-peach flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-[#C48068]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-serif font-semibold text-charcoal">
-                Factors You Are Tracking
-              </h3>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-ivory text-charcoal-muted border border-[#E2DBD0] font-medium">
-                Observed Influences (Not Direct Causation)
-              </span>
-            </div>
-            <p className="text-xs text-charcoal-muted mt-0.5">
-              Select lifestyle factors you want to observe alongside your symptoms.
-            </p>
-          </div>
+    <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-serif font-semibold text-[var(--text-primary)] flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+          <span>Today&apos;s Factors &amp; Habits</span>
+        </h3>
+        <span className="px-2.5 py-0.5 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] text-[11px] font-semibold">
+          {habitDays7d}/7 days with habits
+        </span>
+      </div>
+
+      {/* Supportive Habits */}
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Supportive Habits Today
         </div>
-
-        <button
-          type="button"
-          onClick={handleSave}
-          className="px-3.5 py-1.5 bg-sage-dark hover:bg-sage text-white rounded-xl text-xs font-semibold transition-colors shadow-warm-sm flex items-center gap-1.5 self-start sm:self-auto"
-        >
-          {isSaved ? <CheckCircle2 className="w-3.5 h-3.5 text-white" /> : null}
-          <span>{isSaved ? 'Saved for Today' : 'Save Tracked Factors'}</span>
-        </button>
-      </div>
-
-      {/* Causality Disclaimer Callout */}
-      <div className="p-3 bg-ivory rounded-xl border border-[#E2DBD0] text-xs text-charcoal-muted leading-relaxed">
-        <span className="font-semibold text-charcoal">How to interpret these: </span>
-        Noticing that a symptom occurred after late coffee or stress is a helpful pattern to discuss with your doctor. An observed association does not necessarily prove one caused the other.
-      </div>
-
-      {/* Trigger Chips Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        {TRIGGERS.map((t) => {
-          const Icon = t.icon;
-          const isSelected = selectedTriggers.includes(t.id);
-
-          return (
-            <div
-              key={t.id}
-              onClick={() => toggleTrigger(t.id)}
-              className={`p-3.5 rounded-xl border cursor-pointer transition-colors flex items-start space-x-3 ${
-                isSelected
-                  ? 'bg-sage-soft border-sage-dark text-charcoal font-medium'
-                  : 'bg-white border-[#E2DBD0] text-charcoal-muted hover:border-sage'
-              }`}
-            >
-              <div
-                className={`p-2 rounded-lg mt-0.5 ${
-                  isSelected ? 'bg-sage-dark text-white' : 'bg-ivory border border-[#E2DBD0] text-charcoal-muted'
+        <div className="grid grid-cols-2 gap-2">
+          {HABITS.map((h) => {
+            const Icon = h.icon;
+            const active = todayLog.habits.includes(h.id);
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => toggleItem('habits', h.id)}
+                aria-pressed={active}
+                className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors ${
+                  active
+                    ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
+                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]/50'
                 }`}
               >
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="flex-1">
-                <div className="font-semibold text-xs flex items-center justify-between text-charcoal">
-                  <span>{t.label}</span>
-                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-sage-dark shrink-0" />}
-                </div>
-                <div className="text-xs text-charcoal-muted mt-1 leading-relaxed text-pretty">{t.desc}</div>
-              </div>
-            </div>
-          );
-        })}
+                <span className="flex items-center gap-2 min-w-0">
+                  <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                  <span className="truncate">{h.label}</span>
+                </span>
+                {active && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Potential Triggers */}
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Triggers Today
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {TRIGGERS.map((t) => {
+            const Icon = t.icon;
+            const active = todayLog.triggers.includes(t.id);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => toggleItem('triggers', t.id)}
+                aria-pressed={active}
+                className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-[var(--blush-fill)] border-[#D98C7A] text-[var(--text-primary)]'
+                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]/50'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t.label}</span>
+                </span>
+                {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#C25D48] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Real Data-Backed Factor–Symptom Patterns */}
+      <div className="p-3 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[var(--text-primary)]">Observed Patterns</span>
+          <span className="text-[10px] text-[var(--text-secondary)]">Association only · Not a diagnosis</span>
+        </div>
+        {patterns.length === 0 ? (
+          <p className="text-xs text-[var(--text-secondary)]">
+            Log factors across 3+ check-in days to see how they align with your symptoms.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {patterns.slice(0, 3).map((p) => (
+              <li key={p.factorId} className="text-xs text-[var(--text-primary)]">
+                <strong>{p.factorLabel}:</strong> {p.symptomLabel} averaged{' '}
+                <span className="font-semibold">{p.avgWithFactor}/4</span> vs{' '}
+                <span>{p.avgWithoutFactor}/4</span> on other days ({p.daysWithFactor}d).
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );
