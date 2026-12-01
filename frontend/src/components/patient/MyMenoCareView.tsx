@@ -1146,6 +1146,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 clearer_focus_borders: false,
                 larger_controls: false,
                 simplify_experience: false,
+                nav_layout: 'horizontal',
+                sidebar_mode: 'expanded',
+                sidebar_collapsed: false,
               };
               setExpSettings(resetExp);
               applyVisualPreferences({ ...DEFAULT_VISUAL_PREFERENCES, experience_settings: resetExp });
@@ -1564,6 +1567,126 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 </label>
               );
             })}
+          </div>
+
+          {/* Navigation Layout & Sidebar Display */}
+          <div className="pt-4 border-t border-[var(--card-border)] space-y-3">
+            <div>
+              <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+                Navigation Layout
+              </h3>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Choose between the top bar or a left sidebar on desktop and tablet. Mobile stays drawer/bottom-nav friendly.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-7 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'horizontal', label: 'Horizontal Top Bar' },
+                      { id: 'vertical', label: 'Vertical Left Sidebar' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = (expSettings.nav_layout || 'horizontal') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setExpSettings({ ...expSettings, nav_layout: opt.id })
+                        }
+                        className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                            : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(expSettings.nav_layout || 'horizontal') === 'vertical' && (
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                      Sidebar display
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'expanded', label: 'Expanded' },
+                          { id: 'compact', label: 'Compact (Icons)' },
+                          { id: 'collapsible', label: 'Collapsible' },
+                        ] as const
+                      ).map((mode) => {
+                        const active = (expSettings.sidebar_mode || 'expanded') === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setExpSettings({
+                                ...expSettings,
+                                sidebar_mode: mode.id,
+                                sidebar_collapsed: mode.id === 'compact',
+                              })
+                            }
+                            className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-medium ${
+                              active
+                                ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--sage-text)] font-semibold'
+                                : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Live Visual Navigation Preview */}
+              <div
+                className="md:col-span-5 rounded-xl p-3 bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2"
+                aria-label="Navigation layout preview"
+              >
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  Preview:{' '}
+                  {(expSettings.nav_layout || 'horizontal') === 'horizontal'
+                    ? 'Horizontal top bar'
+                    : `Vertical sidebar (${expSettings.sidebar_mode || 'expanded'})`}
+                </div>
+                {(expSettings.nav_layout || 'horizontal') === 'horizontal' ? (
+                  <div className="rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] p-2 space-y-2">
+                    <div className="flex gap-1.5 pb-1.5 border-b border-[var(--card-border)]">
+                      <span className="h-2.5 w-10 rounded bg-[var(--primary)]" />
+                      <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
+                      <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
+                    </div>
+                    <div className="h-10 rounded bg-[var(--sage-fill)]/60" />
+                  </div>
+                ) : (
+                  <div className="rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] p-2 flex gap-2">
+                    <div
+                      className={`rounded bg-[var(--sage-fill)]/70 p-1.5 flex flex-col gap-1.5 ${
+                        expSettings.sidebar_mode === 'compact' ? 'w-6 items-center' : 'w-16'
+                      }`}
+                    >
+                      <span className="h-2 w-full rounded bg-[var(--primary)]" />
+                      <span className="h-2 w-full rounded bg-[var(--card-border)]" />
+                      <span className="h-2 w-full rounded bg-[var(--card-border)]" />
+                    </div>
+                    <div className="flex-1 h-12 rounded bg-[var(--page-bg)]" />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

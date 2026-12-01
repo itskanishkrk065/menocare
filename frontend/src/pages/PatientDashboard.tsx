@@ -602,74 +602,175 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         </div>
       )}
 
-      {/* Desktop Top Subnav — Consolidated 5 Clear Destinations */}
-      <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[#E2DBD0] sticky top-16 z-30">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
-            <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
-              {[
-                { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
-                { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
-                { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
-                { id: 'telehealth', label: 'Care & Visits', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: 0 },
-                { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
-                { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
-                { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
-              ]
-                .filter((tab) => {
-                  if (tab.id === 'overview' || tab.id === 'my_menocare') return true;
-                  const hidden = personalisationProfile?.experience_settings?.hidden_tabs || [];
-                  return !hidden.includes(tab.id);
-                })
-                .map((tab) => {
-                const Icon = tab.icon;
-                const isActive = tab.activeWhen.includes(activeTab);
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id as any)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
-                      isActive
-                        ? 'bg-sage-soft text-sage-dark border border-sage/30 shadow-warm-sm'
-                        : 'text-charcoal-muted hover:text-charcoal hover:bg-oat-light border border-transparent'
-                    }`}
-                  >
-                    <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-sage-dark' : 'text-charcoal-light'}`} />
-                    <span>{tab.label}</span>
-                    {tab.badgeCount > 0 && (
-                      <span
-                        className={`ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold ${
-                          isActive
-                            ? 'bg-sage-dark text-white'
-                            : 'bg-sage/20 text-sage-dark'
-                        }`}
+      {/* Navigation & Main Content Wrapper (Shared Custom Navigation Config) */}
+      {(() => {
+        const expSettings = personalisationProfile?.experience_settings;
+        const navLayout = expSettings?.nav_layout || 'horizontal';
+        const sidebarMode = expSettings?.sidebar_mode || 'expanded';
+        const isSidebarCompact =
+          sidebarMode === 'compact' ||
+          (sidebarMode === 'collapsible' && Boolean(expSettings?.sidebar_collapsed));
+
+        const visibleNavTabs = [
+          { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
+          { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
+          { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
+          { id: 'telehealth', label: 'Care & Visits', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: 0 },
+          { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
+          { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
+          { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
+        ].filter((tab) => {
+          if (tab.id === 'overview' || tab.id === 'my_menocare') return true;
+          const hidden = expSettings?.hidden_tabs || [];
+          return !hidden.includes(tab.id);
+        });
+
+        const handleToggleSidebarCollapse = async () => {
+          if (!expSettings) return;
+          const nextExp = { ...expSettings, sidebar_collapsed: !expSettings.sidebar_collapsed };
+          try {
+            const updated = await api.updatePersonalisation({ experience_settings: nextExp });
+            applyPersonalisation(updated);
+          } catch {
+            // non-blocking
+          }
+        };
+
+        return (
+          <>
+            {navLayout === 'horizontal' && (
+              <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[#E2DBD0] sticky top-16 z-30">
+                <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+                  <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
+                    <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
+                      {visibleNavTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = tab.activeWhen.includes(activeTab);
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActiveTab(tab.id as any)}
+                            aria-current={isActive ? 'page' : undefined}
+                            className={`min-h-[40px] flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
+                              isActive
+                                ? 'bg-sage-soft text-sage-dark border border-sage/30 shadow-warm-sm'
+                                : 'text-charcoal-muted hover:text-charcoal hover:bg-oat-light border border-transparent'
+                            }`}
+                          >
+                            <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-sage-dark' : 'text-charcoal-light'}`} aria-hidden="true" />
+                            <span>{tab.label}</span>
+                            {tab.badgeCount > 0 && (
+                              <span
+                                className={`ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold ${
+                                  isActive
+                                    ? 'bg-sage-dark text-white'
+                                    : 'bg-sage/20 text-sage-dark'
+                                }`}
+                              >
+                                {tab.badgeCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </nav>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setIsReportPreviewOpen(true)}
+                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[#E2DBD0] transition-all"
                       >
-                        {tab.badgeCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
+                        <FileText className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
+                        <span>Clinician Report</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsReportPreviewOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[#E2DBD0] transition-all"
+            <div className={navLayout === 'vertical' ? 'max-w-[1440px] mx-auto md:flex md:items-start md:gap-6 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6' : ''}>
+              {navLayout === 'vertical' && (
+                <aside
+                  aria-label="Patient Portal Sidebar"
+                  className={`hidden md:flex flex-col shrink-0 sticky top-20 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] p-2.5 space-y-2 transition-all ${
+                    isSidebarCompact ? 'w-[72px]' : 'w-60'
+                  }`}
+                >
+                  {sidebarMode === 'collapsible' && (
+                    <button
+                      type="button"
+                      onClick={handleToggleSidebarCollapse}
+                      aria-label={isSidebarCompact ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
+                      className="min-h-[40px] px-2.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center gap-1.5"
+                    >
+                      <ChevronRight
+                        className={`w-4 h-4 transition-transform ${isSidebarCompact ? '' : 'rotate-180'}`}
+                        aria-hidden="true"
+                      />
+                      {!isSidebarCompact && <span>Collapse</span>}
+                    </button>
+                  )}
+
+                  <nav className="flex flex-col gap-1" aria-label="Patient Portal Navigation">
+                    {visibleNavTabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const isActive = tab.activeWhen.includes(activeTab);
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id as any)}
+                          aria-current={isActive ? 'page' : undefined}
+                          aria-label={tab.label}
+                          title={isSidebarCompact ? tab.label : undefined}
+                          className={`min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border-l-4 ${
+                            isSidebarCompact ? 'justify-center px-2' : ''
+                          } ${
+                            isActive
+                              ? 'bg-[var(--sage-fill)] text-[var(--sage-text)] border-l-[var(--primary)] border border-[var(--primary)]/30'
+                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--page-bg)] border-l-transparent border border-transparent'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          {!isSidebarCompact && <span className="truncate flex-1 text-left">{tab.label}</span>}
+                          {!isSidebarCompact && tab.badgeCount > 0 && (
+                            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[var(--primary)] text-white">
+                              {tab.badgeCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  <div className="pt-2 border-t border-[var(--card-border)]">
+                    <button
+                      type="button"
+                      onClick={() => setIsReportPreviewOpen(true)}
+                      aria-label="Clinician Report"
+                      title={isSidebarCompact ? 'Clinician Report' : undefined}
+                      className={`w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-[var(--page-bg)] text-[var(--text-primary)] border border-[var(--card-border)] hover:bg-[var(--sage-fill)] ${
+                        isSidebarCompact ? 'justify-center px-2' : ''
+                      }`}
+                    >
+                      <FileText className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+                      {!isSidebarCompact && <span>Clinician Report</span>}
+                    </button>
+                  </div>
+                </aside>
+              )}
+
+              {/* Main Page Body Container (Responsive Desktop / Tablet / Mobile) */}
+              <div
+                className={
+                  navLayout === 'vertical'
+                    ? 'flex-1 min-w-0 space-y-6'
+                    : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
+                }
               >
-                <FileText className="w-3.5 h-3.5 text-sage-dark" />
-                <span>Clinician Report</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Page Body Container (Responsive Desktop / Tablet / Mobile) */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6">
         {/* Mobile Header for Non-Overview Tabs */}
         {activeTab !== 'overview' && (
           <div className="md:hidden flex items-center justify-between pb-3 border-b border-[#E2DBD0]">
@@ -1246,7 +1347,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             }}
           />
         )}
-      </div>
+              </div>
+            </div>
+          </>
+        );
+      })()}
 
       {/* Modals Suite */}
       <InteractiveCheckInModal

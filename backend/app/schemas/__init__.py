@@ -350,6 +350,9 @@ class ExperienceSettingsPayload(BaseModel):
         max_length=12,
     )
     # Custom navigation & learning centre
+    nav_layout: Literal["horizontal", "vertical"] = "horizontal"
+    sidebar_mode: Literal["expanded", "compact", "collapsible"] = "expanded"
+    sidebar_collapsed: bool = False
     pinned_tabs: List[str] = Field(default_factory=list, max_length=10)
     hidden_tabs: List[str] = Field(default_factory=list, max_length=10)
     preferred_topics: List[str] = Field(default_factory=list, max_length=12)

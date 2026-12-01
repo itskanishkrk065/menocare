@@ -85,6 +85,9 @@ export interface ExperienceSettings {
   adaptive_density: AdaptiveDensityLevel;
   share_notes_in_reports: boolean;
   default_report_sections: string[];
+  nav_layout?: 'horizontal' | 'vertical';
+  sidebar_mode?: 'expanded' | 'compact' | 'collapsible';
+  sidebar_collapsed?: boolean;
   pinned_tabs: string[];
   hidden_tabs: string[];
   preferred_topics: string[];
@@ -118,6 +121,9 @@ export const DEFAULT_EXPERIENCE_SETTINGS: ExperienceSettings = {
   adaptive_density: 'more',
   share_notes_in_reports: false,
   default_report_sections: ['summary', 'trends', 'observations', 'medications', 'cycle', 'questions'],
+  nav_layout: 'horizontal',
+  sidebar_mode: 'expanded',
+  sidebar_collapsed: false,
   pinned_tabs: [],
   hidden_tabs: [],
   preferred_topics: [],
