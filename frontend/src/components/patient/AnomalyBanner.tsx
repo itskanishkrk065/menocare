@@ -302,7 +302,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             <button
               type="button"
               onClick={() => setSelectedAlert(isExpanded ? null : primaryAlert)}
-              className="h-10 px-4 rounded-xl bg-[var(--card-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-1.5"
+              className="h-10 px-4 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-1.5"
             >
               <span>Discuss with my doctor</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

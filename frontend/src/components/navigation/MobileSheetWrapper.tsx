@@ -53,7 +53,7 @@ export const MobileSheetWrapper: React.FC<MobileSheetWrapperProps> = ({
 
         {/* Header */}
         <div
-          className={`px-5 py-3.5 border-b border-[var(--card-border)]/70 flex items-center justify-between shrink-0 ${
+          className={`px-5 py-3.5 border-b border-[var(--card-border)] flex items-center justify-between shrink-0 ${
             hideHeaderOnDesktop ? 'md:hidden' : ''
           }`}
         >
@@ -64,7 +64,7 @@ export const MobileSheetWrapper: React.FC<MobileSheetWrapperProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-charcoal-muted hover:text-charcoal hover:bg-oat-light transition-colors min-h-[44px] min-w-[44px]"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-charcoal-muted hover:text-charcoal hover:bg-[var(--surface-hover)] transition-colors min-h-[44px] min-w-[44px]"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />

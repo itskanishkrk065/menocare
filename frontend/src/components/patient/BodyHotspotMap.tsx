@@ -120,7 +120,7 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
               className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
                 selected
                   ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
-                  : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]/50'
+                  : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">

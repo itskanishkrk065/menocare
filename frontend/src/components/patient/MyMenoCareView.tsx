@@ -437,8 +437,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               onClick={() => setActiveSettingsTab(tab.id)}
               className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
                 active
-                  ? 'bg-sage-dark text-white border-sage-dark'
-                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-oat-light'
+                  ? 'bg-[var(--primary)] text-white border-sage-dark'
+                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -457,7 +457,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
             <User className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -471,25 +471,25 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)]">
+          <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
             <span className="text-[11px] text-[var(--text-secondary)] block">Account Name</span>
             <span className="font-semibold text-[var(--text-primary)] mt-0.5 block">
               {profile?.full_name || '—'}
             </span>
           </div>
-          <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)]">
+          <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
             <span className="text-[11px] text-[var(--text-secondary)] block">Email</span>
             <span className="font-semibold text-[var(--text-primary)] mt-0.5 block truncate">
               {profile?.email || '—'}
             </span>
           </div>
-          <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)]">
+          <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
             <span className="text-[11px] text-[var(--text-secondary)] block">Menopause Stage</span>
             <span className="font-semibold text-[var(--text-primary)] mt-0.5 block">
               {(profile?.straw_stage && STAGE_LABELS[profile.straw_stage]) || profile?.straw_stage || '—'}
             </span>
           </div>
-          <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)]">
+          <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
             <span className="text-[11px] text-[var(--text-secondary)] block">Care Team</span>
             <span className="font-semibold text-[var(--text-primary)] mt-0.5 block">
               {profile?.linked_doctor_name ? `Dr. ${profile.linked_doctor_name}` : 'Not linked yet'}
@@ -509,7 +509,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               placeholder={profile?.full_name?.split(' ')[0] || 'How should we greet you?'}
               value={displayNameInput}
               onChange={(e) => setDisplayNameInput(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+              className="w-full h-11 px-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
             />
           </div>
           <div className="flex items-center gap-2.5">
@@ -538,7 +538,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
               <Heart className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -552,7 +552,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="px-3 py-1 rounded-full bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+            <span className="px-3 py-1 rounded-full bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] tabular-nums">
               {priorities.length} of 3 selected
             </span>
             {prioritiesSavedMsg && (
@@ -565,7 +565,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
 
         {priorities.length === 0 && (
-          <div className="p-3.5 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
+          <div className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
             No priorities selected yet. Tap up to three symptom areas below that feel most important to you right now — you can change them at any time.
           </div>
         )}
@@ -597,7 +597,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 className={`text-left p-3.5 rounded-xl border transition-all min-h-[88px] flex flex-col justify-between ${
                   selected
                     ? 'bg-[#E4EFE6] border-[#78A684] shadow-warm-sm'
-                    : 'bg-ivory border-[var(--card-border)] hover:bg-oat-light'
+                    : 'bg-[var(--surface-secondary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -608,7 +608,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                       selected
                         ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                        : 'bg-white border-[var(--card-border)]'
+                        : 'bg-[var(--card-bg)] border-[var(--card-border)]'
                     }`}
                     aria-hidden="true"
                   >
@@ -633,7 +633,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
             <Target className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -660,7 +660,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               return (
                 <div
                   key={sug.title}
-                  className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] flex flex-col justify-between gap-2"
+                  className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col justify-between gap-2"
                 >
                   <div>
                     <div className="text-xs font-semibold text-[var(--text-primary)]">
@@ -686,7 +686,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
 
         {/* Create Goal Form */}
-        <form onSubmit={handleCreateGoal} className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-3">
+        <form onSubmit={handleCreateGoal} className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-3">
           <div className="text-xs font-semibold text-[var(--text-primary)]">
             Create a personal goal
           </div>
@@ -747,7 +747,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
 
         {/* Active & Completed Goals */}
         {goals.length === 0 ? (
-          <div className="p-4 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
+          <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
             You do not have any personal goals yet. Add one above or pick a suggested goal to get started.
           </div>
         ) : (
@@ -761,7 +761,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   {activeGoals.map((goal) => (
                     <div
                       key={goal.id}
-                      className="p-3.5 rounded-xl bg-ivory border border-[var(--card-border)] space-y-2"
+                      className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
                     >
                       {editingGoalId === goal.id ? (
                         <div className="space-y-2.5">
@@ -769,7 +769,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                             type="text"
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
-                            className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                            className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                           />
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input
@@ -777,13 +777,13 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                               placeholder="Optional description"
                               value={editDescription}
                               onChange={(e) => setEditDescription(e.target.value)}
-                              className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                              className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                             />
                             <input
                               type="date"
                               value={editReviewDate}
                               onChange={(e) => setEditReviewDate(e.target.value)}
-                              className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                              className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
@@ -862,7 +862,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   {completedGoals.map((goal) => (
                     <div
                       key={goal.id}
-                      className="p-3 rounded-xl bg-ivory/60 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-[var(--text-secondary)] line-through">
@@ -908,7 +908,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
             <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -943,7 +943,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     className={`p-3 rounded-xl border text-left transition-colors ${
                       explanationStyle === opt.value
                         ? 'bg-[#E4EFE6] border-[#78A684]'
-                        : 'bg-ivory border-[var(--card-border)] hover:bg-oat-light'
+                        : 'bg-[var(--surface-secondary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
                     <div className="text-xs font-semibold text-[var(--text-primary)]">{opt.label}</div>
@@ -968,7 +968,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                       defaultPeriod === days
                         ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)] hover:bg-oat-light'
+                        : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
                     {days} days
@@ -986,7 +986,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 id="language-select"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
               >
                 <option value="en">English (Supported)</option>
               </select>
@@ -1032,8 +1032,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                       key={key}
                       className={`flex items-center justify-between px-3 py-2 rounded-xl border ${
                         isHidden
-                          ? 'bg-ivory/50 border-[var(--card-border)] opacity-70'
-                          : 'bg-ivory border-[var(--card-border)]'
+                          ? 'bg-[var(--surface-secondary)] border-[var(--card-border)] opacity-70'
+                          : 'bg-[var(--surface-secondary)] border-[var(--card-border)]'
                       }`}
                     >
                       <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
@@ -1078,7 +1078,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
 
           {/* Weekly reflection preference (Phase 3) */}
-          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-ivory border border-[var(--card-border)] cursor-pointer">
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] cursor-pointer">
             <input
               type="checkbox"
               checked={weeklyReflectionsEnabled}
@@ -1152,7 +1152,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
               <Palette className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -1242,7 +1242,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     appearanceMode === opt.value
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
                   {opt.label}
@@ -1278,7 +1278,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     className={`p-3 rounded-xl border text-left transition-all space-y-2 ${
                       selected
                         ? 'border-[var(--primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--primary)]'
-                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:border-[var(--primary)]/50'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:border-[var(--primary)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -1337,7 +1337,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     textScale === opt.value
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
                   {opt.label}
@@ -1375,7 +1375,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     displayDensity === opt.value
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
                   {opt.label}
@@ -1413,7 +1413,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     motionPref === opt.value
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
                   {opt.label}
@@ -1787,12 +1787,12 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                       <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
                       <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
                     </div>
-                    <div className="h-10 rounded bg-[var(--sage-fill)]/60" />
+                    <div className="h-10 rounded bg-[var(--accent-soft)]" />
                   </div>
                 ) : (
                   <div className="rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] p-2 flex gap-2">
                     <div
-                      className={`rounded bg-[var(--sage-fill)]/70 p-1.5 flex flex-col gap-1.5 ${
+                      className={`rounded bg-[var(--accent-soft)] p-1.5 flex flex-col gap-1.5 ${
                         expSettings.sidebar_mode === 'compact' ? 'w-6 items-center' : 'w-16'
                       }`}
                     >

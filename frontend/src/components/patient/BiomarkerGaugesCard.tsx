@@ -22,7 +22,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
       val: 22.0,
       unit: 'pg/mL',
       status: 'Fluctuating / Low',
-      statusColor: 'text-peach bg-peach-soft border-peach/30',
+      statusColor: 'text-peach bg-[var(--peach-fill)] border-[var(--peach-accent)]',
       normalRange: 'Typical 30-400 pg/mL • Postmenopausal <30 pg/mL',
       pct: 20,
       desc: 'Gradually lower estrogen levels, which can lead to hot flashes and cycle changes.',
@@ -32,7 +32,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
       val: 1.85,
       unit: 'µIU/mL',
       status: 'Normal & Healthy',
-      statusColor: 'text-sage-dark bg-sage-soft border-sage/30',
+      statusColor: 'text-[var(--primary)] bg-[var(--accent-soft)] border-[var(--accent-border)]',
       normalRange: 'Standard healthy range: 0.40 - 4.50 µIU/mL',
       pct: 45,
       desc: 'Confirms that your thyroid is functioning properly and not the cause of fatigue.',
@@ -42,7 +42,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
       val: 64.0,
       unit: 'ng/mL',
       status: 'Healthy Iron Level',
-      statusColor: 'text-teal-dark bg-teal-soft border-teal/20',
+      statusColor: 'text-[var(--primary)] bg-[var(--accent-soft)] border-[var(--accent-border)]',
       normalRange: 'Adequate range: 30 - 150 ng/mL',
       pct: 55,
       desc: 'Good iron stores help maintain everyday energy and prevent fatigue from heavy periods.',
@@ -51,9 +51,9 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
 
   return (
     <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-5">
-      <div className="flex items-center justify-between border-b border-[var(--card-border)]/70 pb-4">
+      <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-4">
         <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center">
             <FlaskConical className="w-5 h-5" />
           </div>
           <div>
@@ -69,7 +69,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {markers.map((m) => (
-          <div key={m.name} className="p-4 rounded-xl border border-[var(--card-border)] bg-white space-y-3">
+          <div key={m.name} className="p-4 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="font-semibold text-xs text-charcoal">{m.name}</span>
@@ -85,16 +85,16 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
 
             {/* Visual Gauge Bar */}
             <div className="space-y-1.5">
-              <div className="w-full bg-oat-light h-2 rounded-full overflow-hidden">
+              <div className="w-full bg-[var(--surface-hover)] h-2 rounded-full overflow-hidden">
                 <div
-                  className="bg-sage-dark h-full rounded-full transition-all duration-500"
+                  className="bg-[var(--primary)] h-full rounded-full transition-all duration-500"
                   style={{ width: `${m.pct}%` }}
                 />
               </div>
               <div className="text-xs text-charcoal-muted font-medium">{m.normalRange}</div>
             </div>
 
-            <p className="text-xs text-charcoal-muted leading-relaxed pt-2 border-t border-[var(--card-border)]/60 text-pretty">
+            <p className="text-xs text-charcoal-muted leading-relaxed pt-2 border-t border-[var(--card-border)] text-pretty">
               {m.desc}
             </p>
           </div>
@@ -102,8 +102,8 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
       </div>
 
       {/* Differential Science Note */}
-      <div className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs space-y-1.5">
-        <div className="flex items-center gap-1.5 font-semibold text-sage-dark">
+      <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs space-y-1.5">
+        <div className="flex items-center gap-1.5 font-semibold text-[var(--primary)]">
           <Info className="w-4 h-4 text-teal" />
           <span>Why Doctors Evaluate These Biomarkers Together (Differential Analysis)</span>
         </div>

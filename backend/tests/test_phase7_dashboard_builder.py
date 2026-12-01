@@ -146,3 +146,36 @@ async def test_phase7_layout_validation_persistence_and_reset():
 
         # 9. Doctor cannot access patient layout endpoint
         assert (await client.get("/api/v1/patients/dashboard-layout", headers=h_doc)).status_code == 403
+
+        # 10. Custom freeform resize dimensions persist and invalid dimensions are rejected
+        resized_payload = {
+            "version": 1,
+            "layout_mode": "free",
+            "items": [
+                {
+                    **item,
+                    **(
+                        {
+                            "width_units": 8,
+                            "height_units": 16,
+                            "size_preset": "custom",
+                        }
+                        if item["instance_id"] == "sleep_recovery"
+                        else {}
+                    ),
+                }
+                for item in reset.json()["items"]
+            ],
+        }
+        r_resized = await client.put("/api/v1/patients/dashboard-layout", headers=fresh_h, json=resized_payload)
+        assert r_resized.status_code == 200
+        saved_sleep = next(i for i in r_resized.json()["items"] if i["instance_id"] == "sleep_recovery")
+        assert saved_sleep["width_units"] == 8
+        assert saved_sleep["height_units"] == 16
+        assert saved_sleep["size_preset"] == "custom"
+
+        bad_dim = {
+            "version": 1,
+            "items": [{**reset.json()["items"][0], "width_units": -2, "height_units": 999}],
+        }
+        assert (await client.put("/api/v1/patients/dashboard-layout", headers=fresh_h, json=bad_dim)).status_code == 422

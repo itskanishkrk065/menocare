@@ -22,6 +22,9 @@ export interface DashboardLayoutItem {
   component_id: string;
   orientation?: DashboardComponentOrientation;
   size: DashboardComponentSize;
+  width_units?: number;
+  height_units?: number;
+  size_preset?: DashboardComponentSize | 'custom';
   view: DashboardComponentView;
   config: DashboardComponentConfig;
   x?: number;

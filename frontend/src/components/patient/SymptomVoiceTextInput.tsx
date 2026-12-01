@@ -245,11 +245,11 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
   };
 
   return (
-    <div className={`p-4 bg-white rounded-2xl border border-[var(--card-border)] shadow-warm-sm space-y-4 ${className}`}>
+    <div className={`p-4 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-warm-sm space-y-4 ${className}`}>
       {/* Header & Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)]/60 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-3">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+          <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)]">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
@@ -263,13 +263,13 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
         </div>
 
         {/* Input Mode Toggle */}
-        <div className="flex items-center bg-ivory p-1 rounded-xl border border-[var(--card-border)] text-xs">
+        <div className="flex items-center bg-[var(--surface-secondary)] p-1 rounded-xl border border-[var(--card-border)] text-xs">
           <button
             type="button"
             onClick={() => setInputMode('text')}
             className={`px-3 py-1 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
               inputMode === 'text'
-                ? 'bg-white text-charcoal font-bold shadow-warm-sm'
+                ? 'bg-[var(--card-bg)] text-charcoal font-bold shadow-warm-sm'
                 : 'text-charcoal-muted hover:text-charcoal'
             }`}
           >
@@ -281,7 +281,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
             onClick={() => setInputMode('voice')}
             className={`px-3 py-1 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
               inputMode === 'voice'
-                ? 'bg-sage-dark text-cream font-bold shadow-warm-sm'
+                ? 'bg-[var(--primary)] text-cream font-bold shadow-warm-sm'
                 : 'text-charcoal-muted hover:text-charcoal'
             }`}
           >
@@ -293,7 +293,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
 
       {/* Voice Recording Control Bar (When Voice mode is active) */}
       {inputMode === 'voice' && (
-        <div className="p-3.5 bg-ivory rounded-xl border border-[var(--card-border)] flex items-center justify-between gap-3">
+        <div className="p-3.5 bg-[var(--surface-secondary)] rounded-xl border border-[var(--card-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -301,7 +301,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-warm-sm ${
                 isRecording
                   ? 'bg-red-500 text-white animate-pulse'
-                  : 'bg-sage-dark hover:bg-sage text-cream'
+                  : 'bg-[var(--primary)] hover:bg-sage text-cream'
               }`}
             >
               {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -365,7 +365,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
               ? 'Spoken words will appear here. You can edit any transcription typos before analyzing...'
               : 'e.g., I have been waking up soaked in night sweats, feeling anxious in the morning, but no daytime hot flashes.'
           }
-          className="w-full p-3 bg-ivory border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+          className="w-full p-3 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
         />
       </div>
 
@@ -378,7 +378,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
           type="button"
           onClick={handleAnalyze}
           disabled={!inputText.trim() || isAnalyzing}
-          className="px-4 py-2 rounded-xl bg-sage hover:bg-sage-dark text-cream text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-all disabled:opacity-50"
+          className="px-4 py-2 rounded-xl bg-sage hover:bg-[var(--primary)] text-cream text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-all disabled:opacity-50"
         >
           {isAnalyzing ? (
             <>
@@ -396,15 +396,15 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
 
       {/* Classification Candidate Review & Confirmation Panel */}
       {extractionResult && (
-        <div className="p-4 bg-ivory rounded-xl border border-sage/30 space-y-3.5 mt-3 animate-fade-in">
+        <div className="p-4 bg-[var(--surface-secondary)] rounded-xl border border-[var(--accent-border)] space-y-3.5 mt-3 animate-fade-in">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-sage-dark" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />
               <h4 className="text-xs font-bold text-charcoal">
                 Suggested Symptoms (Please Confirm or Adjust)
               </h4>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-charcoal-muted border border-[var(--card-border)]">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[var(--card-bg)] text-charcoal-muted border border-[var(--card-border)]">
               {extractionResult.model_version}
             </span>
           </div>
@@ -430,8 +430,8 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                     key={c.category_code}
                     className={`flex items-start justify-between p-3 rounded-xl border transition-all cursor-pointer ${
                       isChecked
-                        ? 'bg-white border-sage shadow-warm-sm'
-                        : 'bg-cream/40 border-[var(--card-border)] opacity-75'
+                        ? 'bg-[var(--card-bg)] border-sage shadow-warm-sm'
+                        : 'bg-[var(--card-bg)] border-[var(--card-border)] opacity-75'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -444,7 +444,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-charcoal">{c.category_name}</span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-oat-light text-charcoal-muted border border-[var(--card-border)]">
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--surface-hover)] text-charcoal-muted border border-[var(--card-border)]">
                             {c.domain}
                           </span>
                           {c.is_negated && (
@@ -487,7 +487,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                   return (
                     <span
                       key={code}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-soft text-teal-dark text-xs font-semibold border border-teal/20"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] text-xs font-semibold border border-[var(--accent-border)]"
                     >
                       <span>{meta?.name || code}</span>
                       <button
@@ -520,7 +520,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
             <button
               type="button"
               onClick={() => setShowTaxonomyPicker(!showTaxonomyPicker)}
-              className="text-xs text-sage-dark hover:text-charcoal font-semibold flex items-center gap-1 transition-colors"
+              className="text-xs text-[var(--primary)] hover:text-charcoal font-semibold flex items-center gap-1 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add another symptom from MenoCare's 30-category taxonomy</span>
@@ -528,13 +528,13 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
             </button>
 
             {showTaxonomyPicker && (
-              <div className="absolute z-20 mt-2 w-full max-h-60 overflow-y-auto p-2 bg-white rounded-xl border border-[var(--card-border)] shadow-warm-lg space-y-2">
+              <div className="absolute z-20 mt-2 w-full max-h-60 overflow-y-auto p-2 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)] shadow-warm-lg space-y-2">
                 <input
                   type="text"
                   value={searchTaxonomy}
                   onChange={(e) => setSearchTaxonomy(e.target.value)}
                   placeholder="Search taxonomy categories..."
-                  className="w-full px-2.5 py-1.5 bg-ivory border border-[var(--card-border)] rounded-lg text-xs"
+                  className="w-full px-2.5 py-1.5 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg text-xs"
                 />
                 <div className="space-y-1">
                   {allTaxonomy
@@ -549,7 +549,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                         type="button"
                         key={item.code}
                         onClick={() => handleAddManualCategory(item.code)}
-                        className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-sage-soft text-xs text-charcoal flex items-center justify-between"
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--accent-soft)] text-xs text-charcoal flex items-center justify-between"
                       >
                         <span className="font-medium">{item.name}</span>
                         <span className="text-[10px] text-charcoal-muted uppercase">{item.domain}</span>
@@ -561,7 +561,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
           </div>
 
           {/* Final Explicit Confirmation Action */}
-          <div className="pt-2 flex items-center justify-between border-t border-[var(--card-border)]/60">
+          <div className="pt-2 flex items-center justify-between border-t border-[var(--card-border)]">
             <span className="text-[11px] text-charcoal-muted">
               {selectedCodes.size} category{selectedCodes.size === 1 ? '' : 's'} selected for structured clinical record.
             </span>

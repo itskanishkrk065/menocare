@@ -60,7 +60,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         certaintyIndex: '95% Clinical Certainty Index',
         priority: 'red_flag',
         priorityLabel: 'Urgent Review',
-        priorityColor: 'bg-peach-soft text-peach border-peach/30',
+        priorityColor: 'bg-[var(--peach-fill)] text-peach border-[var(--peach-accent)]',
         avatarInitials: 'CD',
         avatarBg: 'bg-[#FFDAD6] text-[#BA1A1A]',
         lastActive: '12m ago',
@@ -98,7 +98,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         priorityLabel: 'In Review',
         priorityColor: 'bg-sand-soft text-[#B07D38] border-sand/40',
         avatarInitials: 'ER',
-        avatarBg: 'bg-peach-soft text-[#B85D51]',
+        avatarBg: 'bg-[var(--peach-fill)] text-[#B85D51]',
         lastActive: '2h ago',
         priorCessationDays: 68,
         bmi: 24.1,
@@ -132,9 +132,9 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         certaintyIndex: '87% Clinical Certainty Index',
         priority: 'in_review',
         priorityLabel: 'Lab Workup',
-        priorityColor: 'bg-teal-soft text-teal-dark border-teal/20',
+        priorityColor: 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)]',
         avatarInitials: 'PK',
-        avatarBg: 'bg-teal-soft text-teal-dark',
+        avatarBg: 'bg-[var(--accent-soft)] text-[var(--primary)]',
         lastActive: '5h ago',
         priorCessationDays: 112,
         bmi: 29.8,
@@ -168,7 +168,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         certaintyIndex: '83% Clinical Certainty Index',
         priority: 'red_flag',
         priorityLabel: 'Urgent Review',
-        priorityColor: 'bg-peach-soft text-peach border-peach/30',
+        priorityColor: 'bg-[var(--peach-fill)] text-peach border-[var(--peach-accent)]',
         avatarInitials: 'SM',
         avatarBg: 'bg-sand-soft text-[#8C6D23]',
         lastActive: '11d ago',
@@ -203,9 +203,9 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         certaintyIndex: '98% Clinical Certainty Index',
         priority: 'stable',
         priorityLabel: 'STABLE',
-        priorityColor: 'bg-sage-soft text-sage-dark border-sage/40',
+        priorityColor: 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)]',
         avatarInitials: 'LT',
-        avatarBg: 'bg-sage-soft text-sage-dark',
+        avatarBg: 'bg-[var(--accent-soft)] text-[var(--primary)]',
         lastActive: '1d ago',
         priorCessationDays: 1420,
         bmi: 25.0,
@@ -246,10 +246,10 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         priorityColor: p.has_high_priority_alerts
           ? 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB]'
           : p.unacknowledged_alerts_count > 0
-          ? 'bg-peach-soft text-[#B85D51] border-peach'
-          : 'bg-sage-soft text-sage-dark border-sage/40',
+          ? 'bg-[var(--peach-fill)] text-[#B85D51] border-peach'
+          : 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)]',
         avatarInitials: p.full_name ? p.full_name.split(' ').map((n: string) => n[0]).join('').slice(0, 2) : 'PT',
-        avatarBg: 'bg-sage-soft text-sage-dark',
+        avatarBg: 'bg-[var(--accent-soft)] text-[var(--primary)]',
         lastActive: 'Today',
         priorCessationDays: 90,
         bmi: 25.5,
@@ -334,15 +334,15 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
       {/* ========================================================================= */}
       <section className="bg-cream rounded-card p-5 border border-outline-variant shadow-warm-md flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-center space-x-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-sage-soft text-sage-dark flex items-center justify-center font-bold shadow-warm-sm border border-sage/30">
-            <Users className="w-5 h-5 text-sage-dark" />
+          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center font-bold shadow-warm-sm border border-[var(--accent-border)]">
+            <Users className="w-5 h-5 text-[var(--primary)]" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <h2 className="font-serif text-xl font-semibold text-charcoal tracking-tight">
                 Categorical Patient Matrix & Clinical Dossier
               </h2>
-              <span className="text-[10px] bg-sage-soft text-sage-dark border border-sage/30 px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider">
+              <span className="text-[10px] bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider">
                 Interactive Split Workspace
               </span>
             </div>
@@ -362,7 +362,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               placeholder="Search name, MRN, symptom..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2 rounded-xl text-xs bg-ivory border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-sage-dark w-full shadow-warm-sm"
+              className="pl-9 pr-4 py-2 rounded-xl text-xs bg-[var(--surface-secondary)] border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-[var(--primary)] w-full shadow-warm-sm"
             />
           </div>
 
@@ -370,7 +370,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           <select
             value={selectedStrawStage}
             onChange={(e) => setSelectedStrawStage(e.target.value)}
-            className="px-3 py-2 rounded-xl text-xs bg-ivory border border-outline-variant text-charcoal font-medium focus:outline-none focus:ring-1 focus:ring-sage-dark shadow-warm-sm"
+            className="px-3 py-2 rounded-xl text-xs bg-[var(--surface-secondary)] border border-outline-variant text-charcoal font-medium focus:outline-none focus:ring-1 focus:ring-[var(--primary)] shadow-warm-sm"
           >
             <option value="ALL">All STRAW+10 Stages</option>
             <option value="-2">STRAW -2 (Early Transition)</option>
@@ -380,7 +380,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           </select>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1 bg-oat rounded-xl p-1 shadow-warm-sm">
+          <div className="flex items-center gap-1 bg-[var(--surface-secondary)] rounded-xl p-1 shadow-warm-sm">
             <button
               onClick={() => setCategoryFilter('all')}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
@@ -406,7 +406,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 categoryFilter === 'in_review'
                   ? 'bg-peach text-charcoal shadow-warm-sm'
-                  : 'text-charcoal-muted hover:bg-peach/30'
+                  : 'text-charcoal-muted hover:bg-[var(--peach-fill)]'
               }`}
             >
               In Review (2)
@@ -415,8 +415,8 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               onClick={() => setCategoryFilter('stable')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 categoryFilter === 'stable'
-                  ? 'bg-sage-dark text-white shadow-warm-sm'
-                  : 'text-charcoal-muted hover:bg-sage/20'
+                  ? 'bg-[var(--primary)] text-white shadow-warm-sm'
+                  : 'text-charcoal-muted hover:bg-[var(--accent-soft)]'
               }`}
             >
               Stable (1)
@@ -434,11 +434,11 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         {/* ----------------------------------------------------------------------- */}
         <div className="lg:col-span-5 flex flex-col max-h-[880px] rounded-3xl bg-cream border border-outline-variant shadow-warm-md overflow-hidden">
           {/* Header row */}
-          <div className="p-4 border-b border-outline-variant bg-ivory/80 flex items-center justify-between">
+          <div className="p-4 border-b border-outline-variant bg-[var(--surface-secondary)] flex items-center justify-between">
             <span className="text-xs font-semibold text-charcoal-muted uppercase tracking-wider">
               Cohort Directory ({filteredPatients.length} Active)
             </span>
-            <span className="text-[11px] text-sage-dark font-mono font-medium">
+            <span className="text-[11px] text-[var(--primary)] font-mono font-medium">
               Click patient to inspect dossier
             </span>
           </div>
@@ -453,8 +453,8 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                   onClick={() => setSelectedPatientId(patient.id)}
                   className={`p-3.5 rounded-2xl cursor-pointer transition-all flex flex-col gap-2.5 ${
                     isSelected
-                      ? 'bg-ivory border-2 border-sage-dark shadow-warm-md'
-                      : 'bg-white/60 hover:bg-ivory/70 border border-outline-variant/70 shadow-warm-sm'
+                      ? 'bg-[var(--surface-secondary)] border-2 border-sage-dark shadow-warm-md'
+                      : 'bg-[var(--card-bg)] hover:bg-[var(--surface-secondary)] border border-[var(--card-border)] shadow-warm-sm'
                   }`}
                 >
                   {/* Top card row: Avatar + Name + Priority Tag */}
@@ -465,7 +465,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="font-serif text-sm font-bold text-charcoal hover:text-sage-dark transition-colors">
+                          <h4 className="font-serif text-sm font-bold text-charcoal hover:text-[var(--primary)] transition-colors">
                             {patient.name}
                           </h4>
                           <span className="text-[11px] text-charcoal-muted font-mono">{patient.mrn}</span>
@@ -482,11 +482,11 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                   </div>
 
                   {/* STRAW Stage + Vitals Strip */}
-                  <div className="flex flex-wrap items-center justify-between text-[11px] text-charcoal-muted pt-1 border-t border-outline-variant/50">
+                  <div className="flex flex-wrap items-center justify-between text-[11px] text-charcoal-muted pt-1 border-t border-[var(--card-border)]">
                     <span className="font-medium text-charcoal">
                       Age {patient.age} • {patient.strawStage}
                     </span>
-                    <span className="font-mono text-sage-dark font-semibold">
+                    <span className="font-mono text-[var(--primary)] font-semibold">
                       Adherence: {patient.adherence}%
                     </span>
                   </div>
@@ -503,7 +503,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                         e.stopPropagation();
                         onSelectPatient(patient.id);
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-sage-dark hover:text-charcoal transition-colors group"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)] hover:text-charcoal transition-colors group"
                     >
                       <span>Full Profile & Timeline</span>
                       <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
@@ -528,7 +528,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           {selectedPatient ? (
             <>
               {/* Dossier Header Banner */}
-              <div className="bg-ivory/80 rounded-2xl p-5 border border-outline-variant flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-warm-sm">
+              <div className="bg-[var(--surface-secondary)] rounded-2xl p-5 border border-outline-variant flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-warm-sm">
                 <div className="flex items-start space-x-4">
                   <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-base shrink-0 border border-outline-variant shadow-warm-sm ${selectedPatient.avatarBg}`}>
                     {selectedPatient.avatarInitials}
@@ -545,14 +545,14 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                     </div>
 
                     <p className="text-xs text-charcoal-muted mt-1">
-                      Age <span className="font-semibold text-charcoal">{selectedPatient.age}</span> · {selectedPatient.strawStage} · <span className="font-semibold text-teal-dark">{selectedPatient.certaintyIndex}</span>
+                      Age <span className="font-semibold text-charcoal">{selectedPatient.age}</span> · {selectedPatient.strawStage} · <span className="font-semibold text-[var(--primary)]">{selectedPatient.certaintyIndex}</span>
                     </p>
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-charcoal-muted mt-2 font-mono">
-                      <span className="px-2 py-0.5 bg-white rounded border border-outline-variant">BMI: {selectedPatient.bmi}</span>
-                      <span className="px-2 py-0.5 bg-white rounded border border-outline-variant">Parity: {selectedPatient.parity}</span>
-                      <span className="px-2 py-0.5 bg-white rounded border border-outline-variant">Cessation: {selectedPatient.priorCessationDays}d</span>
-                      <span className="px-2 py-0.5 bg-white rounded border border-outline-variant">Meds: {selectedPatient.currentMeds}</span>
+                      <span className="px-2 py-0.5 bg-[var(--card-bg)] rounded border border-outline-variant">BMI: {selectedPatient.bmi}</span>
+                      <span className="px-2 py-0.5 bg-[var(--card-bg)] rounded border border-outline-variant">Parity: {selectedPatient.parity}</span>
+                      <span className="px-2 py-0.5 bg-[var(--card-bg)] rounded border border-outline-variant">Cessation: {selectedPatient.priorCessationDays}d</span>
+                      <span className="px-2 py-0.5 bg-[var(--card-bg)] rounded border border-outline-variant">Meds: {selectedPatient.currentMeds}</span>
                     </div>
                   </div>
                 </div>
@@ -561,7 +561,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                 <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 self-start md:self-center">
                   <button
                     onClick={() => onOpenScheduleModal(selectedPatient.id)}
-                    className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 rounded-xl bg-sage-dark hover:bg-sage-dark/90 text-ivory text-xs font-semibold shadow-warm-sm transition-all"
+                    className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary)]/90 text-ivory text-xs font-semibold shadow-warm-sm transition-all"
                   >
                     <Video className="w-3.5 h-3.5" />
                     <span>Launch Telehealth</span>
@@ -578,24 +578,24 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               </div>
 
               {/* 30-Day Telemetric Episode Curve & Vasomotor Index */}
-              <div className="bg-white rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-outline-variant/60 pb-3">
+              <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[var(--card-border)] pb-3">
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-charcoal font-sans flex items-center gap-1.5">
-                      <Activity className="w-4 h-4 text-sage-dark" />
+                      <Activity className="w-4 h-4 text-[var(--primary)]" />
                       30-Day Telemetric Episode Curve & Vasomotor Index
                     </h4>
                     <p className="text-[11px] text-charcoal-muted mt-0.5">
                       Continuous biosensor trajectory correlated with daily patient check-in intensity.
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-peach-soft text-[#B85D51] border border-peach shrink-0">
+                  <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-[var(--peach-fill)] text-[#B85D51] border border-peach shrink-0">
                     MRS Score: {selectedPatient.mrsScore}
                   </span>
                 </div>
 
                 {/* SVG Episode Curve Graphic */}
-                <div className="w-full h-44 bg-ivory/60 rounded-xl p-3 border border-outline-variant relative flex flex-col justify-between">
+                <div className="w-full h-44 bg-[var(--surface-secondary)] rounded-xl p-3 border border-outline-variant relative flex flex-col justify-between">
                   <svg viewBox="0 0 500 120" className="w-full h-full overflow-visible">
                     <defs>
                       <linearGradient id="curveGrad" x1="0" y1="0" x2="0" y2="1">
@@ -638,39 +638,39 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
 
                 {/* 3 Metric Pills under curve */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3 bg-ivory rounded-xl border border-outline-variant text-xs">
+                  <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant text-xs">
                     <span className="text-charcoal-muted uppercase text-[10px] block font-semibold">Hot Flash Trend</span>
                     <span className="font-semibold text-charcoal mt-0.5 block">{selectedPatient.hotFlashTrend}</span>
                   </div>
-                  <div className="p-3 bg-ivory rounded-xl border border-outline-variant text-xs">
+                  <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant text-xs">
                     <span className="text-charcoal-muted uppercase text-[10px] block font-semibold">Bleeding Log</span>
                     <span className="font-semibold text-charcoal mt-0.5 block">{selectedPatient.bleedingTrend}</span>
                   </div>
-                  <div className="p-3 bg-ivory rounded-xl border border-outline-variant text-xs col-span-2 sm:col-span-1">
+                  <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant text-xs col-span-2 sm:col-span-1">
                     <span className="text-charcoal-muted uppercase text-[10px] block font-semibold">Logging Adherence</span>
-                    <span className="font-semibold text-sage-dark mt-0.5 block">{selectedPatient.adherence}% Consistency</span>
+                    <span className="font-semibold text-[var(--primary)] mt-0.5 block">{selectedPatient.adherence}% Consistency</span>
                   </div>
                 </div>
               </div>
 
               {/* Clinical Biomarkers & Lab Analytes Strip */}
-              <div className="bg-white rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
-                <div className="flex items-center justify-between border-b border-outline-variant/60 pb-2">
+              <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-charcoal">
                     Diagnostic Biomarkers & Verified Local Labs
                   </span>
-                  <span className="text-[10px] font-semibold text-sage-dark bg-sage-soft px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold text-[var(--primary)] bg-[var(--accent-soft)] px-2 py-0.5 rounded-full">
                     HL7 / LOINC Verified
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {selectedPatient.biomarkers.map((b, i) => (
-                    <div key={i} className="p-3 bg-ivory rounded-xl border border-outline-variant text-xs">
+                    <div key={i} className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[11px] text-charcoal-muted font-bold">{b.code}</span>
                         <span className={`w-2 h-2 rounded-full ${
-                          b.status === 'critical' ? 'bg-[#BA1A1A]' : b.status === 'elevated' || b.status === 'low' ? 'bg-[#E0AB95]' : 'bg-sage-dark'
+                          b.status === 'critical' ? 'bg-[#BA1A1A]' : b.status === 'elevated' || b.status === 'low' ? 'bg-[#E0AB95]' : 'bg-[var(--primary)]'
                         }`} />
                       </div>
                       <span className="font-serif text-sm font-bold text-charcoal block mt-1">{b.value}</span>
@@ -681,24 +681,24 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               </div>
 
               {/* Recommended Clinical Workup (ACOG / NAMS Guidelines) */}
-              <div className="bg-white rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
-                <div className="flex items-center justify-between border-b border-outline-variant/60 pb-2">
+              <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-                    <Stethoscope className="w-4 h-4 text-sage-dark" />
+                    <Stethoscope className="w-4 h-4 text-[var(--primary)]" />
                     Recommended Clinical Workup Protocol
                   </span>
-                  <span className="text-[10px] font-semibold text-teal-dark bg-teal-soft px-2.5 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold text-[var(--primary)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded-full">
                     ACOG / NAMS 2026
                   </span>
                 </div>
 
                 <div className="space-y-2 text-xs">
                   {selectedPatient.workupRecommendations.map((w, idx) => (
-                    <div key={idx} className="p-3 bg-ivory/80 rounded-xl border border-outline-variant flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-sage-dark shrink-0 mt-0.5" />
+                    <div key={idx} className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
                       <div className="flex-1">
                         <span className="text-charcoal leading-relaxed">{w.text}</span>
-                        <span className="ml-2 font-mono text-[10px] px-1.5 py-0.2 rounded bg-white text-charcoal-muted border border-outline-variant">
+                        <span className="ml-2 font-mono text-[10px] px-1.5 py-0.2 rounded bg-[var(--card-bg)] text-charcoal-muted border border-outline-variant">
                           {w.priority}
                         </span>
                       </div>
@@ -708,10 +708,10 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               </div>
 
               {/* Physician Clinical Notes & Rapid Note Composer */}
-              <div className="bg-white rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
-                <div className="flex items-center justify-between border-b border-outline-variant/60 pb-2">
+              <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-outline-variant shadow-warm-sm space-y-3">
+                <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
                   <span className="text-xs font-bold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-sage-dark" />
+                    <FileText className="w-4 h-4 text-[var(--primary)]" />
                     Attending Clinician SOAP Notes
                   </span>
                   <span className="text-[11px] text-charcoal-muted font-mono">
@@ -719,12 +719,12 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3 bg-ivory rounded-xl border border-outline-variant text-xs text-charcoal-muted leading-relaxed">
+                <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-outline-variant text-xs text-charcoal-muted leading-relaxed">
                   {selectedPatient.clinicianNote}
                 </div>
 
                 {/* Quick Note Input */}
-                <div className="space-y-2 pt-2 border-t border-outline-variant/50">
+                <div className="space-y-2 pt-2 border-t border-[var(--card-border)]">
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -732,19 +732,19 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                       value={quickNote}
                       onChange={(e) => setQuickNote(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handlePostNote()}
-                      className="flex-1 px-3 py-2 rounded-xl text-xs bg-ivory border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-sage-dark"
+                      className="flex-1 px-3 py-2 rounded-xl text-xs bg-[var(--surface-secondary)] border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                     />
                     <button
                       onClick={handlePostNote}
                       disabled={isPostingNote || !quickNote.trim()}
-                      className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-sage-dark/90 disabled:opacity-50 text-ivory text-xs font-semibold shadow-warm-sm transition-all shrink-0 flex items-center gap-1"
+                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary)]/90 disabled:opacity-50 text-ivory text-xs font-semibold shadow-warm-sm transition-all shrink-0 flex items-center gap-1"
                     >
                       <Send className="w-3 h-3" />
                       <span>{isPostingNote ? 'Saving...' : 'Add Note'}</span>
                     </button>
                   </div>
                   {noteSuccess && (
-                    <span className="text-xs text-sage-dark font-medium flex items-center gap-1">
+                    <span className="text-xs text-[var(--primary)] font-medium flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Note successfully recorded to patient EHR.
                     </span>
                   )}
@@ -752,14 +752,14 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               </div>
 
               {/* Dossier Footer Metadata */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-charcoal-muted pt-2 border-t border-outline-variant/60">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-charcoal-muted pt-2 border-t border-[var(--card-border)]">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-sage-dark" />
+                  <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
                   Interactive Split-Screen Clinical Matrix v3.4 • STRAW+10 Compliant
                 </span>
                 <button
                   onClick={() => onSelectPatient(selectedPatient.id)}
-                  className="text-sage-dark font-semibold hover:underline flex items-center gap-1 self-start sm:self-auto"
+                  className="text-[var(--primary)] font-semibold hover:underline flex items-center gap-1 self-start sm:self-auto"
                 >
                   <span>Open Full Longitudinal Profile</span>
                   <ArrowRight className="w-3.5 h-3.5" />

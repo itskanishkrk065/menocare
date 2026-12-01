@@ -365,8 +365,8 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
               onClick={() => setSubTab(tab.id)}
               className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
                 active
-                  ? 'bg-sage-dark text-white border-sage-dark'
-                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-oat-light'
+                  ? 'bg-[var(--primary)] text-white border-sage-dark'
+                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -398,7 +398,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCareTeam}
-                  className="h-10 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-oat-light"
+                  className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                 >
                   Open Care Team &amp; Booking
                 </button>
@@ -406,9 +406,9 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
             </div>
 
             {loading ? (
-              <div className="h-24 rounded-xl bg-ivory animate-pulse" />
+              <div className="h-24 rounded-xl bg-[var(--surface-secondary)] animate-pulse" />
             ) : upcomingAppts.length === 0 ? (
-              <div className="p-5 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] space-y-2">
+              <div className="p-5 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] space-y-2">
                 <p className="text-sm text-[var(--text-primary)] font-medium">
                   You have no upcoming appointments recorded.
                 </p>
@@ -421,7 +421,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 {upcomingAppts.map((appt) => (
                   <div
                     key={appt.id}
-                    className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -464,13 +464,13 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
             ) : (
               <div className="space-y-2">
                 {pastAppts.map((appt) => (
-                  <div key={appt.id} className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs">
+                  <div key={appt.id} className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs">
                     <span className="font-semibold text-[var(--text-primary)]">Dr. {appt.doctor_name}</span>{' '}
                     · {appt.requested_date || appt.created_at.slice(0, 10)} · {appt.reason}
                   </div>
                 ))}
                 {(overview?.recent_reports || []).map((rep) => (
-                  <div key={rep.id} className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] flex items-center justify-between text-xs">
+                  <div key={rep.id} className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex items-center justify-between text-xs">
                     <span>
                       Clinical summary report ({rep.start_date} to {rep.end_date})
                     </span>
@@ -506,7 +506,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   placeholder="e.g. Should we review how night sweats affect my sleep?"
                   value={newQTitle}
                   onChange={(e) => setNewQTitle(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
                 />
               </div>
               <div className="md:col-span-3">
@@ -517,7 +517,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   id="q-cat"
                   value={newQCategory}
                   onChange={(e) => setNewQCategory(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">General</option>
                   {HEALTH_PRIORITY_OPTIONS.map((o) => (
@@ -535,7 +535,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   id="q-journal"
                   value={newQJournalId}
                   onChange={(e) => setNewQJournalId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">None</option>
                   {journalEntries.map((j) => (
@@ -557,7 +557,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 placeholder="Any details you want to remember when asking"
                 value={newQDesc}
                 onChange={(e) => setNewQDesc(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
               />
             </div>
             <div className="flex justify-end">
@@ -583,7 +583,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   key={sq.title}
                   type="button"
                   onClick={() => handleQuickAddQuestion(sq.title, sq.category)}
-                  className="px-3 py-1.5 rounded-full bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)] hover:bg-oat-light inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-full bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-3 h-3 text-[var(--primary)]" aria-hidden="true" />
                   <span>{sq.title}</span>
@@ -603,7 +603,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border capitalize ${
                     questionTab === st
                       ? 'bg-[#E4EFE6] text-[#264A30] border-[#78A684]'
-                      : 'bg-ivory text-[var(--text-secondary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)]'
                   }`}
                 >
                   {st} ({questions.filter((q) => q.status === st).length})
@@ -612,7 +612,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
             </div>
 
             {visibleQuestions.length === 0 ? (
-              <div className="p-5 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)] text-center">
+              <div className="p-5 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)] text-center">
                 {questionTab === 'unanswered'
                   ? EMPTY_STATES.doctorQuestions
                   : `No ${questionTab} questions right now.`}
@@ -622,7 +622,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 {visibleQuestions.map((q) => (
                   <div
                     key={q.id}
-                    className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-2"
+                    className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
                   >
                     {editingQId === q.id ? (
                       <div className="space-y-2">
@@ -630,14 +630,14 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                           type="text"
                           value={editQTitle}
                           onChange={(e) => setEditQTitle(e.target.value)}
-                          className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-sm"
+                          className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-sm"
                         />
                         <input
                           type="text"
                           value={editQDesc}
                           onChange={(e) => setEditQDesc(e.target.value)}
                           placeholder="Optional details"
-                          className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-xs"
+                          className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs"
                         />
                         <div className="flex justify-end gap-2">
                           <button
@@ -752,7 +752,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   id="prep-appt"
                   value={prepApptId}
                   onChange={(e) => setPrepApptId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">General consultation preparation</option>
                   {upcomingAppts.map((a) => (
@@ -770,7 +770,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   id="prep-days"
                   value={prepDays}
                   onChange={(e) => setPrepDays(Number(e.target.value) as 7 | 30 | 60 | 90)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value={7}>Last 7 days</option>
                   <option value={30}>Last 30 days</option>
@@ -791,7 +791,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   return (
                     <label
                       key={opt.key}
-                      className="flex items-start gap-2.5 p-3 rounded-xl bg-ivory border border-[var(--card-border)] cursor-pointer"
+                      className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -819,7 +819,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
 
             {/* Explicit Journal opt-in */}
             {prepSections.includes('personal_notes') && (
-              <div className="space-y-2 p-4 rounded-xl bg-ivory border border-[var(--card-border)]">
+              <div className="space-y-2 p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
                 <span className="text-xs font-semibold text-[var(--text-primary)] block">
                   Select private journal notes to include (none selected by default)
                 </span>
@@ -850,7 +850,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
               <button
                 type="button"
                 onClick={handlePreviewPrep}
-                className="h-11 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-oat-light"
+                className="h-11 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
               >
                 Preview Report
               </button>
@@ -867,7 +867,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="h-11 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                  className="h-11 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Print / Save PDF</span>
@@ -886,7 +886,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 <span className="text-xs text-[var(--text-secondary)]">Private preview</span>
               </div>
               {Object.entries(previewPayload.sections).map(([secKey, secVal]) => (
-                <div key={secKey} className="p-3.5 rounded-xl bg-ivory border border-[var(--card-border)] space-y-1">
+                <div key={secKey} className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--text-primary)] capitalize">
                       {secKey.replace(/_/g, ' ')}
@@ -912,7 +912,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
               {savedPreps.map((prep) => (
                 <div
                   key={prep.id}
-                  className="p-3.5 rounded-xl bg-ivory border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="text-xs">
                     <span className="font-semibold text-[var(--text-primary)]">
@@ -964,7 +964,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShareConfirmPrepId(null)}
-                    className="h-10 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold"
+                    className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold"
                   >
                     Cancel
                   </button>
@@ -1008,7 +1008,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {overview!.active_medications.map((m) => (
-                  <div key={m.id} className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs">
+                  <div key={m.id} className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs">
                     <div className="font-semibold text-[var(--text-primary)]">{m.name}</div>
                     <div className="text-[var(--text-secondary)]">
                       {m.dosage} · {m.frequency}
@@ -1054,7 +1054,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   type="time"
                   value={medReminderTime}
                   onChange={(e) => setMedReminderTime(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm"
                 />
               </div>
               <div>
@@ -1068,7 +1068,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                   placeholder="e.g. Take after breakfast"
                   value={medPersonalNotes}
                   onChange={(e) => setMedPersonalNotes(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm"
                 />
               </div>
             </div>

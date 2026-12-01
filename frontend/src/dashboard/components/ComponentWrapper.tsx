@@ -11,17 +11,30 @@ import type {
   DashboardRegistryEntry,
 } from '../types';
 import { DASHBOARD_STRINGS } from '../dashboardStrings';
+import {
+  getColSpanClassForUnits,
+  getEffectiveWidthUnits,
+  getResizeConstraint,
+  heightUnitsToPx,
+  type ResizeDirection,
+} from '../resizeConfig';
 
 interface ComponentWrapperProps {
   entry: DashboardRegistryEntry;
   item: DashboardLayoutItem;
   editMode: boolean;
   isFirstFixed?: boolean;
+  isSelected?: boolean;
+  isResizing?: boolean;
+  liveDimensionsLabel?: string | null;
   dragHandleProps?: Record<string, any>;
+  onSelect?: () => void;
   onChangeSize: (size: DashboardComponentSize) => void;
   onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
+  onResizeStart?: (e: React.PointerEvent, direction: ResizeDirection) => void;
+  onKeyboardResize?: (dwUnits: number, dhUnits: number) => void;
   children: React.ReactNode;
 }
 
@@ -39,41 +52,143 @@ export const VERTICAL_SIZE_COL_SPAN: Record<DashboardComponentSize, string> = {
 
 export function getGridSpanClass(
   size: DashboardComponentSize,
-  orientation: DashboardComponentOrientation = 'horizontal'
+  orientation: DashboardComponentOrientation = 'horizontal',
+  widthUnits?: number
 ): string {
+  if (typeof widthUnits === 'number' && Number.isFinite(widthUnits)) {
+    return getColSpanClassForUnits(widthUnits);
+  }
   return orientation === 'vertical'
     ? VERTICAL_SIZE_COL_SPAN[size]
     : SIZE_COL_SPAN[size];
 }
+
+const HANDLE_META: Record<
+  ResizeDirection,
+  { label: string; className: string; isCorner: boolean }
+> = {
+  n: {
+    label: 'Resize top edge',
+    className:
+      'top-0 left-4 right-4 h-3 -translate-y-1/2 cursor-ns-resize flex items-center justify-center',
+    isCorner: false,
+  },
+  s: {
+    label: 'Resize bottom edge',
+    className:
+      'bottom-0 left-4 right-4 h-3 translate-y-1/2 cursor-ns-resize flex items-center justify-center',
+    isCorner: false,
+  },
+  e: {
+    label: 'Resize right edge',
+    className:
+      'right-0 top-4 bottom-4 w-3 translate-x-1/2 cursor-ew-resize flex items-center justify-center',
+    isCorner: false,
+  },
+  w: {
+    label: 'Resize left edge',
+    className:
+      'left-0 top-4 bottom-4 w-3 -translate-x-1/2 cursor-ew-resize flex items-center justify-center',
+    isCorner: false,
+  },
+  nw: {
+    label: 'Resize top-left corner',
+    className: 'top-0 left-0 w-5 h-5 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize flex items-center justify-center',
+    isCorner: true,
+  },
+  ne: {
+    label: 'Resize top-right corner',
+    className: 'top-0 right-0 w-5 h-5 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize flex items-center justify-center',
+    isCorner: true,
+  },
+  sw: {
+    label: 'Resize bottom-left corner',
+    className: 'bottom-0 left-0 w-5 h-5 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize flex items-center justify-center',
+    isCorner: true,
+  },
+  se: {
+    label: 'Resize bottom-right corner',
+    className: 'bottom-0 right-0 w-5 h-5 translate-x-1/2 translate-y-1/2 cursor-nwse-resize flex items-center justify-center',
+    isCorner: true,
+  },
+};
 
 export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   entry,
   item,
   editMode,
   isFirstFixed = false,
+  isSelected = false,
+  isResizing = false,
+  liveDimensionsLabel,
   dragHandleProps,
+  onSelect,
   onChangeSize,
   onChangeOrientation,
   onRemove,
   onOpenSettings,
+  onResizeStart,
+  onKeyboardResize,
   children,
 }) => {
+  const customMinHeightPx =
+    typeof item.height_units === 'number' && Number.isFinite(item.height_units)
+      ? heightUnitsToPx(item.height_units)
+      : undefined;
+
   if (!editMode) {
-    return <div className="w-full">{children}</div>;
+    return (
+      <div
+        className="w-full"
+        style={customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : undefined}
+      >
+        {children}
+      </div>
+    );
   }
+
+  const constraint = getResizeConstraint(item.component_id);
+  const canResize = Boolean(onResizeStart) && constraint.resizable && constraint.directions.length > 0;
+  const widthUnits = getEffectiveWidthUnits(item);
 
   const stopDrag = (e: React.PointerEvent) => {
     e.stopPropagation();
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!canResize || !onKeyboardResize || !e.shiftKey) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      onKeyboardResize(1, 0);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      onKeyboardResize(-1, 0);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      onKeyboardResize(0, 1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      onKeyboardResize(0, -1);
+    }
+  };
+
   return (
     <div
-      className={`relative w-full rounded-2xl ring-2 ring-[var(--primary)]/50 transition-shadow ${
-        !isFirstFixed ? 'cursor-grab active:cursor-grabbing hover:ring-[var(--primary)]' : ''
-      }`}
+      tabIndex={canResize ? 0 : undefined}
+      onKeyDown={handleKeyDown}
+      onClick={() => onSelect?.()}
+      aria-label={`${entry.name} widget (${widthUnits} of 12 columns${
+        item.size_preset === 'custom' ? ', custom size' : ''
+      }). Press Shift plus arrow keys to resize.`}
+      className={`group relative w-full rounded-2xl transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+        isSelected || isResizing
+          ? 'ring-2 ring-[var(--primary)] shadow-warm-md'
+          : 'ring-1 ring-[var(--primary)]/45 hover:ring-2 hover:ring-[var(--primary)]'
+      } ${!isFirstFixed ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      style={customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : undefined}
       {...(!isFirstFixed ? dragHandleProps || {} : {})}
     >
-      {/* Floating Edit Mode Toolbar (zero height shift between Edit, Preview, and Saved modes) */}
+      {/* Floating Edit Mode Toolbar */}
       <div
         className="absolute top-2 right-2 z-20 flex items-center gap-1 rounded-xl bg-[var(--card-bg)]/95 backdrop-blur-sm border border-[var(--card-border)] px-2 py-1 shadow-sm"
         onPointerDown={stopDrag}
@@ -86,6 +201,14 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
             {DASHBOARD_STRINGS.editor.mandatoryBadge}
           </span>
         )}
+        {item.size_preset === 'custom' && (
+          <span
+            className="px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] text-[10px] font-semibold shrink-0"
+            title="Custom resized dimensions"
+          >
+            Custom
+          </span>
+        )}
         {entry.supportedSizes.length > 1 && (
           <div className="inline-flex rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] p-0.5">
             {entry.supportedSizes.map((sz) => (
@@ -93,11 +216,11 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
                 key={sz}
                 type="button"
                 aria-label={`Set ${entry.name} size to ${sz}`}
-                aria-pressed={item.size === sz}
+                aria-pressed={item.size === sz && item.size_preset !== 'custom'}
                 onClick={() => onChangeSize(sz)}
                 className={`h-6 min-w-[24px] px-1.5 rounded-md text-[11px] font-semibold ${
-                  item.size === sz
-                    ? 'bg-[var(--primary)] text-white'
+                  item.size === sz && item.size_preset !== 'custom'
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -148,6 +271,50 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
           </button>
         )}
       </div>
+
+      {/* Live dimension pill during active resize or keyboard selection */}
+      {(isResizing || isSelected) && liveDimensionsLabel && (
+        <div
+          aria-live="polite"
+          className="absolute bottom-2 left-2 z-20 px-2 py-0.5 rounded-md bg-[var(--primary)] text-[var(--text-on-accent)] text-[10px] font-semibold shadow-sm pointer-events-none"
+        >
+          {liveDimensionsLabel}
+        </div>
+      )}
+
+      {/* 8-Direction Resize Handles (Edges + Corners) */}
+      {canResize &&
+        constraint.directions.map((dir) => {
+          const meta = HANDLE_META[dir];
+          return (
+            <button
+              key={dir}
+              type="button"
+              tabIndex={-1}
+              data-resize-handle={dir}
+              aria-label={`${meta.label} for ${entry.name}`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onSelect?.();
+                onResizeStart?.(e, dir);
+              }}
+              className={`hidden md:flex absolute z-30 touch-none select-none transition-opacity ${
+                isSelected || isResizing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+              } ${meta.className}`}
+            >
+              {meta.isCorner ? (
+                <span className="w-3 h-3 rounded-full bg-[var(--card-bg)] border-2 border-[var(--primary)] shadow-sm" />
+              ) : (
+                <span
+                  className={`rounded-full bg-[var(--primary)]/80 ${
+                    dir === 'n' || dir === 's' ? 'w-8 h-1' : 'w-1 h-8'
+                  }`}
+                />
+              )}
+            </button>
+          );
+        })}
 
       <div className={editMode && !isFirstFixed ? 'pointer-events-none select-none' : ''}>
         {children}

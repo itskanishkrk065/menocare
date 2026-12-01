@@ -64,13 +64,13 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
         <div className="w-screen max-w-2xl bg-cream border-l border-[var(--card-border)] shadow-warm-xl flex flex-col">
           
           {/* Header */}
-          <div className="p-6 bg-ivory border-b border-[var(--card-border)] flex items-start justify-between shrink-0">
+          <div className="p-6 bg-[var(--surface-secondary)] border-b border-[var(--card-border)] flex items-start justify-between shrink-0">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-sage-soft text-sage-dark border border-sage/20">
+                <span className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
                   <BookOpen className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-semibold tracking-wider uppercase text-sage-dark">
+                <span className="text-xs font-semibold tracking-wider uppercase text-[var(--primary)]">
                   Clinical Methodology & Science
                 </span>
               </div>
@@ -85,7 +85,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal transition-colors focus-visible:ring-2 focus-visible:ring-sage-dark"
+              className="p-2 rounded-xl bg-cream hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               aria-label="Close science drawer"
             >
               <X className="w-5 h-5" />
@@ -93,15 +93,15 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
           </div>
 
           {/* Subnav Toggle */}
-          <div className="px-6 py-3 bg-white/70 border-b border-[var(--card-border)] flex items-center justify-between gap-3 shrink-0">
+          <div className="px-6 py-3 bg-[var(--card-bg)] border-b border-[var(--card-border)] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setActiveCategory('standards')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                   activeCategory === 'standards'
-                    ? 'bg-sage-dark text-white shadow-warm-sm'
-                    : 'text-charcoal-muted hover:text-charcoal hover:bg-oat-light'
+                    ? 'bg-[var(--primary)] text-white shadow-warm-sm'
+                    : 'text-charcoal-muted hover:text-charcoal hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 Validated Instruments & Standards
@@ -111,8 +111,8 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                 onClick={() => setActiveCategory('glossary')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                   activeCategory === 'glossary'
-                    ? 'bg-sage-dark text-white shadow-warm-sm'
-                    : 'text-charcoal-muted hover:text-charcoal hover:bg-oat-light'
+                    ? 'bg-[var(--primary)] text-white shadow-warm-sm'
+                    : 'text-charcoal-muted hover:text-charcoal hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 Medical Terminology Guide ({filteredGlossary.length})
@@ -125,9 +125,9 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
             
             {activeCategory === 'standards' ? (
               <div className="space-y-5">
-                <div className="p-4 rounded-2xl bg-sage-soft/50 border border-sage/20 text-xs text-charcoal leading-relaxed space-y-1">
-                  <span className="font-semibold text-sage-dark flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-sage-dark" />
+                <div className="p-4 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs text-charcoal leading-relaxed space-y-1">
+                  <span className="font-semibold text-[var(--primary)] flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[var(--primary)]" />
                     Evidence-Based Clinical Foundation
                   </span>
                   <p className="text-charcoal-muted text-[12px]">
@@ -139,7 +139,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                   {CLINICAL_STANDARDS.map((std) => (
                     <div
                       key={std.code}
-                      className="p-5 rounded-2xl bg-white border border-[var(--card-border)] shadow-warm-sm space-y-3"
+                      className="p-5 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -147,7 +147,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                             <h3 className="font-serif text-lg font-semibold text-charcoal">
                               {std.title}
                             </h3>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-soft text-teal-dark border border-teal/20">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
                               {std.badge}
                             </span>
                           </div>
@@ -161,8 +161,8 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                         {std.summary}
                       </p>
 
-                      <div className="p-3 bg-ivory rounded-xl border border-[var(--card-border)]/70 text-[11px] space-y-1">
-                        <span className="font-semibold text-sage-dark block">
+                      <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-[var(--card-border)] text-[11px] space-y-1">
+                        <span className="font-semibold text-[var(--primary)] block">
                           Why It Matters For You:
                         </span>
                         <p className="text-charcoal-muted">
@@ -187,7 +187,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search symptom or medical term..."
-                    className="w-full pl-10 pr-4 py-2 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+                    className="w-full pl-10 pr-4 py-2 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
                   />
                 </div>
 
@@ -199,13 +199,13 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                   {filteredGlossary.map((item) => (
                     <div
                       key={item.id}
-                      className="p-4 rounded-xl bg-white border border-[var(--card-border)] shadow-warm-sm space-y-2 hover:border-sage/40 transition-colors"
+                      className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm space-y-2 hover:border-[var(--accent-border)] transition-colors"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                         <span className="font-serif text-base font-semibold text-charcoal">
                           {item.patientName}
                         </span>
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sage-soft text-sage-dark border border-sage/20 self-start sm:self-auto">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] self-start sm:self-auto">
                           {item.clinicalName}
                         </span>
                       </div>
@@ -215,7 +215,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                       </p>
 
                       {item.clinicalContext && (
-                        <div className="text-[11px] text-charcoal-light border-t border-[var(--card-border)]/60 pt-2 flex items-start gap-1.5">
+                        <div className="text-[11px] text-charcoal-light border-t border-[var(--card-border)] pt-2 flex items-start gap-1.5">
                           <Info className="w-3.5 h-3.5 text-teal shrink-0 mt-0.5" />
                           <span><strong>Clinical Context:</strong> {item.clinicalContext}</span>
                         </div>
@@ -229,7 +229,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="p-4 bg-ivory border-t border-[var(--card-border)] text-center text-xs text-charcoal-muted shrink-0">
+          <div className="p-4 bg-[var(--surface-secondary)] border-t border-[var(--card-border)] text-center text-xs text-charcoal-muted shrink-0">
             MenoCare Architecture: Validated Clinical Scoring (MRS) • STRAW+10 Staging • NAMS Protocol Guidelines
           </div>
 

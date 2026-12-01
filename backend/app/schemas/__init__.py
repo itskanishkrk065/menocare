@@ -533,6 +533,9 @@ class DashboardLayoutItem(BaseModel):
     component_id: str = Field(min_length=1, max_length=64)
     orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
+    width_units: Optional[int] = Field(default=None, ge=2, le=12)
+    height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
     x: Optional[float] = Field(default=None, ge=0, le=100)
@@ -689,6 +692,9 @@ class DashboardLayoutItem(BaseModel):
     component_id: str = Field(min_length=1, max_length=64)
     orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
+    width_units: Optional[int] = Field(default=None, ge=2, le=12)
+    height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
     x: Optional[float] = Field(default=None, ge=0, le=100)
@@ -840,6 +846,9 @@ class DashboardLayoutItem(BaseModel):
     component_id: str = Field(min_length=1, max_length=64)
     orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
+    width_units: Optional[int] = Field(default=None, ge=2, le=12)
+    height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
     x: Optional[float] = Field(default=None, ge=0, le=100)
@@ -1076,6 +1085,9 @@ class DashboardLayoutItem(BaseModel):
     component_id: str = Field(min_length=1, max_length=64)
     orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
+    width_units: Optional[int] = Field(default=None, ge=2, le=12)
+    height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
     x: Optional[float] = Field(default=None, ge=0, le=100)
@@ -1426,6 +1438,9 @@ class DashboardLayoutItem(BaseModel):
     component_id: str = Field(min_length=1, max_length=64)
     orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
+    width_units: Optional[int] = Field(default=None, ge=2, le=12)
+    height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
     x: Optional[float] = Field(default=None, ge=0, le=100)

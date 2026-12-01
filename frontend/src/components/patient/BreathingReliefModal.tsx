@@ -88,15 +88,15 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[var(--card-border)] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-charcoal-muted hover:text-charcoal border border-[var(--card-border)] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <X className="w-4 h-4" />
         </button>
 
         {/* Title */}
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-sage-soft text-sage-dark rounded-full text-xs font-semibold mb-2">
-            <Wind className="w-3.5 h-3.5 text-sage-dark" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-[var(--accent-soft)] text-[var(--primary)] rounded-full text-xs font-semibold mb-2">
+            <Wind className="w-3.5 h-3.5 text-[var(--primary)]" />
             <span>Hot Flash & Stress Relief</span>
           </div>
           <h2 className="text-xl font-serif font-semibold text-charcoal">Calming 4-7-8 Breathing</h2>
@@ -110,9 +110,9 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
           <div
             className={`w-44 h-44 rounded-full bg-gradient-to-tr ${meta.color} p-1 shadow-warm-md transition-all duration-1000 ease-out flex items-center justify-center ring-8 ${meta.ring} ${meta.scale}`}
           >
-            <div className="w-full h-full bg-white/95 rounded-full flex flex-col items-center justify-center p-4">
+            <div className="w-full h-full bg-[var(--card-bg)] rounded-full flex flex-col items-center justify-center p-4">
               <span className="text-3xl font-serif font-bold text-charcoal tracking-tight">{secondsLeft}s</span>
-              <span className="text-xs font-semibold text-sage-dark mt-1">
+              <span className="text-xs font-semibold text-[var(--primary)] mt-1">
                 {meta.title}
               </span>
             </div>
@@ -120,10 +120,10 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
         </div>
 
         {/* Instructions */}
-        <div className="bg-white p-4 rounded-xl border border-[var(--card-border)] text-xs text-charcoal space-y-1">
+        <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)] text-xs text-charcoal space-y-1">
           <p className="font-medium text-charcoal text-pretty">{meta.instruction}</p>
           <div className="text-xs text-charcoal-muted pt-1">
-            Cycles Completed: <strong className="text-sage-dark">{cyclesCompleted}</strong> (4 cycles recommended)
+            Cycles Completed: <strong className="text-[var(--primary)]">{cyclesCompleted}</strong> (4 cycles recommended)
           </div>
         </div>
 
@@ -132,14 +132,14 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
           <button
             type="button"
             onClick={() => setIsActive(!isActive)}
-            className="px-4 py-2.5 min-h-[44px] bg-ivory hover:bg-oat-light text-charcoal rounded-xl text-xs font-medium border border-[var(--card-border)] transition-colors flex-1 sm:flex-none"
+            className="px-4 py-2.5 min-h-[44px] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-charcoal rounded-xl text-xs font-medium border border-[var(--card-border)] transition-colors flex-1 sm:flex-none"
           >
             {isActive ? 'Pause' : 'Resume'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 min-h-[44px] bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors flex-1 sm:flex-none shadow-warm-sm"
+            className="px-5 py-2.5 min-h-[44px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors flex-1 sm:flex-none shadow-warm-sm"
           >
             Done
           </button>

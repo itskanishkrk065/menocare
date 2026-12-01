@@ -26,7 +26,7 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
 }) => {
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-cream/95 backdrop-blur-lg border-t border-[var(--card-border)] shadow-warm-lg pb-[env(safe-area-inset-bottom,0px)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--card-bg)] backdrop-blur-lg border-t border-[var(--card-border)] shadow-warm-lg pb-[env(safe-area-inset-bottom,0px)]"
       aria-label="Mobile Navigation"
     >
       <div className="flex items-center justify-around h-16 px-2 max-w-lg mx-auto">
@@ -36,10 +36,10 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           type="button"
           onClick={() => onSelectTab('overview')}
           className={`flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] transition-colors ${
-            activeTab === 'overview' ? 'text-sage-dark' : 'text-charcoal-muted hover:text-charcoal'
+            activeTab === 'overview' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${activeTab === 'overview' ? 'bg-sage-soft' : ''}`}>
+          <div className={`p-1 rounded-xl transition-all ${activeTab === 'overview' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <Activity className="w-5 h-5" />
           </div>
           <span className="text-[10px] font-semibold tracking-tight mt-0.5">Overview</span>
@@ -50,10 +50,10 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           type="button"
           onClick={() => onSelectTab('analytics')}
           className={`flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] transition-colors ${
-            activeTab === 'analytics' ? 'text-sage-dark' : 'text-charcoal-muted hover:text-charcoal'
+            activeTab === 'analytics' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${activeTab === 'analytics' ? 'bg-sage-soft' : ''}`}>
+          <div className={`p-1 rounded-xl transition-all ${activeTab === 'analytics' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <TrendingUp className="w-5 h-5" />
           </div>
           <span className="text-[10px] font-semibold tracking-tight mt-0.5">Trends</span>
@@ -64,12 +64,12 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           <button
             type="button"
             onClick={onOpenCheckIn}
-            className="w-13 h-13 p-3.5 rounded-full bg-sage-dark hover:bg-sage text-cream shadow-warm-md flex items-center justify-center border-2 border-cream active:scale-95 transition-all"
+            className="w-13 h-13 p-3.5 rounded-full bg-[var(--primary)] hover:bg-sage text-cream shadow-warm-md flex items-center justify-center border-2 border-cream active:scale-95 transition-all"
             aria-label="Start Daily Check-in"
           >
             <PlusCircle className="w-6 h-6 text-cream" />
           </button>
-          <span className="text-[10px] font-bold text-sage-dark tracking-tight mt-1">Check-in</span>
+          <span className="text-[10px] font-bold text-[var(--primary)] tracking-tight mt-1">Check-in</span>
         </div>
 
         {/* Tab 4: Care (Medications & Calendar) */}
@@ -77,10 +77,10 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           type="button"
           onClick={() => onSelectTab('medications')}
           className={`flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] transition-colors ${
-            activeTab === 'medications' || activeTab === 'calendar' ? 'text-sage-dark' : 'text-charcoal-muted hover:text-charcoal'
+            activeTab === 'medications' || activeTab === 'calendar' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${activeTab === 'medications' || activeTab === 'calendar' ? 'bg-sage-soft' : ''}`}>
+          <div className={`p-1 rounded-xl transition-all ${activeTab === 'medications' || activeTab === 'calendar' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <Pill className="w-5 h-5" />
           </div>
           <span className="text-[10px] font-semibold tracking-tight mt-0.5">Care</span>

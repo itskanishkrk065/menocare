@@ -80,8 +80,8 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             onClick={() => setVal(idx)}
             className={`py-2 px-1 text-xs font-medium rounded-lg border text-center transition-colors ${
               val === idx
-                ? 'bg-sage-dark text-white border-sage-dark font-semibold'
-                : 'bg-ivory text-charcoal border-[var(--card-border)] hover:border-sage'
+                ? 'bg-[var(--primary)] text-white border-sage-dark font-semibold'
+                : 'bg-[var(--surface-secondary)] text-charcoal border-[var(--card-border)] hover:border-sage'
             }`}
           >
             <span className="block">{lbl}</span>
@@ -96,9 +96,9 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
     <div className="fixed inset-0 z-50 bg-charcoal/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-cream rounded-2xl max-w-2xl w-full border border-[var(--card-border)] shadow-warm-lg my-8 overflow-hidden">
         {/* Header */}
-        <div className="bg-ivory border-b border-[var(--card-border)] px-6 py-4 flex items-center justify-between">
+        <div className="bg-[var(--surface-secondary)] border-b border-[var(--card-border)] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-sage-soft text-sage-dark rounded-xl flex items-center justify-center">
+            <div className="w-10 h-10 bg-[var(--accent-soft)] text-[var(--primary)] rounded-xl flex items-center justify-center">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
@@ -106,7 +106,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
               <p className="text-xs text-charcoal-muted">Take a minute to log how your body felt today.</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors">
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-cream hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -120,16 +120,16 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
           )}
 
           {/* Date Picker */}
-          <div className="flex items-center justify-between bg-white p-3.5 rounded-xl border border-[var(--card-border)]">
+          <div className="flex items-center justify-between bg-[var(--card-bg)] p-3.5 rounded-xl border border-[var(--card-border)]">
             <div className="flex items-center space-x-2 text-charcoal text-xs font-medium">
-              <Calendar className="w-4 h-4 text-sage-dark" />
+              <Calendar className="w-4 h-4 text-[var(--primary)]" />
               <span>Check-in Date:</span>
             </div>
             <input
               type="date"
               value={assessmentDate}
               onChange={(e) => setAssessmentDate(e.target.value)}
-              className="bg-ivory border border-[var(--card-border)] text-charcoal text-xs rounded-lg px-3 py-1.5 focus:border-sage-dark focus:outline-none"
+              className="bg-[var(--surface-secondary)] border border-[var(--card-border)] text-charcoal text-xs rounded-lg px-3 py-1.5 focus:border-sage-dark focus:outline-none"
             />
           </div>
 
@@ -140,7 +140,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             </h3>
 
             {/* Hot Flashes */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-sm font-semibold text-charcoal flex items-center space-x-2">
@@ -157,7 +157,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                     max="50"
                     value={hotFlashesCount}
                     onChange={(e) => setHotFlashesCount(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-16 bg-ivory border border-[var(--card-border)] rounded-lg px-2 py-1 text-center font-semibold text-charcoal"
+                    className="w-16 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg px-2 py-1 text-center font-semibold text-charcoal"
                   />
                 </div>
               </div>
@@ -165,7 +165,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             </div>
 
             {/* Night Sweats */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-sm font-semibold text-charcoal flex items-center space-x-2">
@@ -182,7 +182,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                     max="20"
                     value={nightSweatsCount}
                     onChange={(e) => setNightSweatsCount(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-16 bg-ivory border border-[var(--card-border)] rounded-lg px-2 py-1 text-center font-semibold text-charcoal"
+                    className="w-16 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg px-2 py-1 text-center font-semibold text-charcoal"
                   />
                 </div>
               </div>
@@ -190,28 +190,28 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             </div>
 
             {/* Sleep Quality */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <span className="text-sm font-semibold text-charcoal">Sleep Quality</span>
               <p className="text-xs text-charcoal-muted mt-0.5">Trouble falling asleep, restless sleep, or waking unrefreshed.</p>
               {renderIntensityChips(sleepDisruption, setSleepDisruption)}
             </div>
 
             {/* Mood */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <span className="text-sm font-semibold text-charcoal">Mood & Emotional Balance</span>
               <p className="text-xs text-charcoal-muted mt-0.5">Feeling irritable, unusually sensitive, impatient, or tearful.</p>
               {renderIntensityChips(moodInstability, setMoodInstability)}
             </div>
 
             {/* Anxiety */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <span className="text-sm font-semibold text-charcoal">Anxiety & Tension</span>
               <p className="text-xs text-charcoal-muted mt-0.5">Feeling nervous, on edge, restless, or sudden flutter of worry.</p>
               {renderIntensityChips(anxietyTension, setAnxietyTension)}
             </div>
 
             {/* Fatigue */}
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)]">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)]">
               <span className="text-sm font-semibold text-charcoal">Energy & Stamina</span>
               <p className="text-xs text-charcoal-muted mt-0.5">Feeling physically sluggish, heavy, or experiencing brain fog.</p>
               {renderIntensityChips(fatigueLethargy, setFatigueLethargy)}
@@ -224,7 +224,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
               Period & Flow Patterns
             </h3>
 
-            <div className="bg-white p-4 rounded-xl border border-[var(--card-border)] space-y-3">
+            <div className="bg-[var(--card-bg)] p-4 rounded-xl border border-[var(--card-border)] space-y-3">
               <div>
                 <label className="text-xs font-semibold text-charcoal">Bleeding or Spotting Today:</label>
                 <div className="grid grid-cols-5 gap-1.5 mt-2">
@@ -236,7 +236,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                       className={`py-2 text-xs font-medium rounded-lg border capitalize transition-colors ${
                         bleedingStatus === status
                           ? 'bg-peach text-white border-peach font-semibold'
-                          : 'bg-ivory text-charcoal border-[var(--card-border)] hover:border-peach'
+                          : 'bg-[var(--surface-secondary)] text-charcoal border-[var(--card-border)] hover:border-peach'
                       }`}
                     >
                       {status}
@@ -255,7 +255,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                       max="60"
                       value={bleedingDuration}
                       onChange={(e) => setBleedingDuration(parseInt(e.target.value) || 0)}
-                      className="w-full mt-1 bg-ivory border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs font-semibold text-charcoal"
+                      className="w-full mt-1 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs font-semibold text-charcoal"
                     />
                     {bleedingDuration >= 7 && (
                       <p className="text-xs text-[#B07D38] font-medium mt-1">
@@ -288,7 +288,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                     placeholder="e.g. 36.8"
                     value={basalTemp}
                     onChange={(e) => setBasalTemp(e.target.value)}
-                    className="w-full mt-1 bg-ivory border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs text-charcoal"
+                    className="w-full mt-1 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs text-charcoal"
                   />
                 </div>
 
@@ -297,7 +297,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
                   <select
                     value={pelvicPain}
                     onChange={(e) => setPelvicPain(parseInt(e.target.value))}
-                    className="w-full mt-1 bg-ivory border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs text-charcoal"
+                    className="w-full mt-1 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-lg px-3 py-1.5 text-xs text-charcoal"
                   >
                     <option value={0}>None</option>
                     <option value={1}>Mild dull ache</option>
@@ -318,7 +318,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
               placeholder="Any other sensations today, e.g. headache, bloating, foods eaten, sleep notes..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full mt-1 p-3 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+              className="w-full mt-1 p-3 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
             />
           </div>
 
@@ -334,7 +334,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[var(--primary-hover)] rounded-xl transition-colors disabled:opacity-50 flex items-center space-x-2"
+              className="px-5 py-2 text-xs font-medium text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] rounded-xl transition-colors disabled:opacity-50 flex items-center space-x-2"
             >
               {isSubmitting ? <span>Saving...</span> : <span>Save Daily Check-in</span>}
             </button>

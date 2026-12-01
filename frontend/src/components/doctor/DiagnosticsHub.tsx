@@ -72,8 +72,8 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({ patients, onSele
             </p>
           </div>
 
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-sage-soft text-sage-dark rounded-xl text-xs font-medium border border-sage/30">
-            <ShieldCheck className="w-4 h-4 text-sage-dark" />
+          <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-[var(--accent-soft)] text-[var(--primary)] rounded-xl text-xs font-medium border border-[var(--accent-border)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--primary)]" />
             <span>Verified Lab Records</span>
           </div>
         </div>
@@ -86,7 +86,7 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({ patients, onSele
       {/* Panels Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {panels.map((p, idx) => (
-          <div key={idx} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+          <div key={idx} className="bg-[var(--card-bg)] rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <div>
                 <h4 className="text-xs font-bold text-slate-900">{p.patientName}</h4>

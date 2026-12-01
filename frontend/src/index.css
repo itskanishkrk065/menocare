@@ -102,6 +102,20 @@
   }
 
   /* Ensure legacy Tailwind & literal utility classes adapt cleanly to ALL palettes & Light/Dark */
+  html {
+    color-scheme: light;
+    --surface-soft: var(--surface-secondary);
+    --accent-dark: var(--primary-hover);
+    --accent-soft-border: var(--accent-border);
+    --tile-bg: var(--surface-secondary);
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--page-bg);
+    color: var(--text-primary);
+  }
   html[data-theme="dark"] .bg-white {
     background-color: var(--card-bg) !important;
   }
@@ -759,7 +773,7 @@ h1, h2, h3, .text-balance {
 
 /* Accessible high-contrast placeholder styling */
 ::placeholder {
-  color: #595248 !important;
+  color: var(--text-muted) !important;
   opacity: 1 !important;
 }
 
@@ -779,14 +793,14 @@ h1, h2, h3, .text-balance {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F5F1E9;
+  background: var(--page-bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #D5CEBE;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B8B0A0;
+  background: var(--text-muted);
 }
 
 /* Hide scrollbar for clean horizontal tab strips */

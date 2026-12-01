@@ -65,23 +65,23 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
       <section className="bg-cream p-4 rounded-2xl border border-[var(--card-border)] shadow-warm-sm space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-teal-soft text-teal flex items-center justify-center font-serif font-bold text-sm border border-teal/20">
+            <div className="w-10 h-10 rounded-full bg-[var(--accent-soft)] text-teal flex items-center justify-center font-serif font-bold text-sm border border-[var(--accent-border)]">
               <Stethoscope className="w-5 h-5 text-teal" />
             </div>
             <div>
               <h2 className="font-serif text-base font-semibold text-charcoal leading-tight">
                 {user?.full_name || 'Dr. Elena Vance, MD'}
               </h2>
-              <span className="text-[11px] text-teal-dark font-medium">Metropolitan Endocrine Health</span>
+              <span className="text-[11px] text-[var(--primary)] font-medium">Metropolitan Endocrine Health</span>
             </div>
           </div>
 
           <button
             onClick={handleCopyCode}
             type="button"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[var(--card-border)] text-xs font-mono font-semibold text-charcoal hover:border-sage transition-colors shadow-warm-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-mono font-semibold text-charcoal hover:border-sage transition-colors shadow-warm-sm"
           >
-            {isCopied ? <Check className="w-3.5 h-3.5 text-sage-dark" /> : <Copy className="w-3.5 h-3.5 text-charcoal-muted" />}
+            {isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5 text-charcoal-muted" />}
             <span>{isCopied ? 'Copied!' : practiceCode}</span>
           </button>
         </div>
@@ -94,7 +94,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search cohort by patient name, MRN #MC-..."
-            className="w-full pl-9 pr-4 py-2 bg-white rounded-xl border border-[var(--card-border)] text-xs text-charcoal placeholder-charcoal-muted/60 focus:outline-none focus:ring-1 focus:ring-teal"
+            className="w-full pl-9 pr-4 py-2 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)] text-xs text-charcoal placeholder-charcoal-muted/60 focus:outline-none focus:ring-1 focus:ring-teal"
           />
         </div>
 
@@ -105,7 +105,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
             className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
               cohortFilter === 'all'
                 ? 'bg-teal text-white shadow-warm-sm'
-                : 'bg-white text-charcoal-muted border border-[var(--card-border)]'
+                : 'bg-[var(--card-bg)] text-charcoal-muted border border-[var(--card-border)]'
             }`}
           >
             <span>All Cohorts</span>
@@ -119,7 +119,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
             className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
               cohortFilter === 'peri'
                 ? 'bg-teal text-white shadow-warm-sm'
-                : 'bg-white text-charcoal-muted border border-[var(--card-border)]'
+                : 'bg-[var(--card-bg)] text-charcoal-muted border border-[var(--card-border)]'
             }`}
           >
             <span>Perimenopausal</span>
@@ -133,7 +133,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
             className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
               cohortFilter === 'post'
                 ? 'bg-teal text-white shadow-warm-sm'
-                : 'bg-white text-charcoal-muted border border-[var(--card-border)]'
+                : 'bg-[var(--card-bg)] text-charcoal-muted border border-[var(--card-border)]'
             }`}
           >
             <span>Postmenopausal</span>
@@ -147,12 +147,12 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
             className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
               cohortFilter === 'urgent'
                 ? 'bg-[#BA1A1A] text-white shadow-warm-sm'
-                : 'bg-peach-soft text-[#B85D51] border border-peach/40'
+                : 'bg-[var(--peach-fill)] text-[#B85D51] border border-[var(--peach-accent)]'
             }`}
           >
             <AlertTriangle className="w-3 h-3" />
             <span>Urgent</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${cohortFilter === 'urgent' ? 'bg-white text-[#BA1A1A]' : 'bg-[#FFDAD6] text-[#BA1A1A]'}`}>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${cohortFilter === 'urgent' ? 'bg-[var(--card-bg)] text-[#BA1A1A]' : 'bg-[#FFDAD6] text-[#BA1A1A]'}`}>
               6
             </span>
           </button>
@@ -162,23 +162,23 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
       {/* 2. 2x2 Tactical Metric Matrix (Stitch Exact Pattern) */}
       <section className="grid grid-cols-2 gap-2.5">
         {/* Metric 1: Active Cohort */}
-        <div className="bg-white rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-charcoal-muted mb-1">
             <span className="text-xs font-medium">Active Cohort</span>
             <Users className="w-4 h-4 text-teal" />
           </div>
           <div className="flex items-baseline gap-1.5 my-1">
             <span className="font-serif text-2xl font-bold text-charcoal">{patients.length || 9}</span>
-            <span className="text-[11px] text-sage-dark font-semibold">98.4% sync</span>
+            <span className="text-[11px] text-[var(--primary)] font-semibold">98.4% sync</span>
           </div>
           <div className="flex items-center gap-1 text-[10px] text-charcoal-muted">
-            <span className="w-1.5 h-1.5 rounded-full bg-sage-dark" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
             <span>Continuous Telemetry</span>
           </div>
         </div>
 
         {/* Metric 2: Tracking Gaps */}
-        <div className="bg-white rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-charcoal-muted mb-1">
             <span className="text-xs font-medium">Tracking Gaps</span>
             <Clock className="w-4 h-4 text-peach" />
@@ -193,14 +193,14 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
         </div>
 
         {/* Metric 3: SOAP Notes */}
-        <div className="bg-white rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-3.5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-charcoal-muted mb-1">
             <span className="text-xs font-medium">SOAP Notes</span>
-            <FileText className="w-4 h-4 text-sage-dark" />
+            <FileText className="w-4 h-4 text-[var(--primary)]" />
           </div>
           <div className="flex items-baseline gap-1.5 my-1">
             <span className="font-serif text-2xl font-bold text-charcoal">6</span>
-            <span className="text-[11px] text-sage-dark font-semibold">Ready</span>
+            <span className="text-[11px] text-[var(--primary)] font-semibold">Ready</span>
           </div>
           <div className="flex items-center gap-1 text-[10px] text-charcoal-muted">
             <span>AI drafts queued</span>
@@ -208,7 +208,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
         </div>
 
         {/* Metric 4: Priority Action */}
-        <div className="bg-peach-soft/40 rounded-2xl p-3.5 border border-peach/30 shadow-warm-sm flex flex-col justify-between">
+        <div className="bg-[var(--peach-fill)] rounded-2xl p-3.5 border border-[var(--peach-accent)] shadow-warm-sm flex flex-col justify-between">
           <div className="flex items-center justify-between text-[#B85D51] mb-1">
             <span className="text-xs font-bold">Priority Action</span>
             <AlertTriangle className="w-4 h-4 text-[#BA1A1A]" />
@@ -225,11 +225,11 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
       </section>
 
       {/* 3. Telemedicine Room Instant Banner (Next in 12 min) */}
-      <section className="bg-teal-soft/60 rounded-2xl p-3.5 border border-teal/20 shadow-warm-sm flex items-center justify-between gap-3">
+      <section className="bg-[var(--accent-soft)] rounded-2xl p-3.5 border border-[var(--accent-border)] shadow-warm-sm flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative flex items-center justify-center w-10 h-10 rounded-full bg-teal text-white shadow-warm-sm shrink-0">
             <Video className="w-5 h-5" />
-            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-teal-soft rounded-full flex items-center justify-center">
+            <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-[var(--accent-soft)] rounded-full flex items-center justify-center">
               <span className="w-1.5 h-1.5 bg-teal rounded-full animate-ping" />
             </span>
           </div>
@@ -258,18 +258,18 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
           <h3 className="text-xs uppercase tracking-wider text-charcoal-muted font-bold">
             Priority Clinical Triage Queue ({filteredTriage.length})
           </h3>
-          <span className="text-[11px] text-teal-dark font-medium">Deterministic Telemetry</span>
+          <span className="text-[11px] text-[var(--primary)] font-medium">Deterministic Telemetry</span>
         </div>
 
         <div className="space-y-3">
           {filteredTriage.map((patient) => (
             <div
               key={patient.id || patient.mrn}
-              className="bg-white rounded-2xl p-4 border border-[var(--card-border)] shadow-warm-sm space-y-3"
+              className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--card-border)] shadow-warm-sm space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-oat-light border border-[var(--card-border)] shrink-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--surface-hover)] border border-[var(--card-border)] shrink-0">
                     <img
                       src={patient.avatar || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=120&h=120&q=80'}
                       alt={patient.name}
@@ -288,7 +288,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                     patient.badgeType === 'attention'
-                      ? 'bg-peach-soft text-[#B85D51] border-peach/50'
+                      ? 'bg-[var(--peach-fill)] text-[#B85D51] border-[var(--peach-accent)]'
                       : 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB]'
                   }`}
                 >
@@ -297,7 +297,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
               </div>
 
               {/* Clinical Trigger Summary */}
-              <div className="p-3 bg-ivory rounded-xl border border-[var(--card-border)] space-y-1">
+              <div className="p-3 bg-[var(--surface-secondary)] rounded-xl border border-[var(--card-border)] space-y-1">
                 <div className="flex items-center justify-between text-xs font-semibold text-charcoal">
                   <span>{patient.title}</span>
                   <span className="text-[10px] font-mono text-charcoal-muted">{patient.mrsBadge}</span>
@@ -322,7 +322,7 @@ export const DoctorMobileStitchView: React.FC<DoctorMobileStitchViewProps> = ({
                   <button
                     onClick={() => onLaunchTelehealth(patient.id)}
                     type="button"
-                    className="p-2 rounded-xl bg-teal-soft text-teal hover:bg-teal hover:text-white transition-colors"
+                    className="p-2 rounded-xl bg-[var(--accent-soft)] text-teal hover:bg-teal hover:text-white transition-colors"
                     title="Launch Video"
                   >
                     <Video className="w-3.5 h-3.5" />

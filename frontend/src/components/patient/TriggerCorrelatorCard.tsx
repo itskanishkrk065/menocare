@@ -125,7 +125,7 @@ export const TriggerCorrelatorCard: React.FC<TriggerCorrelatorCardProps> = ({
                 className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors ${
                   active
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
-                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]/50'
+                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -157,7 +157,7 @@ export const TriggerCorrelatorCard: React.FC<TriggerCorrelatorCardProps> = ({
                 className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-1.5 transition-colors ${
                   active
                     ? 'bg-[var(--blush-fill)] border-[#D98C7A] text-[var(--text-primary)]'
-                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]/50'
+                    : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
                 }`}
               >
                 <span className="flex items-center gap-1.5 min-w-0">

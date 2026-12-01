@@ -156,7 +156,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       generatedDate: 'Today, 08:20 AM',
       period: 'Oct 18 - Nov 17',
       status: 'Awaiting Review',
-      badgeClass: 'bg-peach-soft text-[#B85D51] border border-peach',
+      badgeClass: 'bg-[var(--peach-fill)] text-[#B85D51] border border-peach',
       findings: 'Vasomotor symptom cluster surge score (+9 pts MRS). Significant nocturnal sleep fragmentation identified. Progesterone adherence recorded at 94%. Recommendation: titrate micronized progesterone 200 mg nightly.',
       isSigned: signedReports['rep-8042'] || false,
     },
@@ -183,7 +183,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       generatedDate: 'Nov 12, 2026',
       period: 'Annual Cycle #3',
       status: 'Clinician Signed',
-      badgeClass: 'bg-sage-soft text-sage-dark border border-sage/40',
+      badgeClass: 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]',
       findings: 'Sustained symptom remission under transdermal 17β-estradiol 50 mcg patch + cyclical micronized progesterone. Lipid panel within target range: LDL 98 mg/dL, HDL 62 mg/dL. Normal mammography.',
       isSigned: true,
     },
@@ -298,7 +298,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       mrn: '#MC-8042',
       stage: 'STRAW Stage -1',
       badge: 'Urgent Titration Review',
-      badgeColor: 'bg-peach-soft text-[#B85D51] border border-peach',
+      badgeColor: 'bg-[var(--peach-fill)] text-[#B85D51] border border-peach',
       notes: 'Nocturnal hot flash surge & micronized progesterone titration adjustment.',
     },
     {
@@ -322,7 +322,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       mrn: '#MC-5520',
       stage: 'STRAW Stage +2',
       badge: 'HRT Refill & Annual Review',
-      badgeColor: 'bg-sage-soft text-sage-dark border border-sage/40',
+      badgeColor: 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]',
       notes: 'Transdermal 17β-estradiol tolerance check, bone density discussion.',
     },
   ];
@@ -356,7 +356,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       name: 'Priya Kapoor',
       time: '3h ago',
       badge: 'Lab Results',
-      badgeColor: 'bg-teal-soft text-teal-dark',
+      badgeColor: 'bg-[var(--accent-soft)] text-[var(--primary)]',
       preview: 'Lab technician uploaded my CMP and Lipid profile. Waiting for your clinical review before scheduling HRT.',
     },
   ];
@@ -391,8 +391,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             <h1 className="font-serif text-2xl md:text-3xl text-charcoal tracking-tight font-medium">
               Doctor Clinical Command Center
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-soft text-sage-dark text-xs font-medium border border-sage/30">
-              <span className="w-2 h-2 rounded-full bg-sage-dark" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] text-xs font-medium border border-[var(--accent-border)]">
+              <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
               Active Patient Cohort
             </span>
           </div>
@@ -404,8 +404,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               onClick={() => setCohortFilter('all')}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 cohortFilter === 'all'
-                  ? 'bg-sage-dark text-ivory shadow-warm-sm'
-                  : 'bg-oat text-charcoal hover:bg-oat/70'
+                  ? 'bg-[var(--primary)] text-ivory shadow-warm-sm'
+                  : 'bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-secondary)]'
               }`}
             >
               All Cohorts Active ({totalPatientsCount})
@@ -435,7 +435,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 cohortFilter === 'titration'
                   ? 'bg-teal-dark text-white shadow-warm-sm'
-                  : 'bg-teal-soft text-teal-dark hover:bg-teal/30'
+                  : 'bg-[var(--accent-soft)] text-[var(--primary)] hover:bg-[var(--accent-soft)]'
               }`}
             >
               Titration Response (32)
@@ -446,7 +446,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         <div className="flex items-center gap-3 self-start xl:self-center">
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-ivory hover:bg-white text-charcoal text-xs font-semibold border border-outline-variant shadow-warm-sm transition-all"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--card-bg)] text-charcoal text-xs font-semibold border border-outline-variant shadow-warm-sm transition-all"
           >
             <Download className="w-3.5 h-3.5 text-charcoal-muted" />
             Export Population Data
@@ -459,24 +459,24 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
       {/* ========================================================================= */}
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3.5 w-full">
         {/* Card 1: Active Patients */}
-        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-sage/50 transition-all">
+        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-[var(--accent-border)] transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">Active Patients</span>
-            <Users className="w-4 h-4 text-sage-dark" />
+            <Users className="w-4 h-4 text-[var(--primary)]" />
           </div>
           <div className="my-2">
             <span className="font-serif text-3xl font-medium text-charcoal tracking-tight">
               {totalPatientsCount}
             </span>
           </div>
-          <span className="text-[11px] text-sage-dark font-medium flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3 text-sage-dark" />
+          <span className="text-[11px] text-[var(--primary)] font-medium flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3 text-[var(--primary)]" />
             98.4% tracking
           </span>
         </div>
 
         {/* Card 2: Newly Enrolled */}
-        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-sage/50 transition-all">
+        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-[var(--accent-border)] transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">Newly Enrolled</span>
             <Activity className="w-4 h-4 text-teal" />
@@ -486,14 +486,14 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               {newlyEnrolledCount}
             </span>
           </div>
-          <span className="text-[11px] text-teal-dark font-medium flex items-center gap-1">
+          <span className="text-[11px] text-[var(--primary)] font-medium flex items-center gap-1">
             <ArrowUpRight className="w-3 h-3 text-teal" />
             +3 this week
           </span>
         </div>
 
         {/* Card 3: Completed Tests */}
-        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-sage/50 transition-all">
+        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-[var(--accent-border)] transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">Completed Tests</span>
             <FileCheck className="w-4 h-4 text-charcoal-muted" />
@@ -525,10 +525,10 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         </div>
 
         {/* Card 5: Reports Generated */}
-        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-sage/50 transition-all">
+        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-outline-variant shadow-warm-sm hover:border-[var(--accent-border)] transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">Reports Ready</span>
-            <FileText className="w-4 h-4 text-sage-dark" />
+            <FileText className="w-4 h-4 text-[var(--primary)]" />
           </div>
           <div className="my-2">
             <span className="font-serif text-3xl font-medium text-charcoal tracking-tight">
@@ -541,7 +541,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         </div>
 
         {/* Card 6: Flagged / Awaiting Review */}
-        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-[#FFD0C8] shadow-warm-sm bg-peach-soft/30 hover:border-peach transition-all">
+        <div className="bg-cream rounded-card p-4 flex flex-col justify-between border border-[#FFD0C8] shadow-warm-sm bg-[var(--peach-fill)] hover:border-peach transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-[#B85D51] uppercase tracking-wider">Awaiting Review</span>
             <Sparkles className="w-4 h-4 text-[#B85D51]" />
@@ -597,7 +597,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 triageFilter === 'all'
                   ? 'bg-charcoal text-ivory'
-                  : 'bg-oat text-charcoal hover:bg-oat/70'
+                  : 'bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-secondary)]'
               }`}
             >
               All Critical (8)
@@ -617,7 +617,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 triageFilter === 'diagnostic'
                   ? 'bg-teal-dark text-white'
-                  : 'bg-teal-soft text-teal-dark hover:bg-teal/30'
+                  : 'bg-[var(--accent-soft)] text-[var(--primary)] hover:bg-[var(--accent-soft)]'
               }`}
             >
               Diagnostic Workup (4)
@@ -634,7 +634,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             return (
               <div
                 key={patient.id}
-                className="bg-ivory/60 rounded-2xl p-5 border border-outline-variant hover:border-sage/60 transition-all flex flex-col justify-between gap-4 shadow-warm-sm"
+                className="bg-[var(--surface-secondary)] rounded-2xl p-5 border border-outline-variant hover:border-[var(--accent-border)] transition-all flex flex-col justify-between gap-4 shadow-warm-sm"
               >
                 {/* Header row: Avatar + Name + Stage + Badge */}
                 <div className="flex items-start justify-between gap-3">
@@ -648,7 +648,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                       <div className="flex items-center gap-2">
                         <h3
                           onClick={() => onSelectPatient(patient.id)}
-                          className="font-serif text-lg font-semibold text-charcoal hover:text-sage-dark cursor-pointer transition-colors"
+                          className="font-serif text-lg font-semibold text-charcoal hover:text-[var(--primary)] cursor-pointer transition-colors"
                         >
                           {patient.name}
                         </h3>
@@ -677,10 +677,10 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 <div
                   className={`rounded-xl p-3.5 text-xs flex flex-col gap-1.5 border ${
                     isUrgent
-                      ? 'bg-peach-soft/60 border-peach text-charcoal'
+                      ? 'bg-[var(--peach-fill)] border-peach text-charcoal'
                       : isAttention
                       ? 'bg-sand-soft/60 border-sand text-charcoal'
-                      : 'bg-teal-soft/60 border-teal text-charcoal'
+                      : 'bg-[var(--accent-soft)] border-teal text-charcoal'
                   }`}
                 >
                   <div className="flex items-center justify-between font-semibold">
@@ -688,7 +688,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                       <AlertCircle className={`w-3.5 h-3.5 ${isUrgent ? 'text-[#BA1A1A]' : 'text-[#8C6D23]'}`} />
                       {patient.headline}
                     </span>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white/70">
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[var(--card-bg)]">
                       {patient.subtext}
                     </span>
                   </div>
@@ -698,7 +698,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 </div>
 
                 {/* Recommendation Box */}
-                <div className="bg-white/80 rounded-xl p-3 border border-outline-variant text-xs">
+                <div className="bg-[var(--card-bg)] rounded-xl p-3 border border-outline-variant text-xs">
                   <span className="font-semibold text-charcoal text-[11px] uppercase tracking-wider block mb-1">
                     Recommendation:
                   </span>
@@ -708,7 +708,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex items-center justify-between pt-2 border-t border-outline-variant/60">
+                <div className="flex items-center justify-between pt-2 border-t border-[var(--card-border)]">
                   <span className="text-[11px] text-charcoal-muted flex items-center gap-1 font-mono">
                     <Clock className="w-3 h-3" />
                     {patient.statusNote}
@@ -717,13 +717,13 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => onSelectPatient(patient.id)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-charcoal hover:bg-oat transition-colors"
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-charcoal hover:bg-[var(--surface-secondary)] transition-colors"
                     >
                       View Profile
                     </button>
                     <button
                       onClick={() => onSelectPatient(patient.id)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sage-dark text-ivory hover:bg-sage-dark/90 transition-colors shadow-warm-sm flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-ivory hover:bg-[var(--primary)]/90 transition-colors shadow-warm-sm flex items-center gap-1.5"
                     >
                       <Stethoscope className="w-3.5 h-3.5" />
                       Review SOAP
@@ -746,7 +746,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <Activity className="w-5 h-5 text-sage-dark" />
+                <Activity className="w-5 h-5 text-[var(--primary)]" />
                 <h3 className="font-serif text-xl font-medium text-charcoal tracking-tight">
                   90-Day Population Trajectory & Severity Distribution
                 </h3>
@@ -755,7 +755,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 Measuring cohort mean monthly symptom severity score normalized against baseline intake scores.
               </p>
             </div>
-            <div className="flex items-center gap-1 bg-oat rounded-lg p-1 self-start sm:self-center">
+            <div className="flex items-center gap-1 bg-[var(--surface-secondary)] rounded-lg p-1 self-start sm:self-center">
               {(['7D', '30D', '90D'] as const).map((range) => (
                 <button
                   key={range}
@@ -783,13 +783,13 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               <span className="font-medium text-charcoal">Mood & Cognitive (33%)</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-sage-dark" />
+              <span className="w-3 h-3 rounded-full bg-[var(--primary)]" />
               <span className="font-medium text-charcoal">Physical & Somatic (28%)</span>
             </span>
           </div>
 
           {/* Longitudinal SVG Area Chart with Titration Marker */}
-          <div className="w-full h-64 bg-ivory/70 rounded-2xl border border-outline-variant p-4 relative flex flex-col justify-between">
+          <div className="w-full h-64 bg-[var(--surface-secondary)] rounded-2xl border border-outline-variant p-4 relative flex flex-col justify-between">
             {/* SVG Trajectory Graphic */}
             <svg viewBox="0 0 700 200" className="w-full h-full overflow-visible">
               <defs>
@@ -854,11 +854,11 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             </svg>
 
             {/* Titration Marker Label Popup */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-white/95 rounded-xl px-3 py-1.5 border border-outline-variant shadow-warm-sm text-center">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-[var(--card-bg)] rounded-xl px-3 py-1.5 border border-outline-variant shadow-warm-sm text-center">
               <span className="text-[11px] font-semibold text-charcoal block">
                 Titration Intervention Point - Day 42
               </span>
-              <span className="text-[10px] text-sage-dark font-mono">
+              <span className="text-[10px] text-[var(--primary)] font-mono">
                 Transdermal Estradiol 50 mcg/d initiated
               </span>
             </div>
@@ -875,24 +875,24 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
 
           {/* Bottom Delta Statistics Summary */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-            <div className="bg-ivory rounded-xl p-3 border border-outline-variant">
+            <div className="bg-[var(--surface-secondary)] rounded-xl p-3 border border-outline-variant">
               <span className="text-[11px] text-charcoal-muted uppercase block">Severe Days / Month</span>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="font-serif text-lg font-bold text-charcoal">14.2 &rarr; 5.1</span>
-                <span className="text-xs font-semibold text-sage-dark">-64%</span>
+                <span className="text-xs font-semibold text-[var(--primary)]">-64%</span>
               </div>
             </div>
-            <div className="bg-ivory rounded-xl p-3 border border-outline-variant">
+            <div className="bg-[var(--surface-secondary)] rounded-xl p-3 border border-outline-variant">
               <span className="text-[11px] text-charcoal-muted uppercase block">VAS Score Mean</span>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="font-serif text-lg font-bold text-charcoal">6.8 &rarr; 3.2</span>
-                <span className="text-xs font-semibold text-teal-dark">-53%</span>
+                <span className="text-xs font-semibold text-[var(--primary)]">-53%</span>
               </div>
             </div>
-            <div className="bg-ivory rounded-xl p-3 border border-outline-variant col-span-2 sm:col-span-1">
+            <div className="bg-[var(--surface-secondary)] rounded-xl p-3 border border-outline-variant col-span-2 sm:col-span-1">
               <span className="text-[11px] text-charcoal-muted uppercase block">Treatment Adherence</span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-serif text-lg font-bold text-sage-dark">91.8%</span>
+                <span className="font-serif text-lg font-bold text-[var(--primary)]">91.8%</span>
                 <span className="text-xs text-charcoal-muted">Sustained</span>
               </div>
             </div>
@@ -910,7 +910,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 Frequency distribution across active patient population.
               </p>
             </div>
-            <span className="text-[11px] font-mono font-semibold px-2 py-1 rounded bg-oat text-charcoal-muted">
+            <span className="text-[11px] font-mono font-semibold px-2 py-1 rounded bg-[var(--surface-secondary)] text-charcoal-muted">
               Trailing 30 Days
             </span>
           </div>
@@ -924,8 +924,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               { rank: 4, name: 'Mood Lability & Anxious Ruminations', pct: 51, color: 'bg-lavender' },
               { rank: 5, name: 'Musculoskeletal / Joint Stiffness', pct: 44, color: 'bg-sage' },
               { rank: 6, name: 'Brain Fog & Memory Hesitation', pct: 41, color: 'bg-[#B8A6C8]' },
-              { rank: 7, name: 'Genitourinary / Vaginal Dryness', pct: 35, color: 'bg-peach-soft' },
-              { rank: 8, name: 'Weight Shifts / Metabolic Flux', pct: 28, color: 'bg-oat-light' },
+              { rank: 7, name: 'Genitourinary / Vaginal Dryness', pct: 35, color: 'bg-[var(--peach-fill)]' },
+              { rank: 8, name: 'Weight Shifts / Metabolic Flux', pct: 28, color: 'bg-[var(--surface-hover)]' },
             ].map((domain) => (
               <div key={domain.rank} className="flex flex-col gap-1 text-xs">
                 <div className="flex items-center justify-between">
@@ -935,7 +935,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                   </span>
                   <span className="font-mono font-bold text-charcoal">{domain.pct}%</span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-oat overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[var(--surface-secondary)] overflow-hidden">
                   <div
                     className={`h-full rounded-full ${domain.color}`}
                     style={{ width: `${domain.pct}%` }}
@@ -946,8 +946,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           </div>
 
           {/* Cohort Longitudinal Summary Box */}
-          <div className="bg-ivory/80 rounded-xl p-3 border border-outline-variant text-xs text-charcoal-muted flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 text-sage-dark shrink-0 mt-0.5" />
+          <div className="bg-[var(--surface-secondary)] rounded-xl p-3 border border-outline-variant text-xs text-charcoal-muted flex items-start gap-2.5">
+            <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               <strong className="text-charcoal font-semibold">Cohort Longitudinal Note:</strong>{' '}
               Vasomotor frequency reduces by 63% within 8 weeks of individualized dosing titration across patients on HRT.
@@ -963,7 +963,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-sage-dark" />
+              <FileText className="w-5 h-5 text-[var(--primary)]" />
               <h2 className="font-serif text-xl md:text-2xl text-charcoal font-medium tracking-tight">
                 Clinical Report Centre
               </h2>
@@ -979,7 +979,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 reportFilter === 'all'
                   ? 'bg-charcoal text-ivory'
-                  : 'bg-oat text-charcoal hover:bg-oat/70'
+                  : 'bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-secondary)]'
               }`}
             >
               All Synthesized Summaries (52)
@@ -989,7 +989,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 reportFilter === 'awaiting'
                   ? 'bg-peach text-charcoal font-semibold'
-                  : 'bg-peach-soft text-charcoal-muted hover:bg-peach/30'
+                  : 'bg-[var(--peach-fill)] text-charcoal-muted hover:bg-[var(--peach-fill)]'
               }`}
             >
               Awaiting Review (6)
@@ -998,8 +998,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               onClick={() => setReportFilter('signed')}
               className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
                 reportFilter === 'signed'
-                  ? 'bg-sage-dark text-ivory'
-                  : 'bg-sage-soft text-sage-dark hover:bg-sage/40'
+                  ? 'bg-[var(--primary)] text-ivory'
+                  : 'bg-[var(--accent-soft)] text-[var(--primary)] hover:bg-[var(--accent-soft)]'
               }`}
             >
               Clinician Signed Reports (36)
@@ -1012,7 +1012,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           {filteredReports.map((report) => (
             <div
               key={report.id}
-              className="bg-ivory/70 rounded-2xl p-5 border border-outline-variant hover:border-sage/60 transition-all flex flex-col justify-between gap-4 shadow-warm-sm"
+              className="bg-[var(--surface-secondary)] rounded-2xl p-5 border border-outline-variant hover:border-[var(--accent-border)] transition-all flex flex-col justify-between gap-4 shadow-warm-sm"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1025,15 +1025,15 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 <div>
                   <h3
                     onClick={() => onSelectPatient(report.patientId)}
-                    className="font-serif text-lg font-semibold text-charcoal hover:text-sage-dark cursor-pointer transition-colors"
+                    className="font-serif text-lg font-semibold text-charcoal hover:text-[var(--primary)] cursor-pointer transition-colors"
                   >
                     {report.name}{' '}
                     <span className="font-mono text-xs text-charcoal-muted font-normal">({report.mrn})</span>
                   </h3>
-                  <p className="text-xs font-medium text-teal-dark">{report.title}</p>
+                  <p className="text-xs font-medium text-[var(--primary)]">{report.title}</p>
                 </div>
 
-                <div className="bg-white/80 rounded-xl p-3 border border-outline-variant text-xs">
+                <div className="bg-[var(--card-bg)] rounded-xl p-3 border border-outline-variant text-xs">
                   <span className="font-semibold text-charcoal text-[11px] uppercase tracking-wider block mb-1">
                     Key Findings:
                   </span>
@@ -1044,24 +1044,24 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-2 border-t border-outline-variant/60 flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
                 <button
                   onClick={() => onSelectPatient(report.patientId)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-charcoal hover:bg-oat transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-charcoal hover:bg-[var(--surface-secondary)] transition-colors flex items-center gap-1"
                 >
                   <Eye className="w-3.5 h-3.5 text-charcoal-muted" />
                   View EHR
                 </button>
 
                 {report.isSigned ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-sage-dark font-medium px-3 py-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-sage-dark" />
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[var(--primary)] font-medium px-3 py-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />
                     Committed
                   </span>
                 ) : (
                   <button
                     onClick={(e) => handleSignReport(report.id, e)}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sage-dark text-ivory hover:bg-sage-dark/90 transition-colors shadow-warm-sm flex items-center gap-1.5"
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-ivory hover:bg-[var(--primary)]/90 transition-colors shadow-warm-sm flex items-center gap-1.5"
                   >
                     <FileCheck className="w-3.5 h-3.5" />
                     Sign & Commit
@@ -1096,14 +1096,14 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 placeholder="Search by patient name, MRN..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-4 py-2 rounded-xl text-xs bg-ivory border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-sage-dark w-60 shadow-warm-sm"
+                className="pl-9 pr-4 py-2 rounded-xl text-xs bg-[var(--surface-secondary)] border border-outline-variant text-charcoal placeholder:text-charcoal-muted focus:outline-none focus:ring-1 focus:ring-[var(--primary)] w-60 shadow-warm-sm"
               />
             </div>
 
             <select
               value={strawFilter}
               onChange={(e) => setStrawFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl text-xs bg-ivory border border-outline-variant text-charcoal font-medium focus:outline-none focus:ring-1 focus:ring-sage-dark shadow-warm-sm"
+              className="px-3 py-2 rounded-xl text-xs bg-[var(--surface-secondary)] border border-outline-variant text-charcoal font-medium focus:outline-none focus:ring-1 focus:ring-[var(--primary)] shadow-warm-sm"
             >
               <option value="ALL">All STRAW+10 Stages</option>
               <option value="-2">STRAW -2 (Early Transition)</option>
@@ -1115,10 +1115,10 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         </div>
 
         {/* Directory Table */}
-        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-white/70 shadow-warm-sm">
+        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-[var(--card-bg)] shadow-warm-sm">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-outline-variant bg-ivory/90 text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">
+              <tr className="border-b border-outline-variant bg-[var(--surface-secondary)] text-[11px] font-semibold text-charcoal-muted uppercase tracking-wider">
                 <th className="py-3 px-4">Patient & MRN</th>
                 <th className="py-3 px-4">Age / STRAW Stage</th>
                 <th className="py-3 px-4">Latest Assessment</th>
@@ -1133,7 +1133,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               {cohortDirectory.map((patient) => (
                 <tr
                   key={patient.id}
-                  className="hover:bg-ivory/50 transition-colors cursor-pointer group"
+                  className="hover:bg-[var(--surface-secondary)] transition-colors cursor-pointer group"
                   onClick={() => onSelectPatient(patient.id)}
                 >
                   {/* Patient Name + Avatar */}
@@ -1145,7 +1145,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                         className="w-9 h-9 rounded-full object-cover border border-outline-variant"
                       />
                       <div>
-                        <span className="font-serif font-semibold text-charcoal text-sm group-hover:text-sage-dark transition-colors block">
+                        <span className="font-serif font-semibold text-charcoal text-sm group-hover:text-[var(--primary)] transition-colors block">
                           {patient.name}
                         </span>
                         <span className="font-mono text-[11px] text-charcoal-muted">{patient.mrn}</span>
@@ -1167,11 +1167,11 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                   {/* Tracking Consistency Progress Bar */}
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-20 h-2 bg-oat rounded-full overflow-hidden">
+                      <div className="w-20 h-2 bg-[var(--surface-secondary)] rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
                             patient.consistency > 85
-                              ? 'bg-sage-dark'
+                              ? 'bg-[var(--primary)]'
                               : patient.consistency > 60
                               ? 'bg-sand'
                               : 'bg-[#BA1A1A]'
@@ -1191,7 +1191,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                       {patient.primarySymptoms.map((sym, i) => (
                         <span
                           key={i}
-                          className="px-2 py-0.5 rounded bg-oat text-[10px] text-charcoal font-medium"
+                          className="px-2 py-0.5 rounded bg-[var(--surface-secondary)] text-[10px] text-charcoal font-medium"
                         >
                           {sym}
                         </span>
@@ -1222,8 +1222,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                           : patient.reviewStatus.includes('Attention')
                           ? 'bg-sand-soft text-[#8C6D23] border border-sand'
                           : patient.reviewStatus.includes('Lab')
-                          ? 'bg-teal-soft text-teal-dark border border-teal'
-                          : 'bg-sage-soft text-sage-dark border border-sage/40'
+                          ? 'bg-[var(--accent-soft)] text-[var(--primary)] border border-teal'
+                          : 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]'
                       }`}
                     >
                       {patient.reviewStatus}
@@ -1235,17 +1235,17 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                     <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => onSelectPatient(patient.id)}
-                        className="px-2.5 py-1 text-xs rounded-lg bg-ivory hover:bg-white text-charcoal border border-outline-variant font-medium transition-all"
+                        className="px-2.5 py-1 text-xs rounded-lg bg-[var(--surface-secondary)] hover:bg-[var(--card-bg)] text-charcoal border border-outline-variant font-medium transition-all"
                         title="View EHR / SOAP Notes"
                       >
                         EHR
                       </button>
                       <button
                         onClick={() => triggerSchedule(patient.id)}
-                        className="p-1.5 rounded-lg bg-ivory hover:bg-white text-charcoal border border-outline-variant transition-all"
+                        className="p-1.5 rounded-lg bg-[var(--surface-secondary)] hover:bg-[var(--card-bg)] text-charcoal border border-outline-variant transition-all"
                         title="Schedule Video Consultation"
                       >
-                        <Video className="w-3.5 h-3.5 text-sage-dark" />
+                        <Video className="w-3.5 h-3.5 text-[var(--primary)]" />
                       </button>
                     </div>
                   </td>
@@ -1260,10 +1260,10 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           <span>Showing 1 to {cohortDirectory.length} of {totalPatientsCount} Active Patients</span>
           <div className="flex items-center gap-1.5">
             <button className="px-2.5 py-1 rounded-md bg-charcoal text-ivory font-semibold">1</button>
-            <button className="px-2.5 py-1 rounded-md bg-oat hover:bg-oat/70 text-charcoal">2</button>
-            <button className="px-2.5 py-1 rounded-md bg-oat hover:bg-oat/70 text-charcoal">3</button>
+            <button className="px-2.5 py-1 rounded-md bg-[var(--surface-secondary)] hover:bg-[var(--surface-secondary)] text-charcoal">2</button>
+            <button className="px-2.5 py-1 rounded-md bg-[var(--surface-secondary)] hover:bg-[var(--surface-secondary)] text-charcoal">3</button>
             <span className="px-1">&hellip;</span>
-            <button className="px-2.5 py-1 rounded-md bg-oat hover:bg-oat/70 text-charcoal">29</button>
+            <button className="px-2.5 py-1 rounded-md bg-[var(--surface-secondary)] hover:bg-[var(--surface-secondary)] text-charcoal">29</button>
           </div>
         </div>
       </section>
@@ -1277,12 +1277,12 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         <div className="xl:col-span-7 bg-cream rounded-card p-6 md:p-7 shadow-warm-md border border-outline-variant flex flex-col justify-between gap-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Video className="w-5 h-5 text-sage-dark" />
+              <Video className="w-5 h-5 text-[var(--primary)]" />
               <h3 className="font-serif text-xl font-medium text-charcoal tracking-tight">
                 Today&apos;s Clinical Consultations
               </h3>
             </div>
-            <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-sage-soft text-sage-dark">
+            <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--primary)]">
               Nov 18, 2026 • 3 Booked
             </span>
           </div>
@@ -1292,11 +1292,11 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             {todayConsultations.map((c) => (
               <div
                 key={c.id}
-                className="bg-ivory/70 rounded-xl p-4 border border-outline-variant flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:border-sage/50 transition-all"
+                className="bg-[var(--surface-secondary)] rounded-xl p-4 border border-outline-variant flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:border-[var(--accent-border)] transition-all"
               >
                 <div className="flex items-start gap-3.5">
                   {/* Time Badge */}
-                  <div className="bg-white rounded-xl p-2.5 text-center min-w-[60px] border border-outline-variant shadow-warm-sm">
+                  <div className="bg-[var(--card-bg)] rounded-xl p-2.5 text-center min-w-[60px] border border-outline-variant shadow-warm-sm">
                     <span className="font-mono text-sm font-bold text-charcoal block">{c.time}</span>
                     <span className="text-[10px] text-charcoal-muted uppercase">{c.period}</span>
                   </div>
@@ -1306,7 +1306,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <h4
                         onClick={() => onSelectPatient(c.patientId)}
-                        className="font-serif font-semibold text-charcoal hover:text-sage-dark cursor-pointer text-base"
+                        className="font-serif font-semibold text-charcoal hover:text-[var(--primary)] cursor-pointer text-base"
                       >
                         {c.name}
                       </h4>
@@ -1316,7 +1316,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-charcoal-muted mt-0.5">{c.notes}</p>
-                    <span className="text-[11px] text-teal-dark font-medium block mt-1">
+                    <span className="text-[11px] text-[var(--primary)] font-medium block mt-1">
                       {c.stage}
                     </span>
                   </div>
@@ -1325,7 +1325,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 {/* Launch Button */}
                 <button
                   onClick={() => triggerSchedule(c.patientId)}
-                  className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-sage-dark/90 text-ivory text-xs font-semibold shadow-warm-sm flex items-center justify-center gap-2 shrink-0 transition-colors self-end sm:self-center"
+                  className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary)]/90 text-ivory text-xs font-semibold shadow-warm-sm flex items-center justify-center gap-2 shrink-0 transition-colors self-end sm:self-center"
                 >
                   <Video className="w-3.5 h-3.5" />
                   Launch Video Room
@@ -1338,7 +1338,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             <span>All telemedicine sessions are HIPAA compliant & end-to-end encrypted.</span>
             <button
               onClick={() => triggerSchedule()}
-              className="text-sage-dark font-semibold hover:underline"
+              className="text-[var(--primary)] font-semibold hover:underline"
             >
               Open Telehealth Hub
             </button>
@@ -1349,12 +1349,12 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
         <div className="xl:col-span-5 bg-cream rounded-card p-6 md:p-7 shadow-warm-md border border-outline-variant flex flex-col justify-between gap-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Send className="w-5 h-5 text-teal-dark" />
+              <Send className="w-5 h-5 text-[var(--primary)]" />
               <h3 className="font-serif text-xl font-medium text-charcoal tracking-tight">
                 Pending Follow-ups & Inquiries
               </h3>
             </div>
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-peach-soft text-[#B85D51]">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[var(--peach-fill)] text-[#B85D51]">
               3 Unread
             </span>
           </div>
@@ -1364,7 +1364,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             {pendingInquiries.map((inq) => (
               <div
                 key={inq.id}
-                className="bg-ivory/70 rounded-xl p-3.5 border border-outline-variant flex flex-col gap-2 hover:border-teal/50 transition-all"
+                className="bg-[var(--surface-secondary)] rounded-xl p-3.5 border border-outline-variant flex flex-col gap-2 hover:border-[var(--accent-border)] transition-all"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1384,7 +1384,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 <div className="flex items-center justify-end pt-1">
                   <button
                     onClick={() => onSelectPatient(inq.patientId)}
-                    className="text-xs font-semibold text-teal-dark hover:underline flex items-center gap-1"
+                    className="text-xs font-semibold text-[var(--primary)] hover:underline flex items-center gap-1"
                   >
                     Open Secure Thread &rarr;
                   </button>

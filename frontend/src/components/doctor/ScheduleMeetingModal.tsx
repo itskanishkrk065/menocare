@@ -63,7 +63,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
 
         <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-4 mb-5">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
               <Video className="w-5 h-5" />
             </div>
             <div>
@@ -73,7 +73,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -81,7 +81,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
 
         {success ? (
           <div className="py-12 text-center space-y-2">
-            <CheckCircle2 className="w-12 h-12 text-sage-dark mx-auto" />
+            <CheckCircle2 className="w-12 h-12 text-[var(--primary)] mx-auto" />
             <h4 className="text-base font-serif font-semibold text-charcoal">Consultation Scheduled</h4>
             <p className="text-xs text-charcoal-muted">Virtual room is ready and patient record updated.</p>
           </div>
@@ -92,7 +92,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               <select
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
-                className="w-full bg-white border border-[var(--card-border)] rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="w-full bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               >
                 {patients.map((p) => {
                   const pid = p.patient_id || p.id;
@@ -114,7 +114,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                   required
                   value={dateStr}
                   onChange={(e) => setDateStr(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
                 />
               </div>
             </div>
@@ -126,7 +126,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full p-3 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="w-full p-3 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               />
             </div>
 
@@ -137,7 +137,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                 required
                 value={meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-ivory border border-[var(--card-border)] rounded-xl text-xs text-charcoal font-mono"
+                className="w-full px-3.5 py-2.5 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-xl text-xs text-charcoal font-mono"
               />
             </div>
 
@@ -152,7 +152,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2.5 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50"
+                className="px-5 py-2.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50"
               >
                 {isSubmitting ? 'Scheduling...' : 'Confirm Appointment'}
               </button>

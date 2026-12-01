@@ -215,7 +215,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             onClick={onBack}
             className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] group transition-colors"
           >
-            <span className="w-7 h-7 rounded-full bg-white border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)] shadow-xs transition-colors">
+            <span className="w-7 h-7 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)] shadow-xs transition-colors">
               <ArrowLeft className="w-3.5 h-3.5 transform group-hover:-translate-x-0.5 transition-transform" />
             </span>
             <span className="font-medium text-[13px] text-[var(--text-secondary)]">Patient Cohort Directory</span>
@@ -226,7 +226,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               <select
                 value={patientId}
                 onChange={(e) => onSelectPatient(e.target.value)}
-                className="text-xs font-semibold text-[var(--text-primary)] bg-white border border-[var(--card-border)] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer"
+                className="text-xs font-semibold text-[var(--text-primary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer"
                 title="Switch active patient dossier"
               >
                 {patientsList.map((p) => {
@@ -289,7 +289,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* ========================================================================= */}
       {/* 2. HERO PATIENT PROFILE BANNER (Stitch data-purpose="patient-summary-hero")*/}
       {/* ========================================================================= */}
-      <section className="bg-white rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-7 relative transition-all space-y-5" data-purpose="patient-summary-hero">
+      <section className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-7 relative transition-all space-y-5" data-purpose="patient-summary-hero">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start sm:items-center gap-4 sm:gap-5">
             {/* Initials Avatar with Telemetry Active Indicator */}
@@ -418,7 +418,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {/* Flag 1: Bleeding Pattern */}
-            <div className="p-3.5 rounded-xl bg-white border border-[var(--card-border)] shadow-xs space-y-2">
+            <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                   <Droplet className="w-3.5 h-3.5 text-[#B85D51]" />
@@ -448,7 +448,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </div>
 
             {/* Flag 2: Sleep & VMS Awakening */}
-            <div className="p-3.5 rounded-xl bg-white border border-[var(--card-border)] shadow-xs space-y-2">
+            <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-teal" />
@@ -526,7 +526,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
       {/* AI Clinical Summary Banner (if generated) */}
       {aiReport && (
-        <div className="bg-white rounded-2xl p-6 border border-teal/40 shadow-sm space-y-4">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--accent-border)] shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
             <div className="flex items-center space-x-3">
               <div className="w-9 h-9 rounded-xl bg-teal-dark text-ivory flex items-center justify-center shadow-warm-sm">
@@ -542,7 +542,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               </div>
             </div>
 
-            <span className="text-xs bg-teal-soft text-teal-dark font-medium px-2.5 py-1 rounded-full border border-teal/30">
+            <span className="text-xs bg-[var(--accent-soft)] text-[var(--primary)] font-medium px-2.5 py-1 rounded-full border border-[var(--accent-border)]">
               Verified Clinical Synthesis
             </span>
           </div>
@@ -598,7 +598,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                     feedFilter === btn.id
                       ? 'bg-[var(--text-primary)] text-white shadow-xs'
-                      : 'bg-white hover:bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
+                      : 'bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
                   }`}
                 >
                   {btn.label}
@@ -622,7 +622,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           {/* Timeline Feed Stream */}
           <section className="space-y-4" data-purpose="timeline-populated-feed">
             {filteredFeed.length === 0 ? (
-              <div className="bg-white rounded-2xl p-12 sm:p-16 text-center flex flex-col items-center justify-center border border-[var(--card-border)] shadow-sm">
+              <div className="bg-[var(--card-bg)] rounded-2xl p-12 sm:p-16 text-center flex flex-col items-center justify-center border border-[var(--card-border)] shadow-sm">
                 <div className="w-14 h-14 rounded-full bg-[var(--surface-soft)] flex items-center justify-center text-[var(--text-muted)] mb-3 border border-[var(--card-border)]">
                   <FileText className="w-6 h-6 opacity-60" />
                 </div>
@@ -648,7 +648,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   return (
                     <div
                       key={event.id}
-                      className={`bg-white rounded-2xl border p-5 sm:p-6 shadow-sm space-y-2.5 transition-all hover:border-[var(--card-border)] ${
+                      className={`bg-[var(--card-bg)] rounded-2xl border p-5 sm:p-6 shadow-sm space-y-2.5 transition-all hover:border-[var(--card-border)] ${
                         isEmerg ? 'border-[#FFB4AB] bg-[#FFF4F2]/30' : 'border-[var(--card-border)]'
                       }`}
                     >
@@ -701,11 +701,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   return (
                     <div
                       key={event.id}
-                      className="bg-white rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
+                      className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-[var(--surface-soft)] text-[#B85D51] flex items-center justify-center font-bold text-xs shrink-0 border border-peach/30">
+                          <div className="w-8 h-8 rounded-xl bg-[var(--surface-soft)] text-[#B85D51] flex items-center justify-center font-bold text-xs shrink-0 border border-[var(--peach-accent)]">
                             <Droplet className="w-4 h-4" />
                           </div>
                           <div>
@@ -763,7 +763,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   return (
                     <div
                       key={event.id}
-                      className="bg-white rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
+                      className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
                         <div className="flex items-center gap-2.5">
@@ -834,25 +834,25 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[var(--text-secondary)] pt-1">
                         {event.subjective && (
-                          <div className="p-2.5 bg-white rounded-xl border border-[var(--card-border)]">
+                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Subjective (S)</b>
                             <p>{event.subjective}</p>
                           </div>
                         )}
                         {event.objective && (
-                          <div className="p-2.5 bg-white rounded-xl border border-[var(--card-border)]">
+                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Objective (O)</b>
                             <p>{event.objective}</p>
                           </div>
                         )}
                         {event.assessment && (
-                          <div className="p-2.5 bg-white rounded-xl border border-[var(--card-border)]">
+                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Assessment (A)</b>
                             <p>{event.assessment}</p>
                           </div>
                         )}
                         {event.plan && (
-                          <div className="p-2.5 bg-white rounded-xl border border-[var(--card-border)]">
+                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Plan (P)</b>
                             <p>{event.plan}</p>
                           </div>
@@ -866,7 +866,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                 return (
                   <div
                     key={event.id}
-                    className="bg-white rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)] space-y-3"
+                    className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)] space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
                       <div className="flex items-center gap-2.5">
@@ -957,7 +957,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 3: DIAGNOSTIC DIFFERENTIAL MATRIX (Health Patterns)                    */}
       {/* ========================================================================= */}
       {activeProfileTab === 'differentials' && (
-        <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
           <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
             <div>
               <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
@@ -1001,7 +1001,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                             ? 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB]'
                             : isHigh
                             ? 'bg-amber-100 text-amber-800 border-amber-200'
-                            : 'bg-white text-[var(--text-secondary)] border-[var(--card-border)]'
+                            : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
                         }`}
                       >
                         {cond.confidence_score}% Confidence
@@ -1034,7 +1034,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 4: BIOCHEMICAL LAB VAULT (Blood Tests & Labs)                          */}
       {/* ========================================================================= */}
       {activeProfileTab === 'labs' && (
-        <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
           <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
             <div>
               <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
@@ -1103,7 +1103,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 6: DOCTOR SOAP NOTES & CARE PLAN                                      */}
       {/* ========================================================================= */}
       {activeProfileTab === 'notes' && (
-        <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
           <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
             <div>
               <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
@@ -1142,7 +1142,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     value={subjective}
                     onChange={(e) => setSubjective(e.target.value)}
                     placeholder="Patient reports nocturnal hot flashes with insomnia..."
-                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-white text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   />
                 </div>
                 <div>
@@ -1152,7 +1152,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     value={objective}
                     onChange={(e) => setObjective(e.target.value)}
                     placeholder="Vitals: BP 118/76, HR 72. BMI 24.2. Serum E2 nadir 18 pg/mL..."
-                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-white text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   />
                 </div>
                 <div>
@@ -1162,7 +1162,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     value={assessment}
                     onChange={(e) => setAssessment(e.target.value)}
                     placeholder="Late perimenopause transition with vasomotor exacerbation..."
-                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-white text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   />
                 </div>
                 <div>
@@ -1172,7 +1172,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     value={plan}
                     onChange={(e) => setPlan(e.target.value)}
                     placeholder="Titrate micronized progesterone to 200mg nightly. Re-evaluate in 30 days..."
-                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-white text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                    className="w-full p-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   />
                 </div>
               </div>
@@ -1230,7 +1230,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 7: PATIENT CHAT                                                       */}
       {/* ========================================================================= */}
       {activeProfileTab === 'messages' && (
-        <div className="bg-white rounded-2xl p-5 border border-[var(--card-border)] shadow-sm">
+        <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-sm">
           <DoctorChatHub
             patients={[patientDetails]}
             defaultPatientId={patientId}

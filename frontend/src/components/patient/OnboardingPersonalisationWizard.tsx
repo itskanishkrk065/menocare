@@ -596,7 +596,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
         )}
 
         {/* Info Note */}
-        <div className="p-3 rounded-xl bg-[var(--sage-fill)]/60 border border-[var(--card-border)] flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--card-border)] flex items-center gap-2 text-xs text-[var(--text-secondary)]">
           <Info className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
           <span>You can change these settings anytime in My Experience.</span>
         </div>

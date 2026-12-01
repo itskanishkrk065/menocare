@@ -242,7 +242,7 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={DASHBOARD_STRINGS.editor.librarySearchPlaceholder}
-              className="w-full h-11 pl-9 pr-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+              className="w-full h-11 pl-9 pr-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
             />
           </div>
 
@@ -255,7 +255,7 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
                   category === cat.id
                     ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                    : 'bg-ivory text-[var(--text-secondary)] border-[var(--card-border)]'
+                    : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)]'
                 }`}
               >
                 {cat.label}
@@ -273,7 +273,7 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
             return (
               <div
                 key={entry.id}
-                className="p-3.5 rounded-2xl bg-ivory border border-[var(--card-border)] space-y-2.5"
+                className="p-3.5 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2.5"
               >
                 <LibraryThumbnail id={entry.id} />
                 <div className="flex items-start justify-between gap-2">

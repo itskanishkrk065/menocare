@@ -34,7 +34,7 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
   return (
     <div className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm">
       <div className="flex items-center space-x-3 mb-3">
-        <div className="w-9 h-9 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center">
+        <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center">
           <Stethoscope className="w-5 h-5" />
         </div>
         <div>
@@ -44,15 +44,15 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
       </div>
 
       {linkedDoctorName ? (
-        <div className="bg-sage-soft border border-sage/30 rounded-xl p-3 flex items-center justify-between text-xs">
-          <div className="flex items-center space-x-2 text-sage-dark">
-            <CheckCircle className="w-4 h-4 text-sage-dark flex-shrink-0" />
+        <div className="bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl p-3 flex items-center justify-between text-xs">
+          <div className="flex items-center space-x-2 text-[var(--primary)]">
+            <CheckCircle className="w-4 h-4 text-[var(--primary)] flex-shrink-0" />
             <div>
               <span className="font-semibold">Connected With: </span>
               <span className="font-bold">{linkedDoctorName}</span>
             </div>
           </div>
-          <span className="text-xs text-sage-dark bg-white/70 px-2.5 py-0.5 rounded-full font-medium">
+          <span className="text-xs text-[var(--primary)] bg-[var(--card-bg)] px-2.5 py-0.5 rounded-full font-medium">
             Active
           </span>
         </div>
@@ -64,12 +64,12 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
               placeholder="e.g. DR-SHARMA-91A"
               value={practiceCode}
               onChange={(e) => setPracticeCode(e.target.value.toUpperCase())}
-              className="flex-1 bg-white border border-[var(--card-border)] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider focus:border-sage-dark focus:outline-none"
+              className="flex-1 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider focus:border-sage-dark focus:outline-none"
             />
             <button
               type="submit"
               disabled={isLoading || !practiceCode}
-              className="px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-50 flex items-center space-x-1"
+              className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-50 flex items-center space-x-1"
             >
               <span>{isLoading ? 'Connecting...' : 'Connect'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -77,13 +77,13 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
           </div>
 
           {message && (
-            <p className={`text-xs ${message.type === 'success' ? 'text-sage-dark' : 'text-error'}`}>
+            <p className={`text-xs ${message.type === 'success' ? 'text-[var(--primary)]' : 'text-error'}`}>
               {message.text}
             </p>
           )}
 
           <p className="text-xs text-charcoal-muted flex items-center space-x-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-sage-dark flex-shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] flex-shrink-0" />
             <span>Allows your doctor to review your symptom logs before visits.</span>
           </p>
         </form>

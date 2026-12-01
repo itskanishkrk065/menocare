@@ -71,7 +71,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
                 className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
                   selected
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)]'
-                    : 'bg-[var(--page-bg)] border-[var(--card-border)] hover:border-[var(--primary)]/50'
+                    : 'bg-[var(--page-bg)] border-[var(--card-border)] hover:border-[var(--primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

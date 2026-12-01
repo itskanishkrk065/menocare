@@ -151,7 +151,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
                     className={`h-10 rounded-xl border text-xs font-semibold ${
                       view === vw
                         ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                        : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                     }`}
                   >
                     {vw === 'chart' ? 'Chart' : 'Summary'}
@@ -173,7 +173,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
                   onChange={(e) =>
                     setConfig((c) => ({ ...c, symptom_code: e.target.value || null }))
                   }
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">Overall Daily Symptom Score (0–24)</option>
                   {symptoms.map((s) => (
@@ -196,7 +196,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
                       period: e.target.value ? (Number(e.target.value) as 7 | 30 | 60 | 90) : undefined,
                     }))
                   }
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">Follow global dashboard period</option>
                   <option value="7">7 days</option>
@@ -298,7 +298,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
           )}
         </div>
 
-        <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+        <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
           <Info className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
           <span>{DASHBOARD_STRINGS.common.caveatText}</span>
         </div>
@@ -307,7 +307,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold"
+            className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold"
           >
             Cancel
           </button>

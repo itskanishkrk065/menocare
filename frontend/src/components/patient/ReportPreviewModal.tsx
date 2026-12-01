@@ -54,14 +54,14 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
       <div className="bg-cream rounded-t-[28px] sm:rounded-[26px] max-w-3xl w-full border-t sm:border border-[var(--card-border)] shadow-warm-xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Grab Handle */}
-        <div className="sm:hidden w-full pt-3 pb-1 flex justify-center bg-ivory">
+        <div className="sm:hidden w-full pt-3 pb-1 flex justify-center bg-[var(--surface-secondary)]">
           <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
-        <div className="p-4 sm:p-6 bg-ivory border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-6 bg-[var(--surface-secondary)] border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div>
@@ -69,7 +69,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 <span className="font-serif text-lg sm:text-xl font-semibold text-charcoal">
                   Your Doctor Consultation Dossier
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-soft text-teal-dark border border-teal/20 hidden sm:inline-block">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] hidden sm:inline-block">
                   Ready to Share
                 </span>
               </div>
@@ -82,16 +82,16 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Document Preview Sheet */}
-        <div className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-6 bg-white/60">
+        <div className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-6 bg-[var(--card-bg)]">
           
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[var(--card-border)] shadow-warm-sm space-y-6 max-w-2xl mx-auto">
+          <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-8 border border-[var(--card-border)] shadow-warm-sm space-y-6 max-w-2xl mx-auto">
             
             {/* Paper Header */}
             <div className="flex items-start justify-between border-b border-[var(--card-border)] pb-4">
@@ -104,7 +104,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-xs font-semibold text-sage-dark block">
+                <span className="text-xs font-semibold text-[var(--primary)] block">
                   Patient Health Telemetry
                 </span>
                 <span className="text-[11px] text-charcoal-muted">
@@ -114,7 +114,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             </div>
 
             {/* Patient & Clinic Meta Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-ivory rounded-xl border border-[var(--card-border)]/70 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--surface-secondary)] rounded-xl border border-[var(--card-border)] text-xs">
               <div>
                 <span className="text-charcoal-muted block text-[10px] uppercase font-bold tracking-wider">
                   Transition Stage
@@ -134,7 +134,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 <span className="font-semibold text-charcoal mt-0.5 block">
                   {latestMrs} / 44 Composite
                 </span>
-                <span className="text-[10px] text-teal-dark font-medium">
+                <span className="text-[10px] text-[var(--primary)] font-medium">
                   {latestMrs < 15 ? 'Mild Burden' : latestMrs < 25 ? 'Moderate Burden' : 'Significant Burden'}
                 </span>
               </div>
@@ -146,7 +146,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 <span className="font-semibold text-charcoal mt-0.5 block">
                   {checkInCount} Daily Entries
                 </span>
-                <span className="text-[10px] text-sage-dark font-medium">
+                <span className="text-[10px] text-[var(--primary)] font-medium">
                   High Longitudinal Adherence
                 </span>
               </div>
@@ -155,7 +155,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             {/* Synthesized Clinical Overview */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-sage-dark" />
+                <Activity className="w-3.5 h-3.5 text-[var(--primary)]" />
                 Symptom Trajectory & Clinical Observations
               </h4>
               <p className="text-xs text-charcoal leading-relaxed p-4 bg-cream rounded-xl border border-[var(--card-border)]">
@@ -165,11 +165,11 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
 
             {/* 3 Domain Breakdown */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-[var(--surface-secondary)] space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Physical (Somatovegetative)
                 </span>
-                <span className="font-serif text-lg font-bold text-sage-dark">
+                <span className="font-serif text-lg font-bold text-[var(--primary)]">
                   Moderate Flushes
                 </span>
                 <p className="text-[10px] text-charcoal-muted">
@@ -177,11 +177,11 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-[var(--surface-secondary)] space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Emotional Wellbeing
                 </span>
-                <span className="font-serif text-lg font-bold text-teal-dark">
+                <span className="font-serif text-lg font-bold text-[var(--primary)]">
                   Mild Mood Shifts
                 </span>
                 <p className="text-[10px] text-charcoal-muted">
@@ -189,7 +189,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-[var(--surface-secondary)] space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Intimate & Bladder Health
                 </span>
@@ -203,9 +203,9 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             </div>
 
             {/* Clinician Advice Callout */}
-            <div className="p-4 rounded-xl bg-teal-soft/40 border border-teal/20 text-xs space-y-1">
-              <span className="font-semibold text-teal-dark flex items-center gap-1.5">
-                <Stethoscope className="w-4 h-4 text-teal-dark" />
+            <div className="p-4 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs space-y-1">
+              <span className="font-semibold text-[var(--primary)] flex items-center gap-1.5">
+                <Stethoscope className="w-4 h-4 text-[var(--primary)]" />
                 Prepared for Consultation Discussion:
               </span>
               <p className="text-charcoal-muted text-[11px] leading-relaxed">
@@ -218,7 +218,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 sm:p-5 bg-ivory border-t border-[var(--card-border)] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 bg-[var(--surface-secondary)] border-t border-[var(--card-border)] flex items-center justify-between shrink-0">
           <span className="text-xs text-charcoal-muted hidden sm:inline">
             You can print this document or download it as a PDF anytime.
           </span>
@@ -234,7 +234,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             <button
               type="button"
               onClick={handleDownload}
-              className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-colors"
             >
               <Download className="w-4 h-4" />
               <span>Download Official PDF</span>

@@ -580,7 +580,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     <div className="w-full min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)] pb-28 md:pb-16">
       {/* Toast Notifications */}
       {quickFlashToast && (
-        <div role="status" aria-live="polite" className="fixed top-20 right-6 z-50 bg-peach text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-warm-lg flex items-center space-x-2 border border-peach/50">
+        <div role="status" aria-live="polite" className="fixed top-20 right-6 z-50 bg-peach text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-warm-lg flex items-center space-x-2 border border-[var(--peach-accent)]">
           <Flame className="w-4 h-4 text-white" />
           <span>{quickFlashToast}</span>
         </div>
@@ -649,7 +649,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         return (
           <>
             {navLayout === 'horizontal' && (
-              <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[var(--card-border)] sticky top-16 z-30">
+              <div className="hidden md:block bg-[var(--card-bg)] backdrop-blur-md border-b border-[var(--card-border)] sticky top-16 z-30">
                 <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
                   <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
                     <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
@@ -664,18 +664,18 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                             aria-current={isActive ? 'page' : undefined}
                             className={`min-h-[40px] flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
                               isActive
-                                ? 'bg-sage-soft text-sage-dark border border-sage/30 shadow-warm-sm'
-                                : 'text-charcoal-muted hover:text-charcoal hover:bg-oat-light border border-transparent'
+                                ? 'bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] shadow-warm-sm'
+                                : 'text-charcoal-muted hover:text-charcoal hover:bg-[var(--surface-hover)] border border-transparent'
                             }`}
                           >
-                            <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-sage-dark' : 'text-charcoal-light'}`} aria-hidden="true" />
+                            <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[var(--primary)]' : 'text-charcoal-light'}`} aria-hidden="true" />
                             <span>{tab.label}</span>
                             {tab.badgeCount > 0 && (
                               <span
                                 className={`ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold ${
                                   isActive
-                                    ? 'bg-sage-dark text-white'
-                                    : 'bg-sage/20 text-sage-dark'
+                                    ? 'bg-[var(--primary)] text-white'
+                                    : 'bg-[var(--accent-soft)] text-[var(--primary)]'
                                 }`}
                               >
                                 {tab.badgeCount}
@@ -690,9 +690,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       <button
                         type="button"
                         onClick={() => setIsReportPreviewOpen(true)}
-                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[var(--card-border)] transition-all"
+                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-hover)] border border-[var(--card-border)] transition-all"
                       >
-                        <FileText className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
+                        <FileText className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
                         <span>Clinician Report</span>
                       </button>
                     </div>
@@ -740,7 +740,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                             isSidebarCompact ? 'justify-center px-2' : ''
                           } ${
                             isActive
-                              ? 'bg-[var(--sage-fill)] text-[var(--sage-text)] border-l-[var(--primary)] border border-[var(--primary)]/30'
+                              ? 'bg-[var(--sage-fill)] text-[var(--sage-text)] border-l-[var(--primary)] border border-[var(--primary)]'
                               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--page-bg)] border-l-transparent border border-transparent'
                           }`}
                         >
@@ -787,7 +787,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className="flex items-center gap-1.5 text-xs font-semibold text-sage-dark bg-sage-soft px-3 py-1.5 rounded-xl border border-sage/20 min-h-[36px]"
+              className="flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] bg-[var(--accent-soft)] px-3 py-1.5 rounded-xl border border-[var(--accent-border)] min-h-[36px]"
             >
               <span>← Back to Overview</span>
             </button>
@@ -1046,7 +1046,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       <button
                         type="button"
                         onClick={() => setIsScienceOpen(true)}
-                        className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
                         <span>How We Calculate Your Results</span>
@@ -1106,7 +1106,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   Track your cycle calendar alongside daily medications and supplements.
                 </p>
               </div>
-              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
+              <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -1115,7 +1115,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     (activeTab === 'calendar' && careSubTab === 'calendar') || activeTab === 'calendar' && careSubTab !== 'medications'
-                      ? 'bg-sage-dark text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1129,7 +1129,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'medications' || careSubTab === 'medications'
-                      ? 'bg-sage-dark text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1165,7 +1165,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   Manage appointments, prepare questions for your doctor, message your team, and review lab reports.
                 </p>
               </div>
-              <div className="inline-flex flex-wrap items-center bg-ivory p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto gap-0.5">
+              <div className="inline-flex flex-wrap items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto gap-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1174,7 +1174,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'telehealth' && careTeamSubTab === 'visits'
-                      ? 'bg-sage-dark text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1188,7 +1188,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'care_companion' || careTeamSubTab === 'prepare'
-                      ? 'bg-sage-dark text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1202,7 +1202,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'labs' || careTeamSubTab === 'labs'
-                      ? 'bg-sage-dark text-white'
+                      ? 'bg-[var(--primary)] text-white'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1238,7 +1238,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <button
                     type="button"
                     onClick={() => setIsLabUploadOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-[var(--accent-dark)] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
+                    className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>+ Upload Lab Report (PDF)</span>
@@ -1255,7 +1255,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <p className="text-xs text-charcoal-muted">
                     Secure, private video room for scheduled appointments with your doctor.
                   </p>
-                  <div className="p-8 rounded-xl bg-ivory border border-[var(--card-border)] text-center space-y-3">
+                  <div className="p-8 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-center space-y-3">
                     <Video className="w-10 h-10 text-teal mx-auto" />
                     <h4 className="font-serif text-lg font-semibold text-charcoal">
                       Virtual Consultation Ready
@@ -1268,7 +1268,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <button
                       type="button"
                       onClick={() => setIsTelehealthOpen(true)}
-                      className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
+                      className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
                     >
                       Open Telehealth Hub
                     </button>
@@ -1285,7 +1285,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <button
                     type="button"
                     onClick={() => setIsChatOpen(true)}
-                    className="w-full py-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium shadow-warm-sm flex items-center justify-center gap-2"
+                    className="w-full py-3 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-xs font-medium shadow-warm-sm flex items-center justify-center gap-2"
                   >
                     <MessageSquare className="w-4 h-4 text-teal" />
                     <span>Open Messages</span>

@@ -70,10 +70,10 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
     <div className="bg-cream rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm space-y-6">
       
       {/* Top Banner & Cycle KPIs */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--card-border)]/70 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--card-border)] pb-5">
         <div>
           <div className="flex items-center space-x-2.5">
-            <span className="p-2 rounded-xl bg-peach-soft text-peach border border-peach/30 shadow-warm-sm">
+            <span className="p-2 rounded-xl bg-[var(--peach-fill)] text-peach border border-[var(--peach-accent)] shadow-warm-sm">
               <Droplet className="w-5 h-5 text-[#C48068]" />
             </span>
             <h3 className="font-serif text-xl font-semibold text-charcoal">
@@ -87,7 +87,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
 
         {/* Amenorrhea Counter Badge */}
         <div className="flex items-center gap-3">
-          <div className="bg-peach-soft px-4 py-2 rounded-xl border border-peach/30 text-center shadow-warm-sm">
+          <div className="bg-[var(--peach-fill)] px-4 py-2 rounded-xl border border-[var(--peach-accent)] text-center shadow-warm-sm">
             <div className="text-xs font-medium text-charcoal-muted">
               Days Since Last Period
             </div>
@@ -95,11 +95,11 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
               {daysSinceLastBleed > 0 ? `${daysSinceLastBleed} Days` : 'Period Active'}
             </div>
           </div>
-          <div className="bg-sage-soft px-4 py-2 rounded-xl border border-sage/30 text-center shadow-warm-sm">
-            <div className="text-xs font-medium text-sage-dark">
+          <div className="bg-[var(--accent-soft)] px-4 py-2 rounded-xl border border-[var(--accent-border)] text-center shadow-warm-sm">
+            <div className="text-xs font-medium text-[var(--primary)]">
               Menopause Stage
             </div>
-            <div className="text-xs font-bold text-sage-dark">
+            <div className="text-xs font-bold text-[var(--primary)]">
               {translateStage(strawStage, 'patient')}
             </div>
           </div>
@@ -109,7 +109,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
       {/* Calendar Controls */}
       <div className="flex items-center justify-between">
         <h4 className="font-serif text-lg font-semibold text-charcoal flex items-center gap-2">
-          <CalendarIcon className="w-4 h-4 text-sage-dark" />
+          <CalendarIcon className="w-4 h-4 text-[var(--primary)]" />
           <span>{monthNames[month]} {year}</span>
         </h4>
 
@@ -117,21 +117,21 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setCurrentMonthDate(new Date())}
-            className="px-3 py-1 text-xs font-semibold text-charcoal bg-ivory hover:bg-oat-light border border-[var(--card-border)] rounded-xl shadow-warm-sm"
+            className="px-3 py-1 text-xs font-semibold text-charcoal bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] rounded-xl shadow-warm-sm"
           >
             Today
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -139,7 +139,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
       </div>
 
       {/* Weekday Headers */}
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-charcoal-muted">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-[var(--text-secondary)]">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
           <div key={d} className="py-1">{d}</div>
         ))}
@@ -149,7 +149,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
       <div className="grid grid-cols-7 gap-2">
         {/* Empty cells before month starts */}
         {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-          <div key={`empty-${i}`} className="h-14 sm:h-20 rounded-xl sm:rounded-2xl bg-ivory/50 border border-transparent" />
+          <div key={`empty-${i}`} className="h-14 sm:h-20 rounded-xl sm:rounded-2xl bg-[var(--surface-secondary)] opacity-40 border border-transparent" />
         ))}
 
         {/* Days of current month */}
@@ -160,23 +160,28 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           const bleeding = record?.bleeding;
           const isBleeding = bleeding && bleeding.status && bleeding.status !== 'none';
           const isSelected = selectedDayRecord?.date === dateStr;
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const isToday = dateStr === todayStr;
 
-          // Flow color mapping in Warm Health palette
-          let bgClass = 'bg-white border-[var(--card-border)] text-charcoal hover:border-sage';
+          // Flow color mapping using semantic palette tokens
+          let bgClass = 'bg-[var(--surface-secondary)] border-[var(--card-border)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:bg-[var(--surface-hover)]';
           if (isBleeding) {
             if (bleeding.status === 'spotting') {
-              bgClass = 'bg-peach-soft border-peach text-charcoal font-semibold';
+              bgClass = 'bg-[var(--peach-fill)] border-[var(--peach-accent)] text-[var(--text-primary)] font-semibold';
             } else if (bleeding.status === 'light') {
-              bgClass = 'bg-peach/25 border-peach text-charcoal font-bold';
+              bgClass = 'bg-[var(--blush-fill)] border-[var(--blush-strong)] text-[var(--blush-text)] font-bold';
             } else if (bleeding.status === 'normal') {
-              bgClass = 'bg-peach border-peach text-charcoal font-bold shadow-warm-sm';
+              bgClass = 'bg-[var(--blush-strong)] border-[var(--blush-strong)] text-[var(--text-on-accent)] font-bold shadow-warm-sm';
             } else if (bleeding.status === 'heavy') {
-              bgClass = 'bg-[#C48068] border-[#9E604C] text-cream font-bold ring-2 ring-peach/50';
+              bgClass = 'bg-[#B85D51] border-[#9E463B] text-white font-bold ring-2 ring-[var(--blush-strong)]';
             }
           }
 
+          if (isToday && !isSelected) {
+            bgClass += ' ring-1 ring-[var(--accent-secondary)]';
+          }
           if (isSelected) {
-            bgClass += ' ring-2 ring-sage-dark shadow-warm-md';
+            bgClass += ' ring-2 ring-[var(--primary)] shadow-warm-md';
           }
 
           return (
@@ -189,19 +194,19 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
               className={`h-14 sm:h-20 rounded-xl sm:rounded-2xl border p-1 sm:p-2 transition-all cursor-pointer flex flex-col justify-between ${bgClass}`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">{dayNum}</span>
+                <span className="text-xs font-semibold tabular-nums">{dayNum}</span>
                 {isBleeding && (
-                  <Droplet className="w-3 h-3 text-peach shrink-0 fill-current" />
+                  <Droplet className="w-3 h-3 shrink-0 fill-current opacity-85" />
                 )}
               </div>
 
               {/* Day indicator dots */}
               <div className="flex items-center gap-1 flex-wrap">
                 {record?.hot_flashes > 0 && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title="Hot Flash Logged" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--butter-strong)]" title="Hot Flash Logged" />
                 )}
                 {record?.mrs_total !== undefined && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-sage-dark" title="MRS Recorded" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" title="MRS Recorded" />
                 )}
               </div>
             </div>
@@ -211,35 +216,35 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
 
       {/* Selected Day Telemetry Details Panel */}
       {selectedDayRecord && (
-        <div className="p-5 rounded-2xl bg-ivory border border-[var(--card-border)] shadow-warm-sm space-y-3">
+        <div className="p-5 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] shadow-warm-sm space-y-3">
           <div className="flex items-center justify-between">
-            <h5 className="font-serif text-base font-semibold text-charcoal">
+            <h5 className="font-serif text-base font-semibold text-[var(--text-primary)]">
               Telemetry Record for {selectedDayRecord.date}
             </h5>
             <button
               onClick={() => setSelectedDayRecord(null)}
-              className="text-xs text-charcoal-muted hover:text-charcoal"
+              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Clear
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
-              <span className="text-charcoal-muted block">Flow Status:</span>
-              <strong className="text-charcoal capitalize mt-0.5 block">
+            <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+              <span className="text-[var(--text-secondary)] block">Flow Status:</span>
+              <strong className="text-[var(--text-primary)] capitalize mt-0.5 block">
                 {selectedDayRecord.bleeding?.status || 'No bleeding recorded'}
               </strong>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
-              <span className="text-charcoal-muted block">Pelvic Pain / Cramps:</span>
-              <strong className="text-charcoal mt-0.5 block">
+            <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+              <span className="text-[var(--text-secondary)] block">Pelvic Pain / Cramps:</span>
+              <strong className="text-[var(--text-primary)] mt-0.5 block">
                 {selectedDayRecord.pelvic_pain_intensity ?? 'None reported'}
               </strong>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
-              <span className="text-charcoal-muted block">Sentinel Hot Flashes:</span>
-              <strong className="text-charcoal mt-0.5 block">
+            <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+              <span className="text-[var(--text-secondary)] block">Sentinel Hot Flashes:</span>
+              <strong className="text-[var(--text-primary)] mt-0.5 block">
                 {selectedDayRecord.hot_flashes ?? 0} episodes
               </strong>
             </div>
@@ -248,22 +253,22 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
       )}
 
       {/* Color Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-xs text-charcoal-muted pt-2 border-t border-[var(--card-border)]/60">
-        <span className="font-semibold text-charcoal">Flow Guide:</span>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text-secondary)] pt-2 border-t border-[var(--card-border)]">
+        <span className="font-semibold text-[var(--text-primary)]">Flow Guide:</span>
         <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full bg-peach-soft border border-peach" />
+          <span className="w-3 h-3 rounded-full bg-[var(--peach-fill)] border border-[var(--peach-accent)]" />
           <span>Spotting</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full bg-peach border border-peach" />
+          <span className="w-3 h-3 rounded-full bg-[var(--blush-strong)] border border-[var(--blush-strong)]" />
           <span>Moderate Flow</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full bg-[#C48068]" />
+          <span className="w-3 h-3 rounded-full bg-[#B85D51]" />
           <span>Heavy Flow</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-amber-500" />
+          <span className="w-2 h-2 rounded-full bg-[var(--butter-strong)]" />
           <span>Vasomotor Event</span>
         </div>
       </div>

@@ -112,7 +112,7 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
                 className={`w-full text-left p-2.5 rounded-xl border transition-all space-y-1.5 ${
                   isSelected
                     ? 'bg-[var(--page-bg)] border-[var(--primary)]'
-                    : 'bg-[var(--page-bg)]/55 border-[var(--card-border)] hover:border-[var(--primary)]/40'
+                    : 'bg-[var(--page-bg)]/55 border-[var(--card-border)] hover:border-[var(--primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

@@ -20,7 +20,7 @@ export const AnomalyInbox: React.FC<AnomalyInboxProps> = ({ alerts, onSelectPati
   };
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+    <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center space-x-2">
           <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -89,7 +89,7 @@ export const AnomalyInbox: React.FC<AnomalyInboxProps> = ({ alerts, onSelectPati
                   <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
                     <button
                       onClick={(e) => handleAcknowledge(alert.id, e)}
-                      className="px-2.5 py-1 text-xs bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg shadow-sm font-medium"
+                      className="px-2.5 py-1 text-xs bg-[var(--card-bg)] border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg shadow-sm font-medium"
                       title="Mark reviewed"
                     >
                       Acknowledge

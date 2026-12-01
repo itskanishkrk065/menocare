@@ -78,7 +78,7 @@ export const MyWeekCard: React.FC<{
               : d.status === 'missing'
               ? 'bg-transparent border border-dashed border-[var(--card-border)]'
               : d.status === 'incomplete'
-              ? 'bg-[var(--page-bg)] border border-[var(--primary)]/50'
+              ? 'bg-[var(--page-bg)] border border-[var(--primary)]'
               : BAND_COLORS[d.severityBand];
 
           return (
@@ -287,7 +287,7 @@ export const QuickLogCard: React.FC<{
             type="button"
             disabled={Boolean(busyMedId)}
             onClick={handleLogPendingMed}
-            className="sm:col-span-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--sage-fill)] text-[var(--sage-text)] border border-[var(--primary)]/30 text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            className="sm:col-span-2 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--sage-fill)] text-[var(--sage-text)] border border-[var(--primary)] text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Pill className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>

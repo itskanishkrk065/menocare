@@ -25,6 +25,15 @@ export function getFreeWidthPct(
     : SIZE_WIDTH_PCT[size];
 }
 
+export function getItemWidthPct(item: DashboardLayoutItem): number {
+  if (typeof item.width_units === 'number' && Number.isFinite(item.width_units)) {
+    const clamped = Math.max(2, Math.min(12, Math.round(item.width_units)));
+    if (clamped >= 12) return 100;
+    return Number((((clamped / 12) * 100) - 0.9).toFixed(2));
+  }
+  return getFreeWidthPct(item.size, item.orientation || 'horizontal');
+}
+
 export interface CanvasRect {
   id: string;
   leftPct: number;
@@ -172,7 +181,7 @@ export function initializeFreePositions(
       return item;
     }
 
-    const widthPct = getFreeWidthPct(item.size, item.orientation || 'horizontal');
+    const widthPct = getItemWidthPct(item);
     const heightPx = Math.max(120, heightsById[item.instance_id] || 220);
     const maxX = Math.max(0, 100 - widthPct);
 
@@ -254,14 +263,35 @@ export function resolveFreeReflow(params: {
   anchorHeights: Record<string, number>;
   containerWidthPx: number;
   gapPx?: number;
+  pinnedId?: string;
+  liveOverrides?: Record<
+    string,
+    { leftPct?: number; topPx?: number; widthPct?: number; heightPx?: number }
+  >;
 }): Record<string, { x: number; y: number }> {
-  const { items, measuredHeights, anchorHeights, containerWidthPx, gapPx = 12 } = params;
+  const {
+    items,
+    measuredHeights,
+    anchorHeights,
+    containerWidthPx,
+    gapPx = 12,
+    pinnedId,
+    liveOverrides,
+  } = params;
   const safeW = Math.max(containerWidthPx, 320);
 
   const sorted = [...items].sort((a, b) => {
-    const dy = (typeof a.y === 'number' ? a.y : 0) - (typeof b.y === 'number' ? b.y : 0);
+    const ay = liveOverrides?.[a.instance_id]?.topPx ?? (typeof a.y === 'number' ? a.y : 0);
+    const by = liveOverrides?.[b.instance_id]?.topPx ?? (typeof b.y === 'number' ? b.y : 0);
+    const dy = ay - by;
     if (dy !== 0) return dy;
-    return (typeof a.x === 'number' ? a.x : 0) - (typeof b.x === 'number' ? b.x : 0);
+    if (pinnedId) {
+      if (a.instance_id === pinnedId) return -1;
+      if (b.instance_id === pinnedId) return 1;
+    }
+    const ax = liveOverrides?.[a.instance_id]?.leftPct ?? (typeof a.x === 'number' ? a.x : 0);
+    const bx = liveOverrides?.[b.instance_id]?.leftPct ?? (typeof b.x === 'number' ? b.x : 0);
+    return ax - bx;
   });
 
   const placed: Array<{
@@ -277,10 +307,12 @@ export function resolveFreeReflow(params: {
   const out: Record<string, { x: number; y: number }> = {};
 
   for (const item of sorted) {
-    const widthPct = getFreeWidthPct(item.size, item.orientation);
-    const x = Math.max(0, Math.min(100 - widthPct, typeof item.x === 'number' ? item.x : 0));
-    const baseY = Math.max(0, typeof item.y === 'number' ? item.y : 0);
-    const h = measuredHeights[item.instance_id] || anchorHeights[item.instance_id] || 220;
+    const ov = liveOverrides?.[item.instance_id];
+    const widthPct = ov?.widthPct ?? getItemWidthPct(item);
+    const rawX = ov?.leftPct ?? (typeof item.x === 'number' ? item.x : 0);
+    const x = Math.max(0, Math.min(100 - widthPct, rawX));
+    const baseY = Math.max(0, ov?.topPx ?? (typeof item.y === 'number' ? item.y : 0));
+    const h = ov?.heightPx ?? (measuredHeights[item.instance_id] || anchorHeights[item.instance_id] || 220);
     const anchorH = anchorHeights[item.instance_id] || h;
 
     const aL = (x / 100) * safeW;

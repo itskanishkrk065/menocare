@@ -76,7 +76,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant pb-4">
         <div>
           <div className="flex items-center space-x-2">
-            <span className="p-2 rounded-xl bg-teal-soft text-teal-dark border border-teal/20">
+            <span className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
               <Stethoscope className="w-5 h-5" />
             </span>
             <h3 className="text-base font-serif font-semibold text-charcoal">
@@ -92,7 +92,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
           type="button"
           onClick={handleEvaluate}
           disabled={isLoading}
-          className="px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50 flex items-center gap-1.5 self-start sm:self-auto"
+          className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50 flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Sparkles className="w-4 h-4" />
           <span>{isLoading ? 'Evaluating...' : 'Run Clinical Safety Check'}</span>
@@ -106,7 +106,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
             Anatomical & Symptom Parameters
           </span>
 
-          <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200">
+          <div className="flex items-center justify-between p-2.5 bg-[var(--card-bg)] rounded-xl border border-slate-200">
             <span className="font-bold text-slate-700">Uterine Status</span>
             <div className="flex gap-1.5">
               <button
@@ -143,7 +143,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
                   className={`py-1.5 rounded-lg border font-bold text-xs ${
                     vasomotorSeverity === sev
                       ? 'bg-teal-600 text-white border-teal-700 shadow-2xs'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                      : 'bg-[var(--card-bg)] border-slate-200 text-slate-600 hover:bg-slate-100'
                   }`}
                 >
                   {sev}
@@ -172,7 +172,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
                 className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer transition-all ${
                   flag.val
                     ? 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
+                    : 'bg-[var(--card-bg)] border-slate-200 text-slate-700 hover:bg-slate-100/60'
                 }`}
               >
                 <span className="text-[11px]">{flag.label}</span>
@@ -227,7 +227,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             {evaluation.estrogen_regimen && (
-              <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
+              <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200 space-y-1">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
                   Estrogen Formulation
                 </span>
@@ -236,7 +236,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
             )}
 
             {evaluation.progestogen_regimen && (
-              <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1">
+              <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200 space-y-1">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
                   Progestogen Endometrial Protection
                 </span>
@@ -245,7 +245,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
             )}
 
             {evaluation.non_hormonal_first_line && (
-              <div className="col-span-2 p-3 bg-white rounded-xl border border-amber-200 space-y-1">
+              <div className="col-span-2 p-3 bg-[var(--card-bg)] rounded-xl border border-amber-200 space-y-1">
                 <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
                   Targeted Vasomotor Therapy
                 </span>
@@ -254,7 +254,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
             )}
           </div>
 
-          <div className="p-3 bg-white/80 rounded-xl border border-slate-200/80 space-y-1 text-xs">
+          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200/80 space-y-1 text-xs">
             <span className="font-extrabold text-slate-900">Clinical Rationale & Monitoring:</span>
             <p className="text-slate-600 leading-relaxed text-[11px]">{evaluation.clinical_rationale}</p>
             <div className="text-[10px] text-teal-800 font-bold pt-1">

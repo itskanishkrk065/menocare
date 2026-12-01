@@ -57,7 +57,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         {/* Header */}
         <div className="p-4 border-b border-[var(--card-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
               <User className="w-4 h-4" />
             </div>
             <div>
@@ -84,10 +84,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('my_menocare'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <User className="w-4 h-4 text-sage-dark" />
+              <User className="w-4 h-4 text-[var(--primary)]" />
               <span>My MenoCare</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-muted" />
@@ -96,10 +96,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('journey'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <BookOpen className="w-4 h-4 text-sage-dark" />
+              <BookOpen className="w-4 h-4 text-[var(--primary)]" />
               <span>My Health Journey</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-muted" />
@@ -108,10 +108,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('care_companion'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Stethoscope className="w-4 h-4 text-sage-dark" />
+              <Stethoscope className="w-4 h-4 text-[var(--primary)]" />
               <span>My Care Companion</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-muted" />
@@ -124,10 +124,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('symptoms_factors'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Stethoscope className="w-4 h-4 text-sage-dark" />
+              <Stethoscope className="w-4 h-4 text-[var(--primary)]" />
               <span>Symptoms &amp; Factors</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-muted" />
@@ -136,10 +136,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('calendar'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Calendar className="w-4 h-4 text-sage-dark" />
+              <Calendar className="w-4 h-4 text-[var(--primary)]" />
               <span>Cycle & Period Calendar</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-light" />
@@ -148,7 +148,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(() => onSelectTab('labs'))}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
               <FlaskConical className="w-4 h-4 text-teal" />
@@ -160,10 +160,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(onOpenTelehealth)}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <Video className="w-4 h-4 text-teal-dark" />
+              <Video className="w-4 h-4 text-[var(--primary)]" />
               <span>Doctor Video Visits</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-light" />
@@ -172,7 +172,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(onOpenChat)}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
               <MessageSquare className="w-4 h-4 text-teal" />
@@ -181,7 +181,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
             <ChevronRight className="w-4 h-4 text-charcoal-light" />
           </button>
 
-          <div className="pt-3 pb-1 border-t border-[var(--card-border)]/70 mt-2">
+          <div className="pt-3 pb-1 border-t border-[var(--card-border)] mt-2">
             <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted px-2 py-1">
               Methodology & Standards
             </p>
@@ -190,10 +190,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigateAndClose(onOpenScience)}
-            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-[var(--surface-hover)] text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
           >
             <div className="flex items-center gap-3">
-              <BookOpen className="w-4 h-4 text-sage-dark" />
+              <BookOpen className="w-4 h-4 text-[var(--primary)]" />
               <span>Science & Methodology</span>
             </div>
             <ChevronRight className="w-4 h-4 text-charcoal-light" />
@@ -203,7 +203,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         {/* Footer & Sign Out */}
         <div className="p-4 border-t border-[var(--card-border)] bg-cream space-y-2">
           <div className="flex items-center gap-2 px-2 text-[11px] text-charcoal-muted">
-            <ShieldCheck className="w-4 h-4 text-sage-dark" />
+            <ShieldCheck className="w-4 h-4 text-[var(--primary)]" />
             <span>Private & Encrypted Health Vault</span>
           </div>
 

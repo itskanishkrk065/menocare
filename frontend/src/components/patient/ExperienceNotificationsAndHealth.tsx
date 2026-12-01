@@ -200,7 +200,7 @@ export const NotificationCentrePanel: React.FC<NotificationCentrePanelProps> = (
       </div>
 
       {/* Live Notification Preview */}
-      <div className="p-3.5 rounded-xl bg-[var(--sage-fill)] border border-[var(--primary)]/30 space-y-1">
+      <div className="p-3.5 rounded-xl bg-[var(--sage-fill)] border border-[var(--primary)] space-y-1">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--sage-text)]">
           Notification Preview ({expSettings.reminder_channel.replace('_', ' ')} · {expSettings.reminder_frequency})
         </div>

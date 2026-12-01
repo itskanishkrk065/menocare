@@ -302,8 +302,8 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               onClick={() => setSubTab(tab.id)}
               className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
                 active
-                  ? 'bg-sage-dark text-white border-sage-dark'
-                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-oat-light'
+                  ? 'bg-[var(--primary)] text-white border-sage-dark'
+                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -326,7 +326,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                     timelineCategory === f.id
                       ? 'bg-[#E4EFE6] text-[#264A30] border-[#78A684]'
-                      : 'bg-ivory text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {f.label}
@@ -339,7 +339,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 aria-label="Filter timeline by health priority"
                 value={timelinePriority}
                 onChange={(e) => setTimelinePriority(e.target.value)}
-                className="h-10 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
               >
                 <option value="">All focus areas</option>
                 {healthPriorities.map((p) => {
@@ -355,7 +355,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
           </div>
 
           {timelineItems.length === 0 && !timelineLoading ? (
-            <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
               {EMPTY_STATES.journey}
             </div>
           ) : (
@@ -363,7 +363,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               {timelineItems.map((ev) => (
                 <div
                   key={ev.id}
-                  className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -386,7 +386,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                         {ev.source_label}
                       </span>
                       {ev.is_estimated && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-[var(--card-border)] text-[var(--text-secondary)]">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]">
                           Estimated
                         </span>
                       )}
@@ -418,7 +418,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                     type="button"
                     disabled={timelineLoading}
                     onClick={() => loadTimeline(timelineItems.length, true)}
-                    className="h-10 px-5 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-oat-light"
+                    className="h-10 px-5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
                   >
                     {timelineLoading ? 'Loading...' : `Load more (${timelineItems.length} of ${timelineTotal})`}
                   </button>
@@ -456,7 +456,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   placeholder="e.g. Woke up several times last night"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
                 />
               </div>
               <div className="md:col-span-3">
@@ -469,7 +469,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   required
                   value={noteDate}
                   onChange={(e) => setNoteDate(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
                 />
               </div>
               <div className="md:col-span-3">
@@ -480,7 +480,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   id="journal-category"
                   value={noteCategory}
                   onChange={(e) => setNoteCategory(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">General note</option>
                   {HEALTH_PRIORITY_OPTIONS.map((o) => (
@@ -504,7 +504,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 placeholder="Write whatever you noticed or want to remember for later..."
                 value={noteBody}
                 onChange={(e) => setNoteBody(e.target.value)}
-                className="w-full p-3 rounded-xl bg-ivory border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                className="w-full p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -540,14 +540,14 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                     placeholder="Search notes..."
                     value={journalSearch}
                     onChange={(e) => setJournalSearch(e.target.value)}
-                    className="h-10 pl-8 pr-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                    className="h-10 pl-8 pr-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                   />
                 </div>
                 <select
                   aria-label="Filter notes by category"
                   value={journalCategory}
                   onChange={(e) => setJournalCategory(e.target.value)}
-                  className="h-10 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
                 >
                   <option value="">All areas</option>
                   {HEALTH_PRIORITY_OPTIONS.map((o) => (
@@ -560,7 +560,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
             </div>
 
             {journalEntries.length === 0 ? (
-              <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+              <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
                 {EMPTY_STATES.journal}
               </div>
             ) : (
@@ -568,7 +568,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 {journalEntries.map((entry) => (
                   <div
                     key={entry.id}
-                    className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-2"
+                    className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
                   >
                     {editingNoteId === entry.id ? (
                       <div className="space-y-2">
@@ -576,13 +576,13 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                           type="text"
                           value={editNoteTitle}
                           onChange={(e) => setEditNoteTitle(e.target.value)}
-                          className="w-full h-10 px-3 rounded-lg bg-white border border-[var(--card-border)] text-sm"
+                          className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-sm"
                         />
                         <textarea
                           rows={3}
                           value={editNoteBody}
                           onChange={(e) => setEditNoteBody(e.target.value)}
-                          className="w-full p-3 rounded-lg bg-white border border-[var(--card-border)] text-sm"
+                          className="w-full p-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-sm"
                         />
                         <div className="flex justify-end gap-2">
                           <button
@@ -660,7 +660,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
             </p>
           </div>
           {milestones.length === 0 ? (
-            <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
               Your milestones will appear here as you build your health history.
             </div>
           ) : (
@@ -668,7 +668,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               {milestones.map((ms) => (
                 <div
                   key={ms.id}
-                  className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-1"
+                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--primary)] uppercase tracking-wide">
@@ -705,7 +705,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               aria-label="Filter saved insights by type"
               value={savedTypeFilter}
               onChange={(e) => setSavedTypeFilter(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+              className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
             >
               <option value="">All saved items</option>
               <option value="observation">Observations</option>
@@ -717,7 +717,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
           </div>
 
           {savedInsights.length === 0 ? (
-            <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
               {EMPTY_STATES.savedInsights}
             </div>
           ) : (
@@ -725,7 +725,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               {savedInsights.map((item) => (
                 <div
                   key={item.id}
-                  className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-2"
+                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -762,7 +762,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                         value={bookmarkNoteDraft}
                         onChange={(e) => setBookmarkNoteDraft(e.target.value)}
                         placeholder="Add a personal note..."
-                        className="flex-1 h-9 px-3 rounded-lg bg-white border border-[var(--card-border)] text-xs"
+                        className="flex-1 h-9 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs"
                       />
                       <button
                         type="button"
@@ -815,7 +815,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   className={`h-9 px-3 rounded-xl text-xs font-semibold border ${
                     reflectionDays === d
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
                   Last {d} days
@@ -825,7 +825,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleReflections(!weeklyReflectionsEnabled)}
-                  className="h-9 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="h-9 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   {weeklyReflectionsEnabled ? 'Turn off reflections' : 'Turn on reflections'}
                 </button>
@@ -835,7 +835,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
           {reflection && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] space-y-2">
+              <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2">
                 <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   Reporting window: {reflection.start_date} to {reflection.end_date} ({reflection.completed_days} completed check-ins)
                 </div>
@@ -856,7 +856,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   </h3>
                   <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
                     {reflection.intensity_frequency_notes.map((n, i) => (
-                      <li key={i} className="p-2.5 rounded-xl bg-ivory border border-[var(--card-border)]">
+                      <li key={i} className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
                         {n}
                       </li>
                     ))}
@@ -886,7 +886,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   </h3>
                   <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
                     {reflection.questions_for_doctor.map((q, i) => (
-                      <li key={i} className="p-2.5 rounded-xl bg-ivory border border-[var(--card-border)]">
+                      <li key={i} className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
                         {q}
                       </li>
                     ))}

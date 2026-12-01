@@ -227,7 +227,7 @@ export const PatientNextActionsCard: React.FC<PatientNextActionsCardProps> = ({
               <button
                 type="button"
                 onClick={() => onTriggerAction(act.target)}
-                className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors bg-[var(--card-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)]"
+                className="w-full py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)]"
               >
                 <span>{act.action_label}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

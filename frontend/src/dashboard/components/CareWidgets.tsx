@@ -45,7 +45,7 @@ export function renderMedicationCarePlan(
               {meds.slice(0, 3).map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-center justify-between text-sm px-2.5 py-1.5 rounded-xl bg-ivory border border-[var(--card-border)]"
+                  className="flex items-center justify-between text-sm px-2.5 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]"
                 >
                   <span className="font-medium text-[var(--text-primary)] truncate">
                     {m.name} ({m.dosage})
@@ -119,7 +119,7 @@ export function renderAppointmentsInsights(
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {showAppts && (
-            <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)]">
+            <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
               <span className="text-xs text-[var(--text-secondary)] block">Next visit</span>
               <span className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 block">
                 {nextAppt ? `${statusLabel}${nextAppt.requested_date ? ` · ${nextAppt.requested_date}` : ''}` : 'None requested'}
@@ -130,7 +130,7 @@ export function renderAppointmentsInsights(
             <button
               type="button"
               onClick={() => ctx.onOpenTab('care_companion')}
-              className="text-left p-3 rounded-xl bg-ivory border border-[var(--card-border)] hover:bg-oat-light"
+              className="text-left p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] hover:bg-[var(--surface-hover)]"
             >
               <span className="text-xs text-[var(--text-secondary)] inline-flex items-center gap-1">
                 <MessageCircleQuestion className="w-3.5 h-3.5" aria-hidden="true" />
@@ -145,7 +145,7 @@ export function renderAppointmentsInsights(
             <button
               type="button"
               onClick={() => ctx.onOpenTab('journey')}
-              className="text-left p-3 rounded-xl bg-ivory border border-[var(--card-border)] hover:bg-oat-light"
+              className="text-left p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] hover:bg-[var(--surface-hover)]"
             >
               <span className="text-xs text-[var(--text-secondary)] inline-flex items-center gap-1">
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />

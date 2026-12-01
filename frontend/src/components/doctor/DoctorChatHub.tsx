@@ -70,10 +70,10 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   return (
     <div className="bg-cream rounded-2xl border border-[var(--card-border)] shadow-warm-sm grid grid-cols-1 md:grid-cols-12 overflow-hidden h-[600px]">
       {/* Left Column: Patient Selector List (4 cols, full width on mobile when no patient selected) */}
-      <div className={`md:col-span-4 border-r border-[var(--card-border)] bg-ivory/50 flex flex-col ${selectedPatientId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`md:col-span-4 border-r border-[var(--card-border)] bg-[var(--surface-secondary)] flex flex-col ${selectedPatientId ? 'hidden md:flex' : 'flex'}`}>
         <div className="p-4 border-b border-[var(--card-border)]">
           <h4 className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
-            <MessageSquare className="w-4 h-4 text-sage-dark" />
+            <MessageSquare className="w-4 h-4 text-[var(--primary)]" />
             <span>Patient Threads ({validPatients.length})</span>
           </h4>
         </div>
@@ -88,10 +88,10 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 className={`p-3.5 cursor-pointer transition-colors flex items-center space-x-3 min-h-[48px] ${
                   selectedPatientId === pid
                     ? 'bg-cream border-l-4 border-sage-dark shadow-warm-sm'
-                    : 'hover:bg-oat-light/60'
+                    : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <div className="w-8 h-8 rounded-full bg-sage-soft text-sage-dark font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
                   {p.full_name?.charAt(0) || 'P'}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -113,17 +113,17 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
         {selectedPatient ? (
           <>
             {/* Conversation Header */}
-            <div className="p-4 border-b border-[var(--card-border)] bg-ivory flex items-center justify-between">
+            <div className="p-4 border-b border-[var(--card-border)] bg-[var(--surface-secondary)] flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <button
                   type="button"
                   onClick={() => setSelectedPatientId('')}
-                  className="md:hidden p-2 rounded-xl bg-cream hover:bg-oat-light text-charcoal border border-[var(--card-border)] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                  className="md:hidden p-2 rounded-xl bg-cream hover:bg-[var(--surface-hover)] text-charcoal border border-[var(--card-border)] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
                   aria-label="Back to threads"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div className="w-9 h-9 rounded-full bg-teal-soft text-teal-dark font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
                   {selectedPatient.full_name?.charAt(0) || 'P'}
                 </div>
                 <div>
@@ -131,7 +131,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                     {selectedPatient.full_name}
                   </h3>
                   <div className="text-xs text-charcoal-muted flex items-center gap-1 mt-0.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-sage-dark" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
                     <span className="hidden sm:inline">Private Patient Communication Channel</span>
                     <span className="sm:hidden">Secure Channel</span>
                   </div>
@@ -140,7 +140,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
             </div>
 
             {/* Messages Body */}
-            <div className="flex-1 p-5 overflow-y-auto space-y-3.5 bg-ivory/30">
+            <div className="flex-1 p-5 overflow-y-auto space-y-3.5 bg-[var(--surface-secondary)]">
               {isLoading ? (
                 <div className="text-center py-12 text-xs text-charcoal-muted">Loading messages...</div>
               ) : messages.length === 0 ? (
@@ -160,8 +160,8 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                       <div
                         className={`max-w-[78%] p-3.5 rounded-2xl text-xs leading-relaxed ${
                           isDoctor
-                            ? 'bg-sage-dark text-white rounded-tr-xs shadow-warm-sm'
-                            : 'bg-white border border-[var(--card-border)] text-charcoal rounded-tl-xs shadow-warm-sm'
+                            ? 'bg-[var(--primary)] text-white rounded-tr-xs shadow-warm-sm'
+                            : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-charcoal rounded-tl-xs shadow-warm-sm'
                         }`}
                       >
                         <p className="text-pretty">{m.message_text}</p>
@@ -170,7 +170,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                         <span>
                           {m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now'}
                         </span>
-                        {isDoctor && <CheckCheck className="w-3.5 h-3.5 text-sage-dark" />}
+                        {isDoctor && <CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
                       </div>
                     </div>
                   );
@@ -185,12 +185,12 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 placeholder={`Message ${selectedPatient.full_name}...`}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                className="flex-1 bg-white border border-[var(--card-border)] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="flex-1 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={isSending || !inputText.trim()}
-                className="p-2.5 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center"
+                className="p-2.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center"
               >
                 <Send className="w-4 h-4" />
               </button>

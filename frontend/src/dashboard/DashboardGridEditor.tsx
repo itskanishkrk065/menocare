@@ -58,12 +58,25 @@ import {
 } from '../types/personalisation';
 import {
   getFreeWidthPct,
+  getItemWidthPct,
   hasAnyOverlap,
   initializeFreePositions,
   resolveFreeReflow,
   resolveNonOverlappingPosition,
   type CanvasRect,
 } from './freeCanvasLayout';
+import {
+  clampDimensions,
+  getEffectiveWidthUnits,
+  getResizeConstraint,
+  GRID_COLUMNS,
+  HEIGHT_UNIT_PX,
+  heightUnitsToPx,
+  presetToWidthUnits,
+  pxToHeightUnits,
+  widthUnitsToPct,
+  type ResizeDirection,
+} from './resizeConfig';
 
 interface SortableCardProps {
   item: DashboardLayoutItem;
@@ -71,10 +84,18 @@ interface SortableCardProps {
   ctx: DashboardRuntimeContext;
   editMode: boolean;
   isFirstFixed: boolean;
+  isSelected?: boolean;
+  isResizing?: boolean;
+  liveWidthUnits?: number;
+  liveHeightPx?: number;
+  liveDimensionsLabel?: string | null;
+  onSelect?: () => void;
   onChangeSize: (size: DashboardComponentSize) => void;
   onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
+  onResizeStart?: (e: React.PointerEvent, direction: ResizeDirection) => void;
+  onKeyboardResize?: (dwUnits: number, dhUnits: number) => void;
 }
 
 const SortableDashboardCard: React.FC<SortableCardProps> = ({
@@ -83,10 +104,18 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   ctx,
   editMode,
   isFirstFixed,
+  isSelected,
+  isResizing,
+  liveWidthUnits,
+  liveHeightPx,
+  liveDimensionsLabel,
+  onSelect,
   onChangeSize,
   onChangeOrientation,
   onRemove,
   onOpenSettings,
+  onResizeStart,
+  onKeyboardResize,
 }) => {
   const {
     attributes,
@@ -95,13 +124,14 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.instance_id, disabled: !editMode || isFirstFixed });
+  } = useSortable({ id: item.instance_id, disabled: !editMode || isFirstFixed || isResizing });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.65 : 1,
-    zIndex: isDragging ? 30 : undefined,
+    zIndex: isDragging || isResizing ? 30 : undefined,
+    minHeight: liveHeightPx ? `${liveHeightPx}px` : undefined,
   };
 
   return (
@@ -109,18 +139,24 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
       ref={setNodeRef}
       style={style}
       data-orientation={item.orientation || 'horizontal'}
-      className={getGridSpanClass(item.size, item.orientation)}
+      className={getGridSpanClass(item.size, item.orientation, liveWidthUnits ?? item.width_units)}
     >
       <ComponentWrapper
         entry={entry}
         item={item}
         editMode={editMode}
         isFirstFixed={isFirstFixed}
+        isSelected={isSelected}
+        isResizing={isResizing}
+        liveDimensionsLabel={liveDimensionsLabel}
         dragHandleProps={{ ...attributes, ...listeners }}
+        onSelect={onSelect}
         onChangeSize={onChangeSize}
         onChangeOrientation={onChangeOrientation}
         onRemove={onRemove}
         onOpenSettings={onOpenSettings}
+        onResizeStart={onResizeStart}
+        onKeyboardResize={onKeyboardResize}
       >
         {entry.render(ctx, item, item.view)}
       </ComponentWrapper>
@@ -218,6 +254,26 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     y: number;
     hasOverlap: boolean;
   } | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [snapToGrid, setSnapToGrid] = useState<boolean>(true);
+  const [liveResize, setLiveResize] = useState<{
+    id: string;
+    widthUnits: number;
+    heightUnits: number;
+    widthPct: number;
+    heightPx: number;
+    leftPct: number;
+    topPx: number;
+    label: string;
+  } | null>(null);
+  const resizeRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!editMode) {
+      setSelectedItemId(null);
+      setLiveResize(null);
+    }
+  }, [editMode]);
 
   // Measure card heights and canvas width accurately via functional state updater (no stale closure)
   useEffect(() => {
@@ -262,14 +318,26 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   // Dynamic delta-based reflow: expands downward on expand, reclaims space upward on collapse, zero drift
   const resolvedFreePositions = useMemo(() => {
     if (layoutMode !== 'free') return {} as Record<string, { x: number; y: number }>;
+    const liveOverrides = liveResize
+      ? {
+          [liveResize.id]: {
+            leftPct: liveResize.leftPct,
+            topPx: liveResize.topPx,
+            widthPct: liveResize.widthPct,
+            heightPx: liveResize.heightPx,
+          },
+        }
+      : undefined;
     return resolveFreeReflow({
       items: activeLayout.items.slice(2),
       measuredHeights,
       anchorHeights: anchorHeightsRef.current,
       containerWidthPx: canvasWidthPx,
       gapPx: 12,
+      pinnedId: liveResize?.id,
+      liveOverrides,
     });
-  }, [activeLayout.items, layoutMode, measuredHeights, canvasWidthPx]);
+  }, [activeLayout.items, layoutMode, measuredHeights, canvasWidthPx, liveResize]);
 
   const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {
     return items
@@ -278,10 +346,294 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       .map((it) => ({
         id: it.instance_id,
         leftPct: typeof it.x === 'number' ? it.x : 0,
-        widthPct: getFreeWidthPct(it.size, it.orientation),
+        widthPct: getItemWidthPct(it),
         topPx: typeof it.y === 'number' ? it.y : 0,
         heightPx: getCardHeight(it.instance_id),
       }));
+  };
+
+  const handleResizeStart = (
+    e: React.PointerEvent,
+    item: DashboardLayoutItem,
+    direction: ResizeDirection
+  ) => {
+    if (!effectiveEditMode || freeDrag) return;
+    const constraint = getResizeConstraint(item.component_id);
+    if (!constraint.resizable) return;
+
+    const containerW = Math.max(canvasRef.current?.offsetWidth || canvasWidthPx || 1120, 320);
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origWidthUnits = getEffectiveWidthUnits(item);
+    const origWidthPct =
+      layoutMode === 'free' ? getItemWidthPct(item) : widthUnitsToPct(origWidthUnits);
+    const origWidthPx = (origWidthPct / 100) * containerW;
+    const origHeightPx =
+      typeof item.height_units === 'number'
+        ? heightUnitsToPx(item.height_units)
+        : getCardHeight(item.instance_id);
+    const origLeftPct = typeof item.x === 'number' ? item.x : 0;
+    const origTopPx = typeof item.y === 'number' ? item.y : 0;
+
+    const targetEl = e.currentTarget as HTMLElement | null;
+    if (targetEl?.setPointerCapture) {
+      try {
+        targetEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
+    }
+
+    const computeResize = (clientX: number, clientY: number) => {
+      const dxPx = clientX - startClientX;
+      const dyPx = clientY - startClientY;
+
+      let nextWidthPx = origWidthPx;
+      let nextLeftPct = origLeftPct;
+      if (direction.includes('e')) {
+        nextWidthPx = origWidthPx + dxPx;
+      } else if (direction.includes('w')) {
+        nextWidthPx = origWidthPx - dxPx;
+      }
+
+      const minWidthPx = (widthUnitsToPct(constraint.minWidthUnits) / 100) * containerW;
+      const rightEdgeCapPx =
+        layoutMode === 'free' && !direction.includes('w')
+          ? ((100 - origLeftPct) / 100) * containerW
+          : containerW;
+      const maxWidthPx = Math.min(
+        (widthUnitsToPct(constraint.maxWidthUnits) / 100) * containerW,
+        rightEdgeCapPx
+      );
+      const clampedWidthPx = Math.max(minWidthPx, Math.min(maxWidthPx, nextWidthPx));
+
+      if (direction.includes('w') && layoutMode === 'free') {
+        const appliedDxPx = origWidthPx - clampedWidthPx;
+        nextLeftPct = Math.max(0, origLeftPct + (appliedDxPx / containerW) * 100);
+      }
+
+      let nextHeightPx = origHeightPx;
+      let nextTopPx = origTopPx;
+      if (direction.includes('s')) {
+        nextHeightPx = origHeightPx + dyPx;
+      } else if (direction.includes('n')) {
+        nextHeightPx = origHeightPx - dyPx;
+      }
+
+      const minHeightPx = heightUnitsToPx(constraint.minHeightUnits);
+      const maxHeightPx = heightUnitsToPx(constraint.maxHeightUnits);
+      const clampedHeightPx = Math.max(minHeightPx, Math.min(maxHeightPx, nextHeightPx));
+
+      if (direction.includes('n') && layoutMode === 'free') {
+        const appliedDyPx = origHeightPx - clampedHeightPx;
+        nextTopPx = Math.max(0, origTopPx + appliedDyPx);
+      }
+
+      const rawWidthUnits = Math.round((clampedWidthPx / containerW) * GRID_COLUMNS);
+      const rawHeightUnits = pxToHeightUnits(clampedHeightPx);
+      const clamped = clampDimensions(item.component_id, rawWidthUnits, rawHeightUnits);
+
+      // Always render smooth continuous dimensions during drag; quantize on pointerup
+      const liveWidthPct = Number(Math.min(100, (clampedWidthPx / containerW) * 100).toFixed(2));
+      const liveHeightPx = Math.round(clampedHeightPx);
+
+      if (layoutMode === 'free') {
+        nextLeftPct = Math.max(0, Math.min(100 - liveWidthPct, nextLeftPct));
+      }
+
+      return {
+        id: item.instance_id,
+        widthUnits: clamped.widthUnits,
+        heightUnits: clamped.heightUnits,
+        widthPct: liveWidthPct,
+        heightPx: liveHeightPx,
+        leftPct: Number(nextLeftPct.toFixed(2)),
+        topPx: Math.round(nextTopPx),
+        label: `${clamped.widthUnits}/${GRID_COLUMNS} cols · ${liveHeightPx}px`,
+      };
+    };
+
+    const cleanup = () => {
+      if (resizeRafRef.current !== null) {
+        cancelAnimationFrame(resizeRafRef.current);
+        resizeRafRef.current = null;
+      }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      window.removeEventListener('keydown', onKeyCancel);
+      if (targetEl?.releasePointerCapture) {
+        try {
+          if (targetEl.hasPointerCapture?.(e.pointerId)) {
+            targetEl.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const next = computeResize(ev.clientX, ev.clientY);
+      if (resizeRafRef.current !== null) cancelAnimationFrame(resizeRafRef.current);
+      resizeRafRef.current = requestAnimationFrame(() => {
+        setLiveResize(next);
+      });
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setLiveResize(null);
+    };
+
+    const onKeyCancel = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        onCancel();
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      const final = computeResize(ev.clientX, ev.clientY);
+      cleanup();
+      setLiveResize(null);
+
+      const finalHeightUnits = snapToGrid
+        ? final.heightUnits
+        : pxToHeightUnits(final.heightPx);
+      const finalHeightPx = heightUnitsToPx(finalHeightUnits);
+      anchorHeightsRef.current[item.instance_id] = finalHeightPx;
+
+      if (layoutMode === 'free') {
+        const finalWidthPct = widthUnitsToPct(final.widthUnits);
+        const pinnedLeftPct = Math.max(0, Math.min(100 - finalWidthPct, final.leftPct));
+        const pinnedTopPx = Math.max(0, final.topPx);
+
+        commitDraft((prev) => {
+          const updatedItems = prev.items.map((it) =>
+            it.instance_id === item.instance_id
+              ? {
+                  ...it,
+                  width_units: final.widthUnits,
+                  height_units: finalHeightUnits,
+                  size_preset: 'custom' as const,
+                  x: pinnedLeftPct,
+                  y: pinnedTopPx,
+                }
+              : it
+          );
+          // Push accompanying neighbours down rather than teleporting the resized widget
+          const reflowed = resolveFreeReflow({
+            items: updatedItems.slice(2),
+            measuredHeights: { ...measuredHeights, [item.instance_id]: finalHeightPx },
+            anchorHeights: anchorHeightsRef.current,
+            containerWidthPx: containerW,
+            gapPx: 12,
+            pinnedId: item.instance_id,
+          });
+          return {
+            ...prev,
+            items: updatedItems.map((it, idx) =>
+              idx >= 2 && reflowed[it.instance_id]
+                ? { ...it, x: reflowed[it.instance_id].x, y: reflowed[it.instance_id].y }
+                : it
+            ),
+          };
+        });
+      } else {
+        commitDraft((prev) => ({
+          ...prev,
+          items: prev.items.map((it) =>
+            it.instance_id === item.instance_id
+              ? {
+                  ...it,
+                  width_units: final.widthUnits,
+                  height_units: finalHeightUnits,
+                  size_preset: 'custom',
+                }
+              : it
+          ),
+        }));
+      }
+    };
+
+    setLiveResize(computeResize(e.clientX, e.clientY));
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    window.addEventListener('keydown', onKeyCancel);
+  };
+
+  const handleKeyboardResize = (
+    item: DashboardLayoutItem,
+    dwUnits: number,
+    dhUnits: number
+  ) => {
+    const curW = getEffectiveWidthUnits(item);
+    const curH =
+      typeof item.height_units === 'number'
+        ? item.height_units
+        : pxToHeightUnits(getCardHeight(item.instance_id));
+    const clamped = clampDimensions(item.component_id, curW + dwUnits, curH + dhUnits);
+    if (clamped.widthUnits === curW && clamped.heightUnits === curH) return;
+
+    const finalHeightPx = heightUnitsToPx(clamped.heightUnits);
+    anchorHeightsRef.current[item.instance_id] = finalHeightPx;
+
+    if (layoutMode === 'free') {
+      const containerW = canvasRef.current?.offsetWidth || canvasWidthPx || 1120;
+      const finalWidthPct = widthUnitsToPct(clamped.widthUnits);
+      const pinnedLeftPct = Math.max(
+        0,
+        Math.min(100 - finalWidthPct, typeof item.x === 'number' ? item.x : 0)
+      );
+      const pinnedTopPx = Math.max(0, typeof item.y === 'number' ? item.y : 0);
+      commitDraft((prev) => {
+        const updatedItems = prev.items.map((it) =>
+          it.instance_id === item.instance_id
+            ? {
+                ...it,
+                width_units: clamped.widthUnits,
+                height_units: clamped.heightUnits,
+                size_preset: 'custom' as const,
+                x: pinnedLeftPct,
+                y: pinnedTopPx,
+              }
+            : it
+        );
+        const reflowed = resolveFreeReflow({
+          items: updatedItems.slice(2),
+          measuredHeights: { ...measuredHeights, [item.instance_id]: finalHeightPx },
+          anchorHeights: anchorHeightsRef.current,
+          containerWidthPx: containerW,
+          gapPx: 12,
+          pinnedId: item.instance_id,
+        });
+        return {
+          ...prev,
+          items: updatedItems.map((it, idx) =>
+            idx >= 2 && reflowed[it.instance_id]
+              ? { ...it, x: reflowed[it.instance_id].x, y: reflowed[it.instance_id].y }
+              : it
+          ),
+        };
+      });
+    } else {
+      commitDraft((prev) => ({
+        ...prev,
+        items: prev.items.map((it) =>
+          it.instance_id === item.instance_id
+            ? {
+                ...it,
+                width_units: clamped.widthUnits,
+                height_units: clamped.heightUnits,
+                size_preset: 'custom',
+              }
+            : it
+        ),
+      }));
+    }
   };
 
   const handleSetLayoutMode = (nextMode: 'grid' | 'free') => {
@@ -311,14 +663,14 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   };
 
   const handleFreePointerDown = (e: React.PointerEvent, item: DashboardLayoutItem) => {
-    if (!effectiveEditMode || layoutMode !== 'free') return;
+    if (!effectiveEditMode || layoutMode !== 'free' || liveResize) return;
     if (e.button !== 0) return;
     const containerW = canvasRef.current?.offsetWidth || canvasWidthPx || 1120;
     const startClientX = e.clientX;
     const startClientY = e.clientY;
     const origX = typeof item.x === 'number' ? item.x : 0;
     const origY = typeof item.y === 'number' ? item.y : 0;
-    const widthPct = getFreeWidthPct(item.size, item.orientation);
+    const widthPct = getItemWidthPct(item);
     const heightPx = getCardHeight(item.instance_id);
     const others = getOtherRects(draft.items, item.instance_id);
     const maxX = Math.max(0, 100 - widthPct);
@@ -544,14 +896,14 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             <button
               type="button"
               onClick={handleStartEdit}
-              className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-oat-light inline-flex items-center gap-1.5"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5"
             >
               <LayoutGrid className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
               <span>{DASHBOARD_STRINGS.editor.editButton}</span>
             </button>
           </div>
         ) : (
-          <div className="w-full rounded-2xl p-3.5 bg-[var(--sage-fill)] border border-[var(--primary)]/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="w-full rounded-2xl p-3.5 bg-[var(--sage-fill)] border border-[var(--primary)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
@@ -565,11 +917,24 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
                 {layoutMode === 'free'
-                  ? 'Free Move active: drag any card into open space. Cards automatically avoid overlapping.'
-                  : DASHBOARD_STRINGS.editor.bannerHint}
+                  ? 'Free Move active: drag cards or resize edges & corners (Shift+Arrows for keyboard).'
+                  : `${DASHBOARD_STRINGS.editor.bannerHint} Drag edges/corners or Shift+Arrows to resize.`}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSnapToGrid((prev) => !prev)}
+                aria-pressed={snapToGrid}
+                className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                  snapToGrid
+                    ? 'bg-[var(--card-bg)] border-[var(--primary)] text-[var(--primary)]'
+                    : 'bg-[var(--card-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
+                }`}
+                title="Toggle snapping to 12-column and 20px grid units while resizing"
+              >
+                <span>{snapToGrid ? 'Snap: On' : 'Snap: Off'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsPresetOpen(true)}
@@ -780,9 +1145,18 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             const freeItems = activeLayout.items.slice(2);
             const canvasBottom = freeItems.reduce((max, item) => {
               const isDraggingThis = freeDrag?.id === item.instance_id;
+              const isResizingThis = liveResize?.id === item.instance_id;
               const pos = resolvedFreePositions[item.instance_id];
-              const top = isDraggingThis ? freeDrag.y : pos ? pos.y : typeof item.y === 'number' ? item.y : 0;
-              const h = getCardHeight(item.instance_id);
+              const top = isDraggingThis
+                ? freeDrag.y
+                : isResizingThis
+                  ? liveResize.topPx
+                  : pos
+                    ? pos.y
+                    : typeof item.y === 'number'
+                      ? item.y
+                      : 0;
+              const h = isResizingThis ? liveResize.heightPx : getCardHeight(item.instance_id);
               return Math.max(max, top + h);
             }, 400);
 
@@ -796,10 +1170,41 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
                   if (!entry) return null;
                   const isDraggingThis = freeDrag?.id === item.instance_id;
+                  const isResizingThis = liveResize?.id === item.instance_id;
                   const pos = resolvedFreePositions[item.instance_id];
-                  const xPct = isDraggingThis ? freeDrag.x : pos ? pos.x : typeof item.x === 'number' ? item.x : 0;
-                  const yPx = isDraggingThis ? freeDrag.y : pos ? pos.y : typeof item.y === 'number' ? item.y : 0;
-                  const widthPct = getFreeWidthPct(item.size, item.orientation);
+                  const xPct = isDraggingThis
+                    ? freeDrag.x
+                    : isResizingThis
+                      ? liveResize.leftPct
+                      : pos
+                        ? pos.x
+                        : typeof item.x === 'number'
+                          ? item.x
+                          : 0;
+                  const yPx = isDraggingThis
+                    ? freeDrag.y
+                    : isResizingThis
+                      ? liveResize.topPx
+                      : pos
+                        ? pos.y
+                        : typeof item.y === 'number'
+                          ? item.y
+                          : 0;
+                  const widthPct = isResizingThis ? liveResize.widthPct : getItemWidthPct(item);
+                  const liveMinHeightPx = isResizingThis
+                    ? liveResize.heightPx
+                    : typeof item.height_units === 'number'
+                      ? heightUnitsToPx(item.height_units)
+                      : undefined;
+                  const dimLabel = isResizingThis
+                    ? liveResize.label
+                    : selectedItemId === item.instance_id
+                      ? `${getEffectiveWidthUnits(item)}/${GRID_COLUMNS} cols · ${
+                          typeof item.height_units === 'number'
+                            ? `${heightUnitsToPx(item.height_units)}px`
+                            : 'Auto height'
+                        }`
+                      : null;
 
                   return (
                     <div
@@ -812,14 +1217,16 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         left: `${xPct}%`,
                         top: `${yPx}px`,
                         width: `${widthPct}%`,
-                        zIndex: isDraggingThis ? 40 : 10,
+                        minHeight: liveMinHeightPx ? `${liveMinHeightPx}px` : undefined,
+                        zIndex: isDraggingThis || isResizingThis ? 40 : 10,
                       }}
-                      className={`absolute select-none ${isDraggingThis
-                        ? 'transition-none opacity-95'
+                      className={`absolute select-none ${isDraggingThis || Boolean(liveResize)
+                        ? 'transition-none'
                         : 'transition-[left,top,width] duration-150 ease-out'
-                        } ${isDraggingThis && freeDrag?.hasOverlap
-                          ? 'ring-2 ring-amber-500 rounded-2xl'
-                          : ''
+                        } ${isDraggingThis ? 'opacity-95' : ''} ${
+                          isDraggingThis && freeDrag?.hasOverlap
+                            ? 'ring-2 ring-amber-500 rounded-2xl'
+                            : ''
                         }`}
                     >
                       {isDraggingThis && freeDrag?.hasOverlap && (
@@ -831,8 +1238,15 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         entry={entry}
                         item={item}
                         editMode={effectiveEditMode}
+                        isSelected={selectedItemId === item.instance_id}
+                        isResizing={isResizingThis}
+                        liveDimensionsLabel={dimLabel}
+                        onSelect={() => setSelectedItemId(item.instance_id)}
+                        onResizeStart={(e, dir) => handleResizeStart(e, item, dir)}
+                        onKeyboardResize={(dw, dh) => handleKeyboardResize(item, dw, dh)}
                         onChangeSize={(sz) => {
-                          const newWidthPct = getFreeWidthPct(sz, item.orientation);
+                          const newWidthUnits = presetToWidthUnits(sz, item.orientation);
+                          const newWidthPct = widthUnitsToPct(newWidthUnits);
                           const others = getOtherRects(draft.items, item.instance_id);
                           const resolved = resolveNonOverlappingPosition({
                             candidateXPct: typeof item.x === 'number' ? item.x : 0,
@@ -847,13 +1261,22 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                             ...prev,
                             items: prev.items.map((it) =>
                               it.instance_id === item.instance_id
-                                ? { ...it, size: sz, x: resolved.x, y: resolved.y }
+                                ? {
+                                    ...it,
+                                    size: sz,
+                                    width_units: newWidthUnits,
+                                    height_units: undefined,
+                                    size_preset: sz,
+                                    x: resolved.x,
+                                    y: resolved.y,
+                                  }
                                 : it
                             ),
                           }));
                         }}
                         onChangeOrientation={(ori) => {
-                          const newWidthPct = getFreeWidthPct(item.size, ori);
+                          const newWidthUnits = presetToWidthUnits(item.size, ori);
+                          const newWidthPct = widthUnitsToPct(newWidthUnits);
                           const others = getOtherRects(draft.items, item.instance_id);
                           const resolved = resolveNonOverlappingPosition({
                             candidateXPct: typeof item.x === 'number' ? item.x : 0,
@@ -868,14 +1291,21 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                             ...prev,
                             items: prev.items.map((it) =>
                               it.instance_id === item.instance_id
-                                ? { ...it, orientation: ori, x: resolved.x, y: resolved.y }
+                                ? {
+                                    ...it,
+                                    orientation: ori,
+                                    width_units: newWidthUnits,
+                                    size_preset: it.size,
+                                    x: resolved.x,
+                                    y: resolved.y,
+                                  }
                                 : it
                             ),
                           }));
                         }}
                         onRemove={() => {
                           if (entry.required) return;
-                          setDraft((prev) => ({
+                          commitDraft((prev) => ({
                             ...prev,
                             items: prev.items.filter((it) => it.instance_id !== item.instance_id),
                           }));
@@ -913,40 +1343,76 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 const visCheck = isComponentVisibleForRule(item, visRule, ctx, isProtectedTop || entryReq);
                 if (!effectiveEditMode && !visCheck.visible) return null;
 
-                return (
-                  <SortableDashboardCard
-                    key={item.instance_id}
-                    item={item}
-                    entry={entry}
-                    ctx={ctx}
-                    editMode={effectiveEditMode}
-                    isFirstFixed={isProtectedTop}
-                    onChangeSize={(sz) => {
-                      commitDraft((prev) => ({
-                        ...prev,
-                        items: prev.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
-                        ),
-                      }));
-                    }}
-                    onChangeOrientation={(ori) => {
-                      commitDraft((prev) => ({
-                        ...prev,
-                        items: prev.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, orientation: ori } : it
-                        ),
-                      }));
-                    }}
-                    onRemove={() => {
-                      if (entry.required) return;
-                      commitDraft((prev) => ({
-                        ...prev,
-                        items: prev.items.filter((it) => it.instance_id !== item.instance_id),
-                      }));
-                    }}
-                    onOpenSettings={() => setSettingsItemId(item.instance_id)}
-                  />
-                );
+                  const isResizingThis = liveResize?.id === item.instance_id;
+                  const dimLabel = isResizingThis
+                    ? liveResize.label
+                    : selectedItemId === item.instance_id
+                      ? `${getEffectiveWidthUnits(item)}/${GRID_COLUMNS} cols · ${
+                          typeof item.height_units === 'number'
+                            ? `${heightUnitsToPx(item.height_units)}px`
+                            : 'Auto height'
+                        }`
+                      : null;
+
+                  return (
+                    <SortableDashboardCard
+                      key={item.instance_id}
+                      item={item}
+                      entry={entry}
+                      ctx={ctx}
+                      editMode={effectiveEditMode}
+                      isFirstFixed={isProtectedTop}
+                      isSelected={selectedItemId === item.instance_id}
+                      isResizing={isResizingThis}
+                      liveWidthUnits={isResizingThis ? liveResize.widthUnits : undefined}
+                      liveHeightPx={isResizingThis ? liveResize.heightPx : undefined}
+                      liveDimensionsLabel={dimLabel}
+                      onSelect={() => setSelectedItemId(item.instance_id)}
+                      onResizeStart={(e, dir) => handleResizeStart(e, item, dir)}
+                      onKeyboardResize={(dw, dh) => handleKeyboardResize(item, dw, dh)}
+                      onChangeSize={(sz) => {
+                        const newWidthUnits = presetToWidthUnits(sz, item.orientation);
+                        commitDraft((prev) => ({
+                          ...prev,
+                          items: prev.items.map((it) =>
+                            it.instance_id === item.instance_id
+                              ? {
+                                  ...it,
+                                  size: sz,
+                                  width_units: newWidthUnits,
+                                  height_units: undefined,
+                                  size_preset: sz,
+                                }
+                              : it
+                          ),
+                        }));
+                      }}
+                      onChangeOrientation={(ori) => {
+                        const newWidthUnits = presetToWidthUnits(item.size, ori);
+                        commitDraft((prev) => ({
+                          ...prev,
+                          items: prev.items.map((it) =>
+                            it.instance_id === item.instance_id
+                              ? {
+                                  ...it,
+                                  orientation: ori,
+                                  width_units: newWidthUnits,
+                                  size_preset: it.size,
+                                }
+                              : it
+                          ),
+                        }));
+                      }}
+                      onRemove={() => {
+                        if (entry.required) return;
+                        commitDraft((prev) => ({
+                          ...prev,
+                          items: prev.items.filter((it) => it.instance_id !== item.instance_id),
+                        }));
+                      }}
+                      onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                    />
+                  );
               })}
             </div>
           </SortableContext>
@@ -1028,7 +1494,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
-                className="h-10 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold"
+                className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold"
               >
                 Cancel
               </button>

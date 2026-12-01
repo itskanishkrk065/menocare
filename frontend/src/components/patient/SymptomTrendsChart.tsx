@@ -167,14 +167,14 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
         </div>
 
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-ivory p-0.5 rounded-lg border border-[var(--card-border)] self-start">
+          <div className="flex items-center space-x-1 bg-[var(--surface-secondary)] p-0.5 rounded-lg border border-[var(--card-border)] self-start">
             {[30, 90, 180].map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => onWindowChange(d)}
                 className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
-                  windowDays === d ? 'bg-sage-dark text-white' : 'text-charcoal-muted'
+                  windowDays === d ? 'bg-[var(--primary)] text-white' : 'text-charcoal-muted'
                 }`}
               >
                 {d}d
@@ -197,8 +197,8 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               onClick={() => handleSelect(s.code)}
               className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors ${
                 isSelected
-                  ? 'bg-sage-dark text-white border-sage-dark font-semibold'
-                  : 'bg-ivory text-charcoal-muted border-[var(--card-border)] hover:text-charcoal'
+                  ? 'bg-[var(--primary)] text-white border-sage-dark font-semibold'
+                  : 'bg-[var(--surface-secondary)] text-charcoal-muted border-[var(--card-border)] hover:text-charcoal'
               }`}
             >
               {s.name}
@@ -210,7 +210,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       {/* Chart Canvas */}
       <div className="h-52 sm:h-56 w-full">
         {!hasAnyRecorded ? (
-          <div className="h-full flex items-center justify-center rounded-xl bg-ivory border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-charcoal-muted">
+          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-charcoal-muted">
             No observations recorded for {activeItem?.name || 'this symptom'} in the last {days} days.
           </div>
         ) : (

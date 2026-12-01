@@ -319,7 +319,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
                 key={topic.id}
                 className={`p-4 rounded-xl border space-y-2 ${
                   isPreferred
-                    ? 'bg-[var(--sage-fill)]/60 border-[var(--primary)]/50'
+                    ? 'bg-[var(--accent-soft)] border-[var(--primary)]'
                     : 'bg-[var(--page-bg)] border-[var(--card-border)]'
                 }`}
               >
