@@ -15,6 +15,7 @@ import { SymptomDistributionDonut } from '../../components/patient/SymptomDistri
 import { RankedSymptomBreakdown } from '../../components/patient/RankedSymptomBreakdown';
 import { DirectionChip } from './OverviewWidgets';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
+import { computeRowCapacity, useAdaptiveDimensions } from '../contentAdaptation';
 
 export function renderSymptomTrends(
   ctx: DashboardRuntimeContext,
@@ -118,25 +119,48 @@ export function renderSymptomDistribution(
   );
 }
 
-export function renderSymptomComparison(
-  ctx: DashboardRuntimeContext,
-  item: DashboardLayoutItem,
-  view: DashboardComponentView
-) {
+const SymptomComparisonCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   if (view === 'chart') {
+    const cap = computeRowCapacity({
+      heightPx: dims.heightPx,
+      headerReservePx: 110,
+      rowHeightPx: 46,
+      minRows: 3,
+      maxRows: Math.max(5, ctx.overview.symptom_ranking.length),
+    });
     return (
       <RankedSymptomBreakdown
         ranking={ctx.overview.symptom_ranking}
         days={ctx.overview.period.days}
+        initialVisibleCount={cap}
         onSelectSymptom={(code) => ctx.onDrillDownTrend(code)}
       />
     );
   }
+  return <SymptomComparisonSummary ctx={ctx} item={item} />;
+};
 
-  const top = [...ctx.overview.symptom_ranking]
+const SymptomComparisonSummary: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+}> = ({ ctx, item }) => {
+  const dims = useAdaptiveDimensions(item);
+  const eligible = [...ctx.overview.symptom_ranking]
     .filter((s) => s.current_obs_count >= 3 && s.previous_obs_count >= 3)
-    .sort((a, b) => Math.abs(b.delta_avg_intensity) - Math.abs(a.delta_avg_intensity))
-    .slice(0, 3);
+    .sort((a, b) => Math.abs(b.delta_avg_intensity) - Math.abs(a.delta_avg_intensity));
+  const cap = computeRowCapacity({
+    heightPx: dims.heightPx,
+    headerReservePx: 92,
+    rowHeightPx: 40,
+    minRows: 2,
+    maxRows: Math.max(3, eligible.length),
+  });
+  const top = eligible.slice(0, cap);
 
   return (
     <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2.5">
@@ -161,6 +185,14 @@ export function renderSymptomComparison(
       )}
     </div>
   );
+};
+
+export function renderSymptomComparison(
+  ctx: DashboardRuntimeContext,
+  item: DashboardLayoutItem,
+  view: DashboardComponentView
+) {
+  return <SymptomComparisonCard ctx={ctx} item={item} view={view} />;
 }
 
 export const SymptomCalendarWidget: React.FC<{
@@ -235,58 +267,85 @@ export const SymptomCalendarWidget: React.FC<{
   );
 };
 
-export function renderSleepRecovery(
-  ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
-  view: DashboardComponentView
-) {
+const SleepRecoveryCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   const m = getSleepMetrics(ctx);
+  const restfulDays = Math.max(0, m.assessedDays - m.reportedDays);
+
   return (
-    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-          {DASHBOARD_STRINGS.components.sleep_recovery.title}
-        </h3>
-        {m.assessedDays >= 3 && <DirectionChip delta={m.delta} />}
-      </div>
-      {m.assessedDays === 0 ? (
-        <p className="text-base text-[var(--text-secondary)]">
-          {DASHBOARD_STRINGS.components.sleep_recovery.emptyState}
-        </p>
-      ) : (
-        <>
-          <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)] tabular-nums">
-            {m.reportedDays} of {m.assessedDays} nights
-          </div>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Disrupted {m.reportedDays} of {m.assessedDays} nights ({m.severityLabel.toLowerCase()})
+    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-2.5">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+            {DASHBOARD_STRINGS.components.sleep_recovery.title}
+          </h3>
+          {m.assessedDays >= 3 && <DirectionChip delta={m.delta} />}
+        </div>
+        {m.assessedDays === 0 ? (
+          <p className="text-base text-[var(--text-secondary)]">
+            {DASHBOARD_STRINGS.components.sleep_recovery.emptyState}
           </p>
-          {view === 'chart' && m.points.length > 0 && (
-            <div className="grid grid-cols-10 gap-1 pt-1" aria-hidden="true">
-              {m.points.map((pt) => {
-                const missing = pt.intensity === null;
-                const affected = !missing && (pt.intensity ?? 0) > 0;
-                return (
-                  <span
-                    key={pt.date}
-                    title={`${pt.date}: ${missing ? 'No check-in' : affected ? 'Disrupted' : 'Restful'}`}
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={
-                      missing
-                        ? { backgroundColor: 'var(--card-border)', opacity: 0.45 }
-                        : affected
-                        ? { backgroundColor: OVERVIEW_COLORS.lavenderStrong }
-                        : { border: `1px solid ${OVERVIEW_COLORS.lavenderStrong}` }
-                    }
-                  />
-                );
-              })}
+        ) : (
+          <>
+            <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)] tabular-nums">
+              {m.reportedDays} of {m.assessedDays} nights
             </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Disrupted {m.reportedDays} of {m.assessedDays} nights ({m.severityLabel.toLowerCase()})
+            </p>
+            {view === 'chart' && m.points.length > 0 && (
+              <div
+                className={`grid gap-1.5 pt-1 ${dims.isWide ? 'grid-cols-15' : 'grid-cols-10'}`}
+                aria-hidden="true"
+              >
+                {m.points.map((pt) => {
+                  const missing = pt.intensity === null;
+                  const affected = !missing && (pt.intensity ?? 0) > 0;
+                  return (
+                    <span
+                      key={pt.date}
+                      title={`${pt.date}: ${missing ? 'No check-in' : affected ? 'Disrupted' : 'Restful'}`}
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={
+                        missing
+                          ? { backgroundColor: 'var(--card-border)', opacity: 0.45 }
+                          : affected
+                          ? { backgroundColor: OVERVIEW_COLORS.lavenderStrong }
+                          : { border: `1px solid ${OVERVIEW_COLORS.lavenderStrong}` }
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {(dims.isTall || dims.isWide) && m.assessedDays > 0 && (
+        <div className="pt-2.5 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+          <span>{restfulDays} restful nights</span>
+          {m.avgSeverity !== null && (
+            <span className="tabular-nums font-medium text-[var(--text-primary)]">
+              Avg severity: {m.avgSeverity.toFixed(1)} / 4
+            </span>
           )}
-        </>
+        </div>
       )}
     </div>
   );
+};
+
+export function renderSleepRecovery(
+  ctx: DashboardRuntimeContext,
+  item: DashboardLayoutItem,
+  view: DashboardComponentView
+) {
+  return <SleepRecoveryCard ctx={ctx} item={item} view={view} />;
 }
 
 export function renderHotFlashes(
@@ -387,51 +446,73 @@ export function renderMoodEnergy(
   );
 }
 
-export function renderCyclePeriod(
-  ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
-  view: DashboardComponentView
-) {
+const CyclePeriodCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   const m = getCycleMetrics(ctx);
+  const historyLimit = dims.isWide || dims.isTall ? 16 : 10;
+
   return (
-    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2.5">
-      <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-        {DASHBOARD_STRINGS.components.cycle_period.title}
-      </h3>
-      {!m.latestDate ? (
-        <p className="text-base text-[var(--text-secondary)]">
-          {DASHBOARD_STRINGS.components.cycle_period.emptyState}
-        </p>
-      ) : (
-        <>
-          <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)]">
-            {m.daysAgo} {m.daysAgo === 1 ? 'day' : 'days'} ago
-          </div>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Recorded: {m.latestDate}
-            {m.estimatedNext ? ` · Estimated next: ${m.estimatedNext}` : ''}
+    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-2.5">
+      <div className="space-y-2.5">
+        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+          {DASHBOARD_STRINGS.components.cycle_period.title}
+        </h3>
+        {!m.latestDate ? (
+          <p className="text-base text-[var(--text-secondary)]">
+            {DASHBOARD_STRINGS.components.cycle_period.emptyState}
           </p>
-          {view === 'chart' && (
-            <div className="flex items-center gap-1.5 pt-1" aria-hidden="true">
-              {m.bleedingDays.slice(0, 10).map((d) => (
-                <span
-                  key={d.date}
-                  title={`Recorded: ${d.date} (${d.status})`}
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: OVERVIEW_COLORS.blushStrong }}
-                />
-              ))}
-              {m.estimatedNext && (
-                <span
-                  title={`Estimated: ${m.estimatedNext}`}
-                  className="w-3 h-3 rounded-full border-2 border-dashed"
-                  style={{ borderColor: OVERVIEW_COLORS.peachAccent }}
-                />
-              )}
+        ) : (
+          <>
+            <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)]">
+              {m.daysAgo} {m.daysAgo === 1 ? 'day' : 'days'} ago
             </div>
-          )}
-        </>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Recorded: {m.latestDate}
+              {m.estimatedNext ? ` · Estimated next: ${m.estimatedNext}` : ''}
+            </p>
+            {view === 'chart' && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-hidden="true">
+                {m.bleedingDays.slice(0, historyLimit).map((d) => (
+                  <span
+                    key={d.date}
+                    title={`Recorded: ${d.date} (${d.status})`}
+                    className="w-3 h-3 rounded-full"
+                    style={{ backgroundColor: OVERVIEW_COLORS.blushStrong }}
+                  />
+                ))}
+                {m.estimatedNext && (
+                  <span
+                    title={`Estimated: ${m.estimatedNext}`}
+                    className="w-3 h-3 rounded-full border-2 border-dashed"
+                    style={{ borderColor: OVERVIEW_COLORS.peachAccent }}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {dims.isTall && m.bleedingDays.length > 0 && (
+        <div className="pt-2 border-t border-[var(--card-border)] text-xs text-[var(--text-secondary)] flex items-center justify-between">
+          <span>Solid: recorded · Dashed: estimated</span>
+          <span className="tabular-nums font-medium text-[var(--text-primary)]">
+            {m.bleedingDays.length} recorded days
+          </span>
+        </div>
       )}
     </div>
   );
+};
+
+export function renderCyclePeriod(
+  ctx: DashboardRuntimeContext,
+  item: DashboardLayoutItem,
+  view: DashboardComponentView
+) {
+  return <CyclePeriodCard ctx={ctx} item={item} view={view} />;
 }

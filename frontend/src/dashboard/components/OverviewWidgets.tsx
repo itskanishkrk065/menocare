@@ -19,6 +19,7 @@ import { PatientOverviewHeader } from '../../components/patient/PatientOverviewH
 import { AnomalyBanner } from '../../components/patient/AnomalyBanner';
 import { PatientNextActionsCard } from '../../components/patient/PatientNextActionsCard';
 import { OVERVIEW_COLORS, SYMPTOM_GROUP_COLORS } from '../../theme/overviewTokens';
+import { computeRowCapacity, useAdaptiveDimensions } from '../contentAdaptation';
 
 export function renderGreetingToday(ctx: DashboardRuntimeContext) {
   return (
@@ -147,11 +148,12 @@ export function renderCurrentHealthStatus(
   );
 }
 
-export function renderImportantObservations(
-  ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
-  view: DashboardComponentView
-) {
+const ImportantObservationsCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   if (view === 'chart' && ctx.alerts && ctx.alerts.length > 0) {
     return (
       <AnomalyBanner
@@ -165,9 +167,16 @@ export function renderImportantObservations(
     );
   }
 
-  const topSymptoms = ctx.overview.symptom_ranking
-    .filter((s) => s.reported_days > 0)
-    .slice(0, 4);
+  const allSymptoms = ctx.overview.symptom_ranking.filter((s) => s.reported_days > 0);
+  const rowCap = computeRowCapacity({
+    heightPx: dims.heightPx,
+    headerReservePx: 92,
+    rowHeightPx: 44,
+    minRows: 2,
+    maxRows: Math.max(2, allSymptoms.length),
+  });
+  const topSymptoms = allSymptoms.slice(0, rowCap);
+  const hiddenCount = Math.max(0, allSymptoms.length - topSymptoms.length);
 
   if (view === 'chart') {
     return (
@@ -190,6 +199,7 @@ export function renderImportantObservations(
                   <div className="flex justify-between text-sm text-[var(--text-primary)]">
                     <span className="font-medium">{s.name}</span>
                     <span className="tabular-nums text-[var(--text-secondary)]">
+                      {dims.isWide ? `${s.reported_days}/${s.assessed_days}d · ` : ''}
                       {s.avg_intensity_across_assessed.toFixed(1)} / 4
                     </span>
                   </div>
@@ -202,6 +212,11 @@ export function renderImportantObservations(
                 </div>
               );
             })}
+            {hiddenCount > 0 && (
+              <p className="text-xs font-medium text-[var(--text-secondary)] pt-0.5">
+                +{hiddenCount} more recorded {hiddenCount === 1 ? 'symptom' : 'symptoms'}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -224,7 +239,7 @@ export function renderImportantObservations(
         </p>
       ) : (
         <ul className="space-y-1.5 text-base text-[var(--text-primary)]">
-          {topSymptoms.slice(0, 3).map((s) => (
+          {topSymptoms.map((s) => (
             <li key={s.code}>
               {s.name}: {s.reported_days} of {s.assessed_days} days logged (
               {s.severity_label.toLowerCase()})
@@ -234,13 +249,22 @@ export function renderImportantObservations(
       )}
     </div>
   );
-}
+};
 
-export function renderNextSteps(
+export function renderImportantObservations(
   ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
+  item: DashboardLayoutItem,
   view: DashboardComponentView
 ) {
+  return <ImportantObservationsCard ctx={ctx} item={item} view={view} />;
+}
+
+const NextStepsCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   if (view === 'chart') {
     return (
       <PatientNextActionsCard
@@ -254,7 +278,17 @@ export function renderNextSteps(
     );
   }
 
-  const actions = (ctx.overview.next_actions || []).slice(0, 3);
+  const allActions = ctx.overview.next_actions || [];
+  const rowCap = computeRowCapacity({
+    heightPx: dims.heightPx,
+    headerReservePx: 92,
+    rowHeightPx: 44,
+    minRows: 2,
+    maxRows: Math.max(2, allActions.length),
+  });
+  const actions = allActions.slice(0, rowCap);
+  const hiddenCount = Math.max(0, allActions.length - actions.length);
+
   return (
     <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2.5">
       <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
@@ -265,152 +299,253 @@ export function renderNextSteps(
           {DASHBOARD_STRINGS.components.next_steps.emptyState}
         </p>
       ) : (
-        <ul className="space-y-2">
-          {actions.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-2 text-base">
-              <span className="text-[var(--text-primary)]">{a.title}</span>
-              <button
-                type="button"
-                onClick={() => ctx.onNextActionTrigger(a.target)}
-                className="min-h-[36px] px-3 rounded-xl bg-[var(--sage-fill)] text-[var(--sage-text)] text-sm font-semibold shrink-0"
-              >
-                {a.action_label}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-2">
+            {actions.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-2 text-base">
+                <span className="text-[var(--text-primary)]">{a.title}</span>
+                <button
+                  type="button"
+                  onClick={() => ctx.onNextActionTrigger(a.target)}
+                  className="min-h-[36px] px-3 rounded-xl bg-[var(--sage-fill)] text-[var(--sage-text)] text-sm font-semibold shrink-0"
+                >
+                  {a.action_label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {hiddenCount > 0 && (
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              +{hiddenCount} more {hiddenCount === 1 ? 'action' : 'actions'}
+            </p>
+          )}
+        </>
       )}
     </div>
   );
-}
+};
 
-export function renderTodaysCheckIn(
+export function renderNextSteps(
   ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
+  item: DashboardLayoutItem,
   view: DashboardComponentView
 ) {
+  return <NextStepsCard ctx={ctx} item={item} view={view} />;
+}
+
+const TodaysCheckInCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   const m = getCheckInMetrics(ctx);
   const pct = Math.round((m.answered / m.total) * 100);
   const radius = 26;
   const circ = 2 * Math.PI * radius;
   const dashOffset = circ - (pct / 100) * circ;
+  const consistencyPct =
+    m.totalDays > 0 ? Math.round((m.loggedDays / m.totalDays) * 100) : 0;
 
   return (
-    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between gap-4">
-      <div className="space-y-1">
-        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-          {DASHBOARD_STRINGS.components.todays_checkin.title}
-        </h3>
-        <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)]">
-          {m.doneToday ? 'Done today' : `${m.remaining} of ${m.total} left`}
+    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+            {DASHBOARD_STRINGS.components.todays_checkin.title}
+          </h3>
+          <div className="font-serif text-[28px] leading-tight font-bold text-[var(--text-primary)]">
+            {m.doneToday ? 'Done today' : `${m.remaining} of ${m.total} left`}
+          </div>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {m.latestDate ? `Last check-in: ${m.latestDate}` : `${m.loggedDays} of ${m.totalDays} days logged`}
+          </p>
+          <button
+            type="button"
+            onClick={ctx.onOpenCheckIn}
+            className="mt-1 min-h-[40px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-sm font-semibold inline-flex items-center gap-1.5"
+          >
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+            <span>{m.doneToday ? 'Review Check-In' : 'Start Check-In'}</span>
+          </button>
         </div>
-        <p className="text-sm text-[var(--text-secondary)]">
-          {m.latestDate ? `Last check-in: ${m.latestDate}` : `${m.loggedDays} of ${m.totalDays} days logged`}
-        </p>
-        <button
-          type="button"
-          onClick={ctx.onOpenCheckIn}
-          className="mt-1 min-h-[40px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-sm font-semibold inline-flex items-center gap-1.5"
-        >
-          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-          <span>{m.doneToday ? 'Review Check-In' : 'Start Check-In'}</span>
-        </button>
+
+        {view === 'chart' && (
+          <svg
+            width="72"
+            height="72"
+            viewBox="0 0 72 72"
+            aria-label={`Today's check-in progress: ${m.answered} of ${m.total}`}
+            className="shrink-0"
+          >
+            <circle
+              cx="36"
+              cy="36"
+              r={radius}
+              fill="none"
+              stroke={OVERVIEW_COLORS.sandFill}
+              strokeWidth="7"
+            />
+            <circle
+              cx="36"
+              cy="36"
+              r={radius}
+              fill="none"
+              stroke="var(--primary)"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={circ}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 36 36)"
+            />
+            <text
+              x="36"
+              y="41"
+              textAnchor="middle"
+              fontSize="14"
+              fontWeight="700"
+              fill="var(--text-primary)"
+            >
+              {m.answered}/{m.total}
+            </text>
+          </svg>
+        )}
       </div>
 
-      {view === 'chart' && (
-        <svg
-          width="72"
-          height="72"
-          viewBox="0 0 72 72"
-          aria-label={`Today's check-in progress: ${m.answered} of ${m.total}`}
-          className="shrink-0"
-        >
-          <circle
-            cx="36"
-            cy="36"
-            r={radius}
-            fill="none"
-            stroke={OVERVIEW_COLORS.sandFill}
-            strokeWidth="7"
-          />
-          <circle
-            cx="36"
-            cy="36"
-            r={radius}
-            fill="none"
-            stroke="var(--primary)"
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeDasharray={circ}
-            strokeDashoffset={dashOffset}
-            transform="rotate(-90 36 36)"
-          />
-          <text
-            x="36"
-            y="41"
-            textAnchor="middle"
-            fontSize="14"
-            fontWeight="700"
-            fill="var(--text-primary)"
-          >
-            {m.answered}/{m.total}
-          </text>
-        </svg>
+      {/* Progressive disclosure when resized taller or wider */}
+      {(dims.isTall || dims.isWide) && (
+        <div className="pt-3 border-t border-[var(--card-border)] space-y-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-[var(--text-secondary)]">
+              {m.totalDays}-day logging consistency
+            </span>
+            <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+              {m.loggedDays} of {m.totalDays} days ({consistencyPct}%)
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-[var(--surface-secondary)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--primary)] transition-all"
+              style={{ width: `${Math.min(100, consistencyPct)}%` }}
+            />
+          </div>
+          {dims.heightPx >= 340 && (
+            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+              <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
+                <span className="text-[var(--text-secondary)] block">Questions today</span>
+                <strong className="text-[var(--text-primary)] tabular-nums">
+                  {m.answered} of {m.total} answered
+                </strong>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
+                <span className="text-[var(--text-secondary)] block">Hot flashes today</span>
+                <strong className="text-[var(--text-primary)] tabular-nums">
+                  {ctx.hotFlashesToday} logged
+                </strong>
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
-}
+};
 
-export function renderPersonalHealthGoals(
+export function renderTodaysCheckIn(
   ctx: DashboardRuntimeContext,
-  _item: DashboardLayoutItem,
+  item: DashboardLayoutItem,
   view: DashboardComponentView
 ) {
+  return <TodaysCheckInCard ctx={ctx} item={item} view={view} />;
+}
+
+const PersonalHealthGoalsCard: React.FC<{
+  ctx: DashboardRuntimeContext;
+  item: DashboardLayoutItem;
+  view: DashboardComponentView;
+}> = ({ ctx, item, view }) => {
+  const dims = useAdaptiveDimensions(item);
   const activeGoals = (ctx.goals || []).filter((g) => g.status === 'active');
+  const cap = computeRowCapacity({
+    heightPx: dims.heightPx,
+    headerReservePx: 92,
+    rowHeightPx: dims.isTall ? 46 : 36,
+    minRows: 2,
+    maxRows: Math.max(2, activeGoals.length),
+  });
+  const visibleGoals = activeGoals.slice(0, cap);
+  const hiddenCount = Math.max(0, activeGoals.length - visibleGoals.length);
 
   return (
-    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-          <Target className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-          <span>{DASHBOARD_STRINGS.components.personal_health_goals.title}</span>
-        </h3>
+    <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-serif text-base font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+            <Target className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+            <span>{DASHBOARD_STRINGS.components.personal_health_goals.title}</span>
+          </h3>
+          <button
+            type="button"
+            onClick={() => ctx.onOpenTab('my_menocare')}
+            className="text-sm font-semibold text-[var(--primary)] hover:underline"
+          >
+            Manage
+          </button>
+        </div>
+
+        {activeGoals.length === 0 ? (
+          <p className="text-base text-[var(--text-secondary)]">
+            {DASHBOARD_STRINGS.components.personal_health_goals.emptyState}
+          </p>
+        ) : view === 'chart' && !dims.isTall ? (
+          <div className="flex flex-wrap gap-2">
+            {visibleGoals.map((g) => (
+              <span
+                key={g.id}
+                className="px-3 py-1.5 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] text-sm font-medium"
+              >
+                {g.title}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <ul className="space-y-1.5 text-sm text-[var(--text-primary)]">
+            {visibleGoals.map((g) => (
+              <li
+                key={g.id}
+                className="px-3 py-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]"
+              >
+                <div className="font-semibold">{g.title}</div>
+                {(dims.isWide || dims.isTall) && (g.description || g.review_date) && (
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {[g.description, g.review_date ? `Review ${g.review_date}` : null].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {hiddenCount > 0 && (
         <button
           type="button"
           onClick={() => ctx.onOpenTab('my_menocare')}
-          className="text-sm font-semibold text-[var(--primary)] hover:underline"
+          className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
         >
-          Manage
+          +{hiddenCount} more active {hiddenCount === 1 ? 'goal' : 'goals'}
         </button>
-      </div>
-
-      {activeGoals.length === 0 ? (
-        <p className="text-base text-[var(--text-secondary)]">
-          {DASHBOARD_STRINGS.components.personal_health_goals.emptyState}
-        </p>
-      ) : view === 'chart' ? (
-        <div className="flex flex-wrap gap-2">
-          {activeGoals.slice(0, 4).map((g) => (
-            <span
-              key={g.id}
-              className="px-3 py-1.5 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] text-sm font-medium"
-            >
-              {g.title}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <ul className="space-y-1.5 text-base text-[var(--text-primary)]">
-          {activeGoals.slice(0, 3).map((g) => (
-            <li key={g.id}>
-              <strong>{g.title}</strong>
-              {g.review_date ? ` · Review ${g.review_date}` : ''}
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );
+};
+
+export function renderPersonalHealthGoals(
+  ctx: DashboardRuntimeContext,
+  item: DashboardLayoutItem,
+  view: DashboardComponentView
+) {
+  return <PersonalHealthGoalsCard ctx={ctx} item={item} view={view} />;
 }
 
 export function DirectionChip({ delta }: { delta: number | null }) {

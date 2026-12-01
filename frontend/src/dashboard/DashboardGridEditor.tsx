@@ -89,6 +89,7 @@ interface SortableCardProps {
   liveWidthUnits?: number;
   liveHeightPx?: number;
   liveDimensionsLabel?: string | null;
+  registerCardRef?: (el: HTMLDivElement | null) => void;
   onSelect?: () => void;
   onChangeSize: (size: DashboardComponentSize) => void;
   onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
@@ -109,6 +110,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   liveWidthUnits,
   liveHeightPx,
   liveDimensionsLabel,
+  registerCardRef,
   onSelect,
   onChangeSize,
   onChangeOrientation,
@@ -126,6 +128,11 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
     isDragging,
   } = useSortable({ id: item.instance_id, disabled: !editMode || isFirstFixed || isResizing });
 
+  const setMergedRef = (el: HTMLDivElement | null) => {
+    setNodeRef(el);
+    registerCardRef?.(el);
+  };
+
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -136,7 +143,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
 
   return (
     <div
-      ref={setNodeRef}
+      ref={setMergedRef}
       style={style}
       data-orientation={item.orientation || 'horizontal'}
       className={getGridSpanClass(item.size, item.orientation, liveWidthUnits ?? item.width_units)}
@@ -148,6 +155,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
         isFirstFixed={isFirstFixed}
         isSelected={isSelected}
         isResizing={isResizing}
+        liveHeightPx={liveHeightPx}
         liveDimensionsLabel={liveDimensionsLabel}
         dragHandleProps={{ ...attributes, ...listeners }}
         onSelect={onSelect}
@@ -244,6 +252,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const effectiveEditMode = editMode && !previewMode;
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const anchorHeightsRef = useRef<Record<string, number>>({});
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
@@ -365,17 +374,27 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     const constraint = getResizeConstraint(item.component_id);
     if (!constraint.resizable) return;
 
-    const containerW = Math.max(canvasRef.current?.offsetWidth || canvasWidthPx || 1120, 320);
+    const containerEl = layoutMode === 'free' ? canvasRef.current : gridRef.current;
+    const containerW = Math.max(
+      containerEl?.getBoundingClientRect().width || canvasWidthPx || 1120,
+      320
+    );
     const startClientX = e.clientX;
     const startClientY = e.clientY;
+    const actualRect = cardRefs.current[item.instance_id]?.getBoundingClientRect();
     const origWidthUnits = getEffectiveWidthUnits(item);
-    const origWidthPct =
+    const fallbackWidthPct =
       layoutMode === 'free' ? getItemWidthPct(item) : widthUnitsToPct(origWidthUnits);
-    const origWidthPx = (origWidthPct / 100) * containerW;
+    const origWidthPx =
+      actualRect && actualRect.width > 0
+        ? actualRect.width
+        : (fallbackWidthPct / 100) * containerW;
     const origHeightPx =
-      typeof item.height_units === 'number'
-        ? heightUnitsToPx(item.height_units)
-        : getCardHeight(item.instance_id);
+      actualRect && actualRect.height > 0
+        ? actualRect.height
+        : typeof item.height_units === 'number'
+          ? heightUnitsToPx(item.height_units)
+          : getCardHeight(item.instance_id);
     const origLeftPct = typeof item.x === 'number' ? item.x : 0;
     const origTopPx = typeof item.y === 'number' ? item.y : 0;
 
@@ -1244,6 +1263,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         editMode={effectiveEditMode}
                         isSelected={selectedItemId === item.instance_id}
                         isResizing={isResizingThis}
+                        liveHeightPx={isResizingThis ? liveResize.heightPx : undefined}
                         liveDimensionsLabel={dimLabel}
                         onSelect={() => setSelectedItemId(item.instance_id)}
                         onResizeStart={(e, dir) => handleResizeStart(e, item, dir)}
@@ -1335,7 +1355,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             items={activeLayout.items.map((i) => i.instance_id)}
             strategy={rectSortingStrategy}
           >
-            <div className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
+            <div ref={gridRef} className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
               {activeLayout.items.map((item) => {
                 const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
                 if (!entry) return null;
@@ -1371,6 +1391,9 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                       liveWidthUnits={isResizingThis ? liveResize.widthUnits : undefined}
                       liveHeightPx={isResizingThis ? liveResize.heightPx : undefined}
                       liveDimensionsLabel={dimLabel}
+                      registerCardRef={(el) => {
+                        cardRefs.current[item.instance_id] = el;
+                      }}
                       onSelect={() => setSelectedItemId(item.instance_id)}
                       onResizeStart={(e, dir) => handleResizeStart(e, item, dir)}
                       onKeyboardResize={(dw, dh) => handleKeyboardResize(item, dw, dh)}

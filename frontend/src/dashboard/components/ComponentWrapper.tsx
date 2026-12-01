@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GripVertical,
   Trash2,
@@ -18,6 +18,11 @@ import {
   heightUnitsToPx,
   type ResizeDirection,
 } from '../resizeConfig';
+import {
+  AdaptiveDimensionsContext,
+  buildAdaptiveDimensions,
+  getFallbackDimensions,
+} from '../contentAdaptation';
 
 interface ComponentWrapperProps {
   entry: DashboardRegistryEntry;
@@ -26,6 +31,7 @@ interface ComponentWrapperProps {
   isFirstFixed?: boolean;
   isSelected?: boolean;
   isResizing?: boolean;
+  liveHeightPx?: number;
   liveDimensionsLabel?: string | null;
   dragHandleProps?: Record<string, any>;
   onSelect?: () => void;
@@ -120,6 +126,7 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   isFirstFixed = false,
   isSelected = false,
   isResizing = false,
+  liveHeightPx,
   liveDimensionsLabel,
   dragHandleProps,
   onSelect,
@@ -131,18 +138,74 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   onKeyboardResize,
   children,
 }) => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number } | null>(null);
+
   const customMinHeightPx =
-    typeof item.height_units === 'number' && Number.isFinite(item.height_units)
-      ? heightUnitsToPx(item.height_units)
-      : undefined;
+    typeof liveHeightPx === 'number' && Number.isFinite(liveHeightPx)
+      ? Math.round(liveHeightPx)
+      : typeof item.height_units === 'number' && Number.isFinite(item.height_units)
+        ? heightUnitsToPx(item.height_units)
+        : undefined;
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let rafId: number | null = null;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect) return;
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (w <= 0 || h <= 0) return;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        setBoxSize((prev) => {
+          if (prev && Math.abs(prev.w - w) < 6 && Math.abs(prev.h - h) < 6) {
+            return prev;
+          }
+          return { w, h };
+        });
+      });
+    });
+    ro.observe(el);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, []);
+
+  const adaptiveDims = useMemo(() => {
+    if (boxSize) {
+      return buildAdaptiveDimensions(
+        boxSize.w,
+        customMinHeightPx ? Math.max(boxSize.h, customMinHeightPx) : boxSize.h,
+        item
+      );
+    }
+    return getFallbackDimensions(item);
+  }, [boxSize, customMinHeightPx, item]);
+
+  const stretchedChildren = (
+    <AdaptiveDimensionsContext.Provider value={adaptiveDims}>
+      <div
+        className={`w-full flex-1 flex flex-col [&>*]:flex-1 ${
+          editMode && !isFirstFixed ? 'pointer-events-none select-none' : ''
+        }`}
+      >
+        {children}
+      </div>
+    </AdaptiveDimensionsContext.Provider>
+  );
 
   if (!editMode) {
     return (
       <div
-        className="w-full"
+        ref={hostRef}
+        className="w-full flex flex-col"
         style={customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : undefined}
       >
-        {children}
+        {stretchedChildren}
       </div>
     );
   }
@@ -174,13 +237,14 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
 
   return (
     <div
+      ref={hostRef}
       tabIndex={canResize ? 0 : undefined}
       onKeyDown={handleKeyDown}
       onClick={() => onSelect?.()}
       aria-label={`${entry.name} widget (${widthUnits} of 12 columns${
         item.size_preset === 'custom' ? ', custom size' : ''
       }). Press Shift plus arrow keys to resize.`}
-      className={`group relative w-full rounded-2xl transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+      className={`group relative w-full flex flex-col rounded-2xl transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
         isSelected || isResizing
           ? 'ring-2 ring-[var(--primary)] shadow-warm-md'
           : 'ring-1 ring-[var(--primary)]/45 hover:ring-2 hover:ring-[var(--primary)]'
@@ -316,9 +380,7 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
           );
         })}
 
-      <div className={editMode && !isFirstFixed ? 'pointer-events-none select-none' : ''}>
-        {children}
-      </div>
+      {stretchedChildren}
     </div>
   );
 };
