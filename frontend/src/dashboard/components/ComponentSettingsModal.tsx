@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { X, Info } from 'lucide-react';
 import type {
   DashboardComponentConfig,
+  DashboardComponentOrientation,
+  DashboardComponentSize,
   DashboardComponentView,
   DashboardLayoutItem,
   DashboardRegistryEntry,
@@ -21,7 +23,9 @@ interface ComponentSettingsModalProps {
     instanceId: string,
     view: DashboardComponentView,
     config: DashboardComponentConfig,
-    visibilityRule?: ComponentVisibilityRule
+    visibilityRule?: ComponentVisibilityRule,
+    orientation?: DashboardComponentOrientation,
+    size?: DashboardComponentSize
   ) => void;
 }
 
@@ -37,14 +41,20 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
   const [view, setView] = useState<DashboardComponentView>(item?.view || 'chart');
   const [config, setConfig] = useState<DashboardComponentConfig>(item?.config || {});
   const [visibility, setVisibility] = useState<ComponentVisibilityRule>(visibilityRule);
+  const [orientation, setOrientation] = useState<DashboardComponentOrientation>(
+    item?.orientation || entry?.defaultOrientation || 'horizontal'
+  );
+  const [size, setSize] = useState<DashboardComponentSize>(item?.size || 'M');
 
   useEffect(() => {
     if (item) {
       setView(item.view);
       setConfig(item.config || {});
       setVisibility(visibilityRule);
+      setOrientation(item.orientation || entry?.defaultOrientation || 'horizontal');
+      setSize(item.size);
     }
-  }, [item, visibilityRule]);
+  }, [item, visibilityRule, entry]);
 
   if (!item || !entry) return null;
 
@@ -71,6 +81,62 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
         </div>
 
         <div className="space-y-3">
+          {/* 2D Orientation & Size */}
+          <div className="p-3 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)]">Layout Footprint</span>
+              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                {orientation === 'horizontal'
+                  ? size === 'S'
+                    ? '4 cols · Wide compact'
+                    : size === 'M'
+                    ? '6 cols · Wide balanced'
+                    : '12 cols · Full width'
+                  : size === 'S'
+                  ? '3 cols · Tall narrow'
+                  : size === 'M'
+                  ? '4 cols · Tall medium'
+                  : '6 cols · Tall large'}
+              </span>
+            </div>
+            {(entry.supportedOrientations ?? ['horizontal', 'vertical']).length > 1 && (
+              <div className="grid grid-cols-2 gap-2">
+                {(['horizontal', 'vertical'] as const).map((ori) => (
+                  <button
+                    key={ori}
+                    type="button"
+                    aria-pressed={orientation === ori}
+                    onClick={() => setOrientation(ori)}
+                    className={`h-9 rounded-xl border text-xs font-semibold capitalize ${
+                      orientation === ori
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {ori}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="grid grid-cols-3 gap-2">
+              {entry.supportedSizes.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  aria-pressed={size === sz}
+                  onClick={() => setSize(sz)}
+                  className={`h-9 rounded-xl border text-xs font-semibold ${
+                    size === sz
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {sz === 'S' ? 'Small' : sz === 'M' ? 'Medium' : 'Large'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {entry.supportedViews.length > 1 && (
             <div className="space-y-1.5">
               <span className="text-xs font-semibold text-[var(--text-primary)] block">
@@ -248,7 +314,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => {
-              onSave(item.instance_id, view, config, isProtected ? 'always' : visibility);
+              onSave(item.instance_id, view, config, isProtected ? 'always' : visibility, orientation, size);
               onClose();
             }}
             className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"

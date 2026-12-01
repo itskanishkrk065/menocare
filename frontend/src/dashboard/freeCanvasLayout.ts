@@ -1,10 +1,29 @@
-import type { DashboardComponentSize, DashboardLayoutItem } from './types';
+import type {
+  DashboardComponentOrientation,
+  DashboardComponentSize,
+  DashboardLayoutItem,
+} from './types';
 
 export const SIZE_WIDTH_PCT: Record<DashboardComponentSize, number> = {
   S: 32.2,
   M: 49.0,
   L: 100,
 };
+
+export const VERTICAL_SIZE_WIDTH_PCT: Record<DashboardComponentSize, number> = {
+  S: 24.0,
+  M: 32.2,
+  L: 49.0,
+};
+
+export function getFreeWidthPct(
+  size: DashboardComponentSize,
+  orientation: DashboardComponentOrientation = 'horizontal'
+): number {
+  return orientation === 'vertical'
+    ? VERTICAL_SIZE_WIDTH_PCT[size]
+    : SIZE_WIDTH_PCT[size];
+}
 
 export interface CanvasRect {
   id: string;
@@ -153,7 +172,7 @@ export function initializeFreePositions(
       return item;
     }
 
-    const widthPct = SIZE_WIDTH_PCT[item.size];
+    const widthPct = getFreeWidthPct(item.size, item.orientation || 'horizontal');
     const heightPx = Math.max(120, heightsById[item.instance_id] || 220);
     const maxX = Math.max(0, 100 - widthPct);
 

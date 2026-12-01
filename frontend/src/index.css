@@ -388,3 +388,21 @@ html[data-focus-reading="true"] main {
   margin-inline: auto;
   padding-top: 1.5rem;
 }
+
+/* 2D Vertical Component Orientation Reflow */
+[data-orientation="vertical"] .sm\:flex-row,
+[data-orientation="vertical"] .md\:flex-row,
+[data-orientation="vertical"] .lg\:flex-row {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+
+[data-orientation="vertical"] .md\:grid-cols-2,
+[data-orientation="vertical"] .lg\:grid-cols-2,
+[data-orientation="vertical"] .md\:grid-cols-3 {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+[data-orientation="vertical"] .recharts-responsive-container {
+  min-height: 240px !important;
+}

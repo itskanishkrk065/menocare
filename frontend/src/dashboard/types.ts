@@ -3,6 +3,7 @@ import type { PatientOverviewResponse, ReportingPeriodDays } from '../types/pati
 import type { PersonalGoal, PersonalisationProfile } from '../types/personalisation';
 
 export type DashboardComponentSize = 'S' | 'M' | 'L';
+export type DashboardComponentOrientation = 'horizontal' | 'vertical';
 export type DashboardComponentView = 'chart' | 'summary';
 export type DashboardComponentCategory = 'overview' | 'analytics' | 'care';
 
@@ -19,6 +20,7 @@ export interface DashboardComponentConfig {
 export interface DashboardLayoutItem {
   instance_id: string;
   component_id: string;
+  orientation?: DashboardComponentOrientation;
   size: DashboardComponentSize;
   view: DashboardComponentView;
   config: DashboardComponentConfig;
@@ -77,6 +79,8 @@ export interface DashboardRegistryEntry {
   category: DashboardComponentCategory;
   supportedSizes: DashboardComponentSize[];
   defaultSize: DashboardComponentSize;
+  supportedOrientations?: DashboardComponentOrientation[];
+  defaultOrientation?: DashboardComponentOrientation;
   required: boolean;
   multiInstance: boolean;
   hideFromLibrary?: boolean;

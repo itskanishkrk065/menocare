@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type {
+  DashboardComponentOrientation,
   DashboardComponentSize,
   DashboardComponentView,
   DashboardRuntimeContext,
@@ -40,7 +41,8 @@ export const MyWeekCard: React.FC<{
   ctx: DashboardRuntimeContext;
   view: DashboardComponentView;
   size: DashboardComponentSize;
-}> = ({ ctx, view }) => {
+  orientation?: DashboardComponentOrientation;
+}> = ({ ctx, view, orientation = 'horizontal' }) => {
   const m = getMyWeekMetrics(ctx);
   const [selectedDay, setSelectedDay] = useState<WeekDayEntry | null>(null);
 
@@ -67,7 +69,7 @@ export const MyWeekCard: React.FC<{
         </span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className={orientation === 'vertical' ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-7 gap-1.5'}>
         {m.days.map((d) => {
           const isSelected = selectedDay?.date === d.date;
           const tileClass =
@@ -138,7 +140,8 @@ export const MyWeekCard: React.FC<{
 export const GoodDaysCard: React.FC<{
   ctx: DashboardRuntimeContext;
   view: DashboardComponentView;
-}> = ({ ctx, view }) => {
+  orientation?: DashboardComponentOrientation;
+}> = ({ ctx, view, orientation = 'horizontal' }) => {
   const m = getGoodDaysMetrics(ctx);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const selectedDot = selectedDate ? m.dots.find((d) => d.date === selectedDate) : null;
@@ -168,8 +171,14 @@ export const GoodDaysCard: React.FC<{
         </span>
       </div>
 
-      {/* 30-dot grid: 6 columns x 5 rows */}
-      <div className="grid grid-cols-6 gap-2 max-w-[260px]" role="group" aria-label="30-day symptom level grid">
+      {/* 30-dot grid: 6x5 horizontal or 5x6 vertical */}
+      <div
+        className={`grid gap-2 ${
+          orientation === 'vertical' ? 'grid-cols-5 max-w-[220px]' : 'grid-cols-6 max-w-[260px]'
+        }`}
+        role="group"
+        aria-label="30-day symptom level grid"
+      >
         {m.dots.map((d) => {
           const isSelected = selectedDate === d.date;
           return (
@@ -218,7 +227,8 @@ export const GoodDaysCard: React.FC<{
 
 export const QuickLogCard: React.FC<{
   ctx: DashboardRuntimeContext;
-}> = ({ ctx }) => {
+  orientation?: DashboardComponentOrientation;
+}> = ({ ctx, orientation = 'horizontal' }) => {
   const [busyMedId, setBusyMedId] = useState<string | null>(null);
   const [medStatus, setMedStatus] = useState<string | null>(null);
   const [medError, setMedError] = useState<string | null>(null);
@@ -253,7 +263,7 @@ export const QuickLogCard: React.FC<{
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${orientation === 'vertical' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
         <button
           type="button"
           onClick={ctx.onOpenCheckIn}
@@ -306,7 +316,8 @@ export const QuickLogCard: React.FC<{
 export const MyWinsCard: React.FC<{
   ctx: DashboardRuntimeContext;
   view: DashboardComponentView;
-}> = ({ ctx, view }) => {
+  orientation?: DashboardComponentOrientation;
+}> = ({ ctx, view, orientation = 'horizontal' }) => {
   const { wins } = getMyWinsMetrics(ctx);
 
   if (wins.length === 0) {
@@ -341,7 +352,7 @@ export const MyWinsCard: React.FC<{
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 shadow-warm-sm space-y-2.5">
       <div className="text-xs font-semibold text-[var(--text-secondary)]">My Wins</div>
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex gap-2 ${orientation === 'vertical' ? 'flex-col' : 'flex-wrap'}`}>
         {wins.map((w) => (
           <span
             key={w.code}

@@ -5,6 +5,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type {
+  DashboardComponentOrientation,
   DashboardComponentSize,
   DashboardLayoutItem,
   DashboardRegistryEntry,
@@ -18,6 +19,7 @@ interface ComponentWrapperProps {
   isFirstFixed?: boolean;
   dragHandleProps?: Record<string, any>;
   onChangeSize: (size: DashboardComponentSize) => void;
+  onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
   children: React.ReactNode;
@@ -29,6 +31,21 @@ export const SIZE_COL_SPAN: Record<DashboardComponentSize, string> = {
   L: 'col-span-12',
 };
 
+export const VERTICAL_SIZE_COL_SPAN: Record<DashboardComponentSize, string> = {
+  S: 'col-span-12 md:col-span-6 lg:col-span-3',
+  M: 'col-span-12 md:col-span-6 lg:col-span-4',
+  L: 'col-span-12 md:col-span-6 lg:col-span-6',
+};
+
+export function getGridSpanClass(
+  size: DashboardComponentSize,
+  orientation: DashboardComponentOrientation = 'horizontal'
+): string {
+  return orientation === 'vertical'
+    ? VERTICAL_SIZE_COL_SPAN[size]
+    : SIZE_COL_SPAN[size];
+}
+
 export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   entry,
   item,
@@ -36,6 +53,7 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   isFirstFixed = false,
   dragHandleProps,
   onChangeSize,
+  onChangeOrientation,
   onRemove,
   onOpenSettings,
   children,
@@ -87,6 +105,27 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
               </button>
             ))}
           </div>
+        )}
+
+        {onChangeOrientation && (entry.supportedOrientations ?? ['horizontal', 'vertical']).length > 1 && (
+          <button
+            type="button"
+            aria-label={`Switch ${entry.name} orientation (currently ${item.orientation || 'horizontal'})`}
+            aria-pressed={(item.orientation || 'horizontal') === 'vertical'}
+            onClick={() =>
+              onChangeOrientation(
+                (item.orientation || 'horizontal') === 'horizontal' ? 'vertical' : 'horizontal'
+              )
+            }
+            className={`h-7 px-2 rounded-lg border text-[11px] font-semibold ${
+              (item.orientation || 'horizontal') === 'vertical'
+                ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--sage-text)]'
+                : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+            title="Toggle Horizontal (H) or Vertical (V) layout"
+          >
+            {(item.orientation || 'horizontal') === 'vertical' ? 'V' : 'H'}
+          </button>
         )}
 
         <button

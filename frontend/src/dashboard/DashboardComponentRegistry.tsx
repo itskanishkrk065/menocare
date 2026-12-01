@@ -63,6 +63,8 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
     category: 'overview',
     supportedSizes: ['S', 'M', 'L'],
     defaultSize: 'L',
+    supportedOrientations: ['horizontal'],
+    defaultOrientation: 'horizontal',
     required: true,
     multiInstance: false,
     defaultConfig: {},
@@ -374,7 +376,7 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
       const m = getMyWeekMetrics(ctx);
       return `${m.loggedCount} of 7 days logged. ${m.dominantLine || ''}`.trim();
     },
-    render: (ctx, item, view) => <MyWeekCard ctx={ctx} view={view} size={item.size} />,
+    render: (ctx, item, view) => <MyWeekCard ctx={ctx} view={view} size={item.size} orientation={item.orientation} />,
   },
   good_days: {
     id: 'good_days',
@@ -396,7 +398,7 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
       const m = getGoodDaysMetrics(ctx);
       return `${m.mildCount} mild days out of ${m.loggedCount} logged.`;
     },
-    render: (ctx, _item, view) => <GoodDaysCard ctx={ctx} view={view} />,
+    render: (ctx, item, view) => <GoodDaysCard ctx={ctx} view={view} orientation={item.orientation} />,
   },
   quick_log: {
     id: 'quick_log',
@@ -415,7 +417,7 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
     emptyState: DASHBOARD_STRINGS.components.quick_log.emptyState,
     isAvailable: () => ({ available: true }),
     getAccessibleSummary: () => 'Quick actions for daily check-in, hot flash note, and medication logging.',
-    render: (ctx) => <QuickLogCard ctx={ctx} />,
+    render: (ctx, item) => <QuickLogCard ctx={ctx} orientation={item.orientation} />,
   },
   my_wins: {
     id: 'my_wins',
@@ -439,7 +441,7 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
         ? `${wins.length} verified symptom improvements.`
         : 'Your progress is still taking shape.';
     },
-    render: (ctx, _item, view) => <MyWinsCard ctx={ctx} view={view} />,
+    render: (ctx, item, view) => <MyWinsCard ctx={ctx} view={view} orientation={item.orientation} />,
   },
   body_map: {
     id: 'body_map',

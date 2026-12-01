@@ -441,6 +441,13 @@ def _migrate_or_default_layout(raw_layout: Optional[dict]) -> DashboardLayoutPay
         migrated = dict(raw_layout)
         if "version" not in migrated:
             migrated["version"] = 1
+        if isinstance(migrated.get("items"), list):
+            migrated["items"] = [
+                {**it, "orientation": it.get("orientation") or "horizontal"}
+                if isinstance(it, dict)
+                else it
+                for it in migrated["items"]
+            ]
         return DashboardLayoutPayload.model_validate(migrated)
     except Exception:
         return DashboardLayoutPayload.model_validate(get_default_dashboard_layout())

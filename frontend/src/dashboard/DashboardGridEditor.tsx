@@ -30,6 +30,7 @@ import {
   Redo2,
 } from 'lucide-react';
 import type {
+  DashboardComponentOrientation,
   DashboardComponentSize,
   DashboardLayout,
   DashboardLayoutItem,
@@ -41,7 +42,7 @@ import {
   getDefaultLayoutClient,
 } from './DashboardComponentRegistry';
 import { DASHBOARD_STRINGS } from './dashboardStrings';
-import { ComponentWrapper, SIZE_COL_SPAN } from './components/ComponentWrapper';
+import { ComponentWrapper, getGridSpanClass } from './components/ComponentWrapper';
 import { ComponentLibraryPanel } from './components/ComponentLibraryPanel';
 import { ComponentSettingsModal } from './components/ComponentSettingsModal';
 import { DashboardPresetModal } from './components/DashboardPresetModal';
@@ -56,7 +57,7 @@ import {
   type ExperienceSettings,
 } from '../types/personalisation';
 import {
-  SIZE_WIDTH_PCT,
+  getFreeWidthPct,
   hasAnyOverlap,
   initializeFreePositions,
   resolveNonOverlappingPosition,
@@ -70,6 +71,7 @@ interface SortableCardProps {
   editMode: boolean;
   isFirstFixed: boolean;
   onChangeSize: (size: DashboardComponentSize) => void;
+  onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
 }
@@ -81,6 +83,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   editMode,
   isFirstFixed,
   onChangeSize,
+  onChangeOrientation,
   onRemove,
   onOpenSettings,
 }) => {
@@ -101,7 +104,12 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   };
 
   return (
-    <div ref={setNodeRef} style={style} className={SIZE_COL_SPAN[item.size]}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-orientation={item.orientation || 'horizontal'}
+      className={getGridSpanClass(item.size, item.orientation)}
+    >
       <ComponentWrapper
         entry={entry}
         item={item}
@@ -109,6 +117,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
         isFirstFixed={isFirstFixed}
         dragHandleProps={{ ...attributes, ...listeners }}
         onChangeSize={onChangeSize}
+        onChangeOrientation={onChangeOrientation}
         onRemove={onRemove}
         onOpenSettings={onOpenSettings}
       >
@@ -250,7 +259,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     const safeW = Math.max(canvasWidthPx, 320);
 
     for (const item of free) {
-      const widthPct = SIZE_WIDTH_PCT[item.size];
+      const widthPct = getFreeWidthPct(item.size, item.orientation);
       const heightPx = getCardHeight(item.instance_id);
       const x = Math.max(0, Math.min(100 - widthPct, typeof item.x === 'number' ? item.x : 0));
       let y = Math.max(0, typeof item.y === 'number' ? item.y : 0);
@@ -280,7 +289,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       .map((it) => ({
         id: it.instance_id,
         leftPct: typeof it.x === 'number' ? it.x : 0,
-        widthPct: SIZE_WIDTH_PCT[it.size],
+        widthPct: getFreeWidthPct(it.size, it.orientation),
         topPx: typeof it.y === 'number' ? it.y : 0,
         heightPx: getCardHeight(it.instance_id),
       }));
@@ -320,7 +329,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     const startClientY = e.clientY;
     const origX = typeof item.x === 'number' ? item.x : 0;
     const origY = typeof item.y === 'number' ? item.y : 0;
-    const widthPct = SIZE_WIDTH_PCT[item.size];
+    const widthPct = getFreeWidthPct(item.size, item.orientation);
     const heightPx = getCardHeight(item.instance_id);
     const others = getOtherRects(draft.items, item.instance_id);
     const maxX = Math.max(0, 100 - widthPct);
@@ -494,7 +503,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         const resolved = resolveNonOverlappingPosition({
           candidateXPct: 0,
           candidateYPx: maxBottom > 0 ? maxBottom + 16 : 0,
-          widthPct: SIZE_WIDTH_PCT[baseItem.size],
+          widthPct: getFreeWidthPct(baseItem.size, baseItem.orientation),
           heightPx: 220,
           others,
           containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
@@ -801,7 +810,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   const pos = resolvedFreePositions[item.instance_id];
                   const xPct = isDraggingThis ? freeDrag.x : pos ? pos.x : typeof item.x === 'number' ? item.x : 0;
                   const yPx = isDraggingThis ? freeDrag.y : pos ? pos.y : typeof item.y === 'number' ? item.y : 0;
-                  const widthPct = SIZE_WIDTH_PCT[item.size];
+                  const widthPct = getFreeWidthPct(item.size, item.orientation);
 
                   return (
                     <div
@@ -834,7 +843,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         item={item}
                         editMode={effectiveEditMode}
                         onChangeSize={(sz) => {
-                          const newWidthPct = SIZE_WIDTH_PCT[sz];
+                          const newWidthPct = getFreeWidthPct(sz, item.orientation);
                           const others = getOtherRects(draft.items, item.instance_id);
                           const resolved = resolveNonOverlappingPosition({
                             candidateXPct: typeof item.x === 'number' ? item.x : 0,
@@ -845,11 +854,32 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                             containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
                             gapPx: 12,
                           });
-                          setDraft((prev) => ({
+                          commitDraft((prev) => ({
                             ...prev,
                             items: prev.items.map((it) =>
                               it.instance_id === item.instance_id
                                 ? { ...it, size: sz, x: resolved.x, y: resolved.y }
+                                : it
+                            ),
+                          }));
+                        }}
+                        onChangeOrientation={(ori) => {
+                          const newWidthPct = getFreeWidthPct(item.size, ori);
+                          const others = getOtherRects(draft.items, item.instance_id);
+                          const resolved = resolveNonOverlappingPosition({
+                            candidateXPct: typeof item.x === 'number' ? item.x : 0,
+                            candidateYPx: typeof item.y === 'number' ? item.y : 0,
+                            widthPct: newWidthPct,
+                            heightPx: getCardHeight(item.instance_id),
+                            others,
+                            containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
+                            gapPx: 12,
+                          });
+                          commitDraft((prev) => ({
+                            ...prev,
+                            items: prev.items.map((it) =>
+                              it.instance_id === item.instance_id
+                                ? { ...it, orientation: ori, x: resolved.x, y: resolved.y }
                                 : it
                             ),
                           }));
@@ -910,6 +940,14 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         ),
                       }));
                     }}
+                    onChangeOrientation={(ori) => {
+                      commitDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.map((it) =>
+                          it.instance_id === item.instance_id ? { ...it, orientation: ori } : it
+                        ),
+                      }));
+                    }}
                     onRemove={() => {
                       if (entry.required) return;
                       commitDraft((prev) => ({
@@ -950,11 +988,19 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             settingsItem?.component_id === 'current_health_status'
         )}
         onClose={() => setSettingsItemId(null)}
-        onSave={(instanceId, vw, cfg, visRule) => {
+        onSave={(instanceId, vw, cfg, visRule, ori, sz) => {
           commitDraft((prev) => ({
             ...prev,
             items: prev.items.map((it) =>
-              it.instance_id === instanceId ? { ...it, view: vw, config: cfg } : it
+              it.instance_id === instanceId
+                ? {
+                    ...it,
+                    view: vw,
+                    config: cfg,
+                    ...(ori ? { orientation: ori } : {}),
+                    ...(sz ? { size: sz } : {}),
+                  }
+                : it
             ),
           }));
           if (visRule) {

@@ -523,6 +523,7 @@ class PersonalGoalResponse(BaseModel):
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
     component_id: str = Field(min_length=1, max_length=64)
+    orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
@@ -674,6 +675,7 @@ class JournalEntryResponse(BaseModel):
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
     component_id: str = Field(min_length=1, max_length=64)
+    orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
@@ -820,6 +822,7 @@ class SavedInsightResponse(BaseModel):
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
     component_id: str = Field(min_length=1, max_length=64)
+    orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
@@ -1051,6 +1054,7 @@ class DoctorQuestionResponse(BaseModel):
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
     component_id: str = Field(min_length=1, max_length=64)
+    orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
@@ -1197,6 +1201,7 @@ class ConsultationPrepResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentOrientation = Literal["horizontal", "vertical"]
 DashboardComponentView = Literal["chart", "summary"]
 
 DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
@@ -1403,6 +1408,7 @@ ALLOWED_CONFIG_KEYS = {
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
     component_id: str = Field(min_length=1, max_length=64)
+    orientation: DashboardComponentOrientation = "horizontal"
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
