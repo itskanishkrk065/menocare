@@ -1180,6 +1180,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           <PatientInsightsView
             alerts={alerts}
             history={history}
+            overview={overview}
             actions={overview?.next_actions || []}
             appointments={appointments}
             insightStates={insightStates}
@@ -1193,6 +1194,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               }
             }}
             onDiscussAlert={() => {
+              setCareTeamSubTab('prepare');
+              setActiveTab('telehealth');
+            }}
+            onOpenReport={() => setIsReportPreviewOpen(true)}
+            onMessageDoctor={() => {
               setCareTeamSubTab('visits');
               setActiveTab('telehealth');
             }}
