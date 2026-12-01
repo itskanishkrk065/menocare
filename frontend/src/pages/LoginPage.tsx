@@ -22,6 +22,7 @@ import {
   FileBadge
 } from 'lucide-react';
 import { api, setAuthToken } from '../api/client';
+import { OnboardingPersonalisationWizard } from '../components/patient/OnboardingPersonalisationWizard';
 
 interface LoginPageProps {
   onLoginSuccess: (user: any) => void;
@@ -62,6 +63,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingPatientAuth, setPendingPatientAuth] = useState<any | null>(null);
 
   const toggleCondition = (cond: string) => {
     setSelectedConditions((prev) =>
@@ -117,6 +119,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         const res = await api.register(payload);
         setAuthToken(res.access_token);
         localStorage.setItem('menocare_user', JSON.stringify(res));
+        if (role === 'patient') {
+          setPendingPatientAuth(res);
+          return;
+        }
         onLoginSuccess(res);
       } else {
         const res = await api.login({ email, password });
@@ -130,6 +136,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       setIsLoading(false);
     }
   };
+
+  if (pendingPatientAuth) {
+    return (
+      <OnboardingPersonalisationWizard
+        onComplete={() => onLoginSuccess(pendingPatientAuth)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-ivory text-charcoal font-sans antialiased relative overflow-x-hidden selection:bg-sage/20 selection:text-charcoal flex flex-col justify-between">

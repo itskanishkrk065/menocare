@@ -21,6 +21,7 @@ import {
   AdaptiveDensityAndAnalyticsPanel,
 } from './ExperienceNotificationsAndHealth';
 import { PrivacyAndLearningPanel } from './ExperiencePrivacyAndLearning';
+import { OnboardingPersonalisationWizard } from './OnboardingPersonalisationWizard';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 import {
@@ -76,6 +77,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [activeSettingsTab, setActiveSettingsTab] = useState<
     'profile' | 'goals' | 'preferences' | 'notifications' | 'privacy_learning' | 'appearance'
   >('profile');
+  const [showSetupWizard, setShowSetupWizard] = useState(false);
 
   // Form states
   const [displayNameInput, setDisplayNameInput] = useState('');
@@ -332,6 +334,29 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const activeGoals = goals.filter((g) => g.status === 'active');
   const completedGoals = goals.filter((g) => g.status === 'completed');
 
+  if (showSetupWizard) {
+    return (
+      <OnboardingPersonalisationWizard
+        initialExp={expSettings}
+        initialAppearance={appearanceMode}
+        initialAccent={accentPalette}
+        initialTextScale={textScale}
+        initialMotion={motionPref}
+        onComplete={async () => {
+          setShowSetupWizard(false);
+          try {
+            const p = await api.getPersonalisation();
+            setProfile(p);
+            setExpSettings({ ...DEFAULT_EXPERIENCE_SETTINGS, ...(p.experience_settings || {}) });
+            onPersonalisationUpdated?.(p);
+          } catch {
+            // non-blocking
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6 pb-8">
       {/* Page Intro + Privacy Notice */}
@@ -350,9 +375,23 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             Shape MenoCare around what matters most to you — your health priorities, personal goals, and reading preferences.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)] shrink-0">
-          <Lock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-          <span>Private to you — not shared automatically with clinicians</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowSetupWizard(true)}
+            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {expSettings.onboarding_setup_status === 'skipped'
+                ? 'Resume Setup Wizard'
+                : 'Setup Wizard'}
+            </span>
+          </button>
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
+            <Lock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+            <span>Private to you — not shared automatically with clinicians</span>
+          </div>
         </div>
       </div>
 

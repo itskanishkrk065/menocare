@@ -350,6 +350,7 @@ class ExperienceSettingsPayload(BaseModel):
         max_length=12,
     )
     # Custom navigation & learning centre
+    onboarding_setup_status: Literal["pending", "completed", "skipped"] = "completed"
     nav_layout: Literal["horizontal", "vertical"] = "horizontal"
     sidebar_mode: Literal["expanded", "compact", "collapsible"] = "expanded"
     sidebar_collapsed: bool = False

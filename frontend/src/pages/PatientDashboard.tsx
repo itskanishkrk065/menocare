@@ -65,6 +65,7 @@ import type {
 } from '../types/personalisation';
 import {
   DEFAULT_DASHBOARD_SECTION_ORDER,
+  DEFAULT_EXPERIENCE_SETTINGS,
   SECONDARY_SECTION_KEYS,
   type PersonalGoal,
 } from '../types/personalisation';
@@ -626,8 +627,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         });
 
         const handleToggleSidebarCollapse = async () => {
-          if (!expSettings) return;
-          const nextExp = { ...expSettings, sidebar_collapsed: !expSettings.sidebar_collapsed };
+          const baseExp = expSettings || DEFAULT_EXPERIENCE_SETTINGS;
+          const nextCollapsed = !isSidebarCompact;
+          const nextExp = {
+            ...baseExp,
+            sidebar_mode: 'collapsible' as const,
+            sidebar_collapsed: nextCollapsed,
+          };
+          // Optimistic immediate UI update so collapse/expand never stalls
+          setPersonalisationProfile((prev) =>
+            prev ? { ...prev, experience_settings: nextExp } : prev
+          );
           try {
             const updated = await api.updatePersonalisation({ experience_settings: nextExp });
             applyPersonalisation(updated);
@@ -691,15 +701,15 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             )}
 
-            <div className={navLayout === 'vertical' ? 'max-w-[1440px] mx-auto md:flex md:items-start md:gap-6 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6' : ''}>
+            <div className={navLayout === 'vertical' ? 'w-full md:flex md:items-start' : ''}>
               {navLayout === 'vertical' && (
                 <aside
                   aria-label="Patient Portal Sidebar"
-                  className={`hidden md:flex flex-col shrink-0 sticky top-20 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] p-2.5 space-y-2 transition-all ${
+                  className={`hidden md:flex flex-col shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto border-r border-[var(--card-border)] bg-[var(--card-bg)]/95 p-3 space-y-2 transition-[width] duration-150 ${
                     isSidebarCompact ? 'w-[72px]' : 'w-60'
                   }`}
                 >
-                  {sidebarMode === 'collapsible' && (
+                  {(sidebarMode === 'collapsible' || sidebarMode === 'compact') && (
                     <button
                       type="button"
                       onClick={handleToggleSidebarCollapse}
@@ -767,7 +777,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               <div
                 className={
                   navLayout === 'vertical'
-                    ? 'flex-1 min-w-0 space-y-6'
+                    ? 'flex-1 min-w-0 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
                     : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
                 }
               >
