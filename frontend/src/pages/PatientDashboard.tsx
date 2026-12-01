@@ -615,7 +615,13 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
                 { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
                 { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
-              ].map((tab) => {
+              ]
+                .filter((tab) => {
+                  if (tab.id === 'overview' || tab.id === 'my_menocare') return true;
+                  const hidden = personalisationProfile?.experience_settings?.hidden_tabs || [];
+                  return !hidden.includes(tab.id);
+                })
+                .map((tab) => {
                 const Icon = tab.icon;
                 const isActive = tab.activeWhen.includes(activeTab);
                 return (
@@ -1216,6 +1222,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* ============================================================ */}
         {activeTab === 'my_menocare' && (
           <MyMenoCareView
+            onOpenReport={() => setIsReportPreviewOpen(true)}
             onPersonalisationUpdated={(updated) => {
               applyPersonalisation(updated);
               if (updated.default_reporting_period) {

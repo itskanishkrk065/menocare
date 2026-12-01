@@ -20,6 +20,7 @@ import {
   NotificationCentrePanel,
   AdaptiveDensityAndAnalyticsPanel,
 } from './ExperienceNotificationsAndHealth';
+import { PrivacyAndLearningPanel } from './ExperiencePrivacyAndLearning';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 import {
@@ -52,6 +53,7 @@ import {
 
 interface MyMenoCareViewProps {
   onPersonalisationUpdated?: (profile: PersonalisationProfile) => void;
+  onOpenReport?: () => void;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -65,13 +67,14 @@ const STAGE_LABELS: Record<string, string> = {
 
 export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   onPersonalisationUpdated,
+  onOpenReport,
 }) => {
   const [profile, setProfile] = useState<PersonalisationProfile | null>(null);
   const [goals, setGoals] = useState<PersonalGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeSettingsTab, setActiveSettingsTab] = useState<
-    'profile' | 'goals' | 'preferences' | 'appearance' | 'notifications'
+    'profile' | 'goals' | 'preferences' | 'notifications' | 'privacy_learning' | 'appearance'
   >('profile');
 
   // Form states
@@ -379,6 +382,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             { id: 'goals', label: `My Goals (${activeGoals.length})`, icon: Target },
             { id: 'preferences', label: 'Health & Dashboard', icon: SlidersHorizontal },
             { id: 'notifications', label: 'Notifications', icon: Bell },
+            { id: 'privacy_learning', label: 'Privacy & Learning', icon: Lock },
             { id: 'appearance', label: 'Appearance & Accessibility', icon: Palette },
           ] as const
         ).map((tab) => {
@@ -1084,6 +1088,19 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             setProfile(updated);
             onPersonalisationUpdated?.(updated);
           }}
+        />
+      )}
+
+      {activeSettingsTab === 'privacy_learning' && (
+        <PrivacyAndLearningPanel
+          profile={profile}
+          expSettings={expSettings}
+          onChangeExp={setExpSettings}
+          onUpdated={(updated) => {
+            setProfile(updated);
+            onPersonalisationUpdated?.(updated);
+          }}
+          onOpenReport={onOpenReport}
         />
       )}
 
