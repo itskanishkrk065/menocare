@@ -275,6 +275,10 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     }
   }, [editMode]);
 
+  useEffect(() => {
+    anchorHeightsRef.current = {};
+  }, [layout]);
+
   // Measure card heights and canvas width accurately via functional state updater (no stale closure)
   useEffect(() => {
     const updateMeasurements = () => {
@@ -289,7 +293,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           if (el) {
             const h = Math.round(el.getBoundingClientRect().height);
             if (h > 0) {
-              if (!anchorHeightsRef.current[id]) {
+              if (!ctx.isOverviewLoading && !anchorHeightsRef.current[id]) {
                 anchorHeightsRef.current[id] = h;
               }
               if (prev[id] !== h) {
@@ -311,7 +315,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       if (el) ro.observe(el);
     });
     return () => ro.disconnect();
-  }, [activeLayout.items, layoutMode, effectiveEditMode]);
+  }, [activeLayout.items, layoutMode, effectiveEditMode, ctx.isOverviewLoading]);
 
   const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 220;
 
