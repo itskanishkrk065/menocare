@@ -174,6 +174,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
       text_scale: p.text_scale,
       display_density: p.display_density,
       motion_preference: p.motion_preference,
+      experience_settings: p.experience_settings,
     });
   }, []);
   const [selectedSymptomCode, setSelectedSymptomCode] = useState<string>('VM_HF');

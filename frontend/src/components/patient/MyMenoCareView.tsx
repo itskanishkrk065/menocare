@@ -34,8 +34,10 @@ import type {
   TextScale,
   DisplayDensity,
   MotionPreference,
+  ExperienceSettings,
 } from '../../types/personalisation';
 import {
+  DEFAULT_EXPERIENCE_SETTINGS,
   HEALTH_PRIORITY_OPTIONS,
   SUGGESTED_PERSONAL_GOALS,
   DASHBOARD_SECTION_LABELS,
@@ -103,6 +105,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [textScale, setTextScale] = useState<TextScale>('standard');
   const [displayDensity, setDisplayDensity] = useState<DisplayDensity>('comfortable');
   const [motionPref, setMotionPref] = useState<MotionPreference>('standard');
+  const [expSettings, setExpSettings] = useState<ExperienceSettings>(DEFAULT_EXPERIENCE_SETTINGS);
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceSavedMsg, setAppearanceSavedMsg] = useState<string | null>(null);
 
@@ -131,6 +134,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         setTextScale(p.text_scale || 'standard');
         setDisplayDensity(p.display_density || 'comfortable');
         setMotionPref(p.motion_preference || 'standard');
+        setExpSettings({ ...DEFAULT_EXPERIENCE_SETTINGS, ...(p.experience_settings || {}) });
         setGoals(g || []);
       } catch (err: any) {
         if (mounted) {
@@ -1088,9 +1092,27 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               setTextScale(DEFAULT_VISUAL_PREFERENCES.text_scale);
               setDisplayDensity(DEFAULT_VISUAL_PREFERENCES.display_density);
               setMotionPref(DEFAULT_VISUAL_PREFERENCES.motion_preference);
-              applyVisualPreferences(DEFAULT_VISUAL_PREFERENCES);
+              const resetExp: ExperienceSettings = {
+                ...expSettings,
+                font_family: 'default',
+                line_spacing: 'standard',
+                reading_width: 'standard',
+                focus_reading_mode: false,
+                high_contrast: false,
+                reduced_color_intensity: false,
+                colorblind_palette: false,
+                larger_chart_labels: false,
+                clearer_focus_borders: false,
+                larger_controls: false,
+                simplify_experience: false,
+              };
+              setExpSettings(resetExp);
+              applyVisualPreferences({ ...DEFAULT_VISUAL_PREFERENCES, experience_settings: resetExp });
               try {
-                const updated = await api.updatePersonalisation(DEFAULT_VISUAL_PREFERENCES);
+                const updated = await api.updatePersonalisation({
+                  ...DEFAULT_VISUAL_PREFERENCES,
+                  experience_settings: resetExp,
+                });
                 onPersonalisationUpdated?.(updated);
                 setAppearanceSavedMsg('Restored defaults');
                 setTimeout(() => setAppearanceSavedMsg(null), 2500);
@@ -1343,6 +1365,167 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
         </div>
 
+        {/* Stage 3: Extended Typography, Reading & Accessibility */}
+        <div className="pt-4 border-t border-[var(--card-border)] space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--text-primary)]">Font choice</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { value: 'default', label: 'Default' },
+                    { value: 'sans', label: 'Sans' },
+                    { value: 'dyslexia', label: 'Dyslexia' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={expSettings.font_family === opt.value}
+                    onClick={() => {
+                      const nextExp = { ...expSettings, font_family: opt.value };
+                      setExpSettings(nextExp);
+                      applyVisualPreferences({
+                        appearance_mode: appearanceMode,
+                        accent_palette: accentPalette,
+                        text_scale: textScale,
+                        display_density: displayDensity,
+                        motion_preference: motionPref,
+                        experience_settings: nextExp,
+                      });
+                    }}
+                    className={`h-9 rounded-xl border text-xs font-medium ${
+                      expSettings.font_family === opt.value
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--text-primary)]">Line spacing</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['standard', 'relaxed'] as const).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={expSettings.line_spacing === val}
+                    onClick={() => {
+                      const nextExp = { ...expSettings, line_spacing: val };
+                      setExpSettings(nextExp);
+                      applyVisualPreferences({
+                        appearance_mode: appearanceMode,
+                        accent_palette: accentPalette,
+                        text_scale: textScale,
+                        display_density: displayDensity,
+                        motion_preference: motionPref,
+                        experience_settings: nextExp,
+                      });
+                    }}
+                    className={`h-9 rounded-xl border text-xs font-medium capitalize ${
+                      expSettings.line_spacing === val
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {val}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--text-primary)]">Reading width</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(['standard', 'narrow'] as const).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={expSettings.reading_width === val}
+                    onClick={() => {
+                      const nextExp = { ...expSettings, reading_width: val };
+                      setExpSettings(nextExp);
+                      applyVisualPreferences({
+                        appearance_mode: appearanceMode,
+                        accent_palette: accentPalette,
+                        text_scale: textScale,
+                        display_density: displayDensity,
+                        motion_preference: motionPref,
+                        experience_settings: nextExp,
+                      });
+                    }}
+                    className={`h-9 rounded-xl border text-xs font-medium capitalize ${
+                      expSettings.reading_width === val
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {val}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Visual, Interaction & Cognitive Accessibility Toggles */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {(
+              [
+                { key: 'high_contrast', label: 'High-contrast mode', desc: 'Stronger borders & darker secondary text' },
+                { key: 'reduced_color_intensity', label: 'Reduced colour intensity', desc: 'Softer pastel saturation' },
+                { key: 'colorblind_palette', label: 'Colour-blind-friendly charts', desc: 'Okabe-Ito distinct chart palette' },
+                { key: 'larger_chart_labels', label: 'Larger chart labels', desc: 'Increase SVG chart label size' },
+                { key: 'clearer_focus_borders', label: 'Clearer focus indicators', desc: 'Bold keyboard focus outline' },
+                { key: 'larger_controls', label: 'Larger controls (46px+)', desc: 'Easier tap and click targets' },
+                { key: 'focus_reading_mode', label: 'Focus Reading Mode', desc: 'Narrower, distraction-free reading' },
+                { key: 'simplify_experience', label: 'Simplify My Experience', desc: 'Shorter text & fewer visual elements' },
+              ] as const
+            ).map((toggle) => {
+              const checked = Boolean(expSettings[toggle.key]);
+              return (
+                <label
+                  key={toggle.key}
+                  className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 transition-colors ${
+                    checked
+                      ? 'bg-[var(--sage-fill)] border-[var(--primary)]'
+                      : 'bg-[var(--page-bg)] border-[var(--card-border)]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const nextExp = { ...expSettings, [toggle.key]: e.target.checked };
+                      setExpSettings(nextExp);
+                      applyVisualPreferences({
+                        appearance_mode: appearanceMode,
+                        accent_palette: accentPalette,
+                        text_scale: textScale,
+                        display_density: displayDensity,
+                        motion_preference: motionPref,
+                        experience_settings: nextExp,
+                      });
+                    }}
+                    className="mt-0.5"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                      {toggle.label}
+                    </span>
+                    <span className="block text-[11px] text-[var(--text-secondary)]">
+                      {toggle.desc}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1357,6 +1540,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   text_scale: textScale,
                   display_density: displayDensity,
                   motion_preference: motionPref,
+                  experience_settings: expSettings,
                 });
                 onPersonalisationUpdated?.(updated);
                 setAppearanceSavedMsg('Appearance saved');

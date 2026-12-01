@@ -4,6 +4,7 @@ import type {
   TextScale,
   DisplayDensity,
   MotionPreference,
+  ExperienceSettings,
 } from '../types/personalisation';
 
 export interface VisualPreferences {
@@ -12,6 +13,7 @@ export interface VisualPreferences {
   text_scale: TextScale;
   display_density: DisplayDensity;
   motion_preference: MotionPreference;
+  experience_settings?: Partial<ExperienceSettings>;
 }
 
 export const DEFAULT_VISUAL_PREFERENCES: VisualPreferences = {
@@ -54,6 +56,19 @@ export function applyVisualPreferences(prefs: Partial<VisualPreferences>, persis
     'data-motion',
     merged.motion_preference === 'reduced' || osReduced ? 'reduced' : 'standard'
   );
+
+  const exp = prefs.experience_settings || {};
+  root.setAttribute('data-font', exp.font_family || 'default');
+  root.setAttribute('data-line-spacing', exp.line_spacing || 'standard');
+  root.setAttribute('data-reading-width', exp.reading_width || 'standard');
+  root.setAttribute('data-focus-reading', exp.focus_reading_mode ? 'true' : 'false');
+  root.setAttribute('data-high-contrast', exp.high_contrast ? 'true' : 'false');
+  root.setAttribute('data-reduced-color', exp.reduced_color_intensity ? 'true' : 'false');
+  root.setAttribute('data-colorblind', exp.colorblind_palette ? 'true' : 'false');
+  root.setAttribute('data-large-charts', exp.larger_chart_labels ? 'true' : 'false');
+  root.setAttribute('data-clear-focus', exp.clearer_focus_borders ? 'true' : 'false');
+  root.setAttribute('data-large-controls', exp.larger_controls ? 'true' : 'false');
+  root.setAttribute('data-simplify', exp.simplify_experience ? 'true' : 'false');
 
   if (persistCache) {
     try {
