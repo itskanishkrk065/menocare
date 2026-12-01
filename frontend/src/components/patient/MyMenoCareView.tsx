@@ -14,7 +14,12 @@ import {
   Sparkles,
   RotateCcw,
   Palette,
+  Bell,
 } from 'lucide-react';
+import {
+  NotificationCentrePanel,
+  AdaptiveDensityAndAnalyticsPanel,
+} from './ExperienceNotificationsAndHealth';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 import {
@@ -66,7 +71,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeSettingsTab, setActiveSettingsTab] = useState<
-    'profile' | 'goals' | 'preferences' | 'appearance'
+    'profile' | 'goals' | 'preferences' | 'appearance' | 'notifications'
   >('profile');
 
   // Form states
@@ -298,6 +303,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         dashboard_section_order: sectionOrder,
         hidden_secondary_sections: hiddenSecondary,
         weekly_reflections_enabled: weeklyReflectionsEnabled,
+        experience_settings: expSettings,
         language,
       });
       setProfile(updated);
@@ -371,7 +377,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           [
             { id: 'profile', label: 'Profile & Priorities', icon: User },
             { id: 'goals', label: `My Goals (${activeGoals.length})`, icon: Target },
-            { id: 'preferences', label: 'Reading & Dashboard', icon: SlidersHorizontal },
+            { id: 'preferences', label: 'Health & Dashboard', icon: SlidersHorizontal },
+            { id: 'notifications', label: 'Notifications', icon: Bell },
             { id: 'appearance', label: 'Appearance & Accessibility', icon: Palette },
           ] as const
         ).map((tab) => {
@@ -1044,6 +1051,11 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             </div>
           </label>
 
+          <AdaptiveDensityAndAnalyticsPanel
+            expSettings={expSettings}
+            onChangeExp={setExpSettings}
+          />
+
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
@@ -1061,6 +1073,18 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
         </form>
       </section>
+      )}
+
+      {activeSettingsTab === 'notifications' && (
+        <NotificationCentrePanel
+          profile={profile}
+          expSettings={expSettings}
+          onChangeExp={setExpSettings}
+          onUpdated={(updated) => {
+            setProfile(updated);
+            onPersonalisationUpdated?.(updated);
+          }}
+        />
       )}
 
       {activeSettingsTab === 'appearance' && (
