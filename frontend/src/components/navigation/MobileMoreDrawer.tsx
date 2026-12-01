@@ -78,6 +78,34 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         {/* Menu Items List */}
         <div className="p-4 flex-1 overflow-y-auto space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted px-2 py-1">
+            Personalisation &amp; Account
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onSelectTab('my_menocare'))}
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <User className="w-4 h-4 text-sage-dark" />
+              <span>My MenoCare</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-charcoal-muted" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onSelectTab('journey'))}
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <BookOpen className="w-4 h-4 text-sage-dark" />
+              <span>My Health Journey</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-charcoal-muted" />
+          </button>
+
+          <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted px-2 pt-3 pb-1">
             Clinical Tools &amp; Care
           </p>
 

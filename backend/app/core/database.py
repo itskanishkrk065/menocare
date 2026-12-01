@@ -4,6 +4,7 @@ from typing import AsyncGenerator
 from urllib.parse import urlparse, urlunparse
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import text
 from backend.app.core.config import settings
 
 
@@ -47,6 +48,25 @@ async_session_maker = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+
+
+async def ensure_schema_migrations(conn) -> None:
+    """Safely applies additive column migrations for existing SQLite/Postgres databases."""
+    is_pg = conn.dialect.name == "postgresql"
+    statements = (
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN hidden_secondary_sections JSON DEFAULT '[]'",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN weekly_reflections_enabled BOOLEAN DEFAULT true",
+    )
+    if is_pg:
+        statements = tuple(
+            s.replace("ADD COLUMN ", "ADD COLUMN IF NOT EXISTS ") for s in statements
+        )
+    for col_sql in statements:
+        try:
+            async with conn.begin_nested():
+                await conn.execute(text(col_sql))
+        except Exception:
+            pass
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

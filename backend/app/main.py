@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.config import settings
-from backend.app.core.database import engine, Base
+from backend.app.core.database import engine, Base, ensure_schema_migrations
 from backend.app.models import QuestionnaireVersion, Question
 from backend.app.clinical.instruments import MRS_QUESTIONS, DAILY_SENTINEL_ITEMS
 from sqlalchemy import select
@@ -25,6 +25,7 @@ from backend.app.api.v1.adaptive_assessments import router as adaptive_assessmen
 from backend.app.api.v1.symptom_intake import router as symptom_intake_router
 from backend.app.api.v1.clinical_anomalies import router as clinical_anomalies_router
 from backend.app.api.v1.doctor_triage import router as doctor_triage_router
+from backend.app.api.v1.journey import router as journey_router
 
 
 @asynccontextmanager
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI):
     # 1. Create tables if they do not exist
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await ensure_schema_migrations(conn)
 
     # 2. Seed initial questionnaire versions safely
     async with AsyncSession(engine) as session:
@@ -126,6 +128,7 @@ app.include_router(adaptive_assessments_router, prefix=f"{settings.API_V1_STR}/a
 app.include_router(symptom_intake_router, prefix=f"{settings.API_V1_STR}/symptoms", tags=["Intelligent Symptom Classification"])
 app.include_router(clinical_anomalies_router, prefix=f"{settings.API_V1_STR}/anomalies", tags=["Clinical Trend Anomaly Detection"])
 app.include_router(doctor_triage_router, prefix=f"{settings.API_V1_STR}/triage", tags=["Doctor Follow-up Prioritisation"])
+app.include_router(journey_router, prefix=f"{settings.API_V1_STR}/journey", tags=["Patient Health Journey & Journal"])
 
 
 @app.get("/health", tags=["System"])

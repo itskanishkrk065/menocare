@@ -2,6 +2,19 @@
  * Typed API Client for MenoCare platform.
  */
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../types/patientOverview';
+import type {
+  PersonalisationProfile,
+  PersonalisationUpdatePayload,
+  PersonalGoal,
+  PersonalGoalCreatePayload,
+  PersonalGoalUpdatePayload,
+  JournalEntry,
+  Milestone,
+  SavedInsight,
+  SavedInsightType,
+  TimelineResponse,
+  WeeklyReflection,
+} from '../types/personalisation';
 
 const RAW_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/$/, '');
 const API_BASE = RAW_BASE ? `${RAW_BASE}/api/v1` : '/api/v1';
@@ -63,6 +76,86 @@ export const api = {
   getPatientProfile: () => apiRequest<any>('/patients/profile'),
   linkDoctor: (practice_code: string) =>
     apiRequest<any>('/patients/link-doctor', { method: 'POST', body: JSON.stringify({ practice_code }) }),
+  getPersonalisation: () => apiRequest<PersonalisationProfile>('/patients/personalisation'),
+  updatePersonalisation: (data: PersonalisationUpdatePayload) =>
+    apiRequest<PersonalisationProfile>('/patients/personalisation', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  listPersonalGoals: () => apiRequest<PersonalGoal[]>('/patients/goals'),
+  createPersonalGoal: (data: PersonalGoalCreatePayload) =>
+    apiRequest<PersonalGoal>('/patients/goals', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updatePersonalGoal: (goalId: string, data: PersonalGoalUpdatePayload) =>
+    apiRequest<PersonalGoal>(`/patients/goals/${goalId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deletePersonalGoal: (goalId: string) =>
+    apiRequest<{ success: boolean; id: string }>(`/patients/goals/${goalId}`, {
+      method: 'DELETE',
+    }),
+
+  // Phase 3: Health Journey, Journal, Milestones, Saved Insights & Reflection
+  getTimeline: (params?: {
+    category?: string;
+    priority?: string;
+    start_date?: string;
+    end_date?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.category && params.category !== 'all') qs.set('category', params.category);
+    if (params?.priority) qs.set('priority', params.priority);
+    if (params?.start_date) qs.set('start_date', params.start_date);
+    if (params?.end_date) qs.set('end_date', params.end_date);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiRequest<TimelineResponse>(`/journey/timeline${suffix}`);
+  },
+  listJournalEntries: (params?: { q?: string; category?: string; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.q) qs.set('q', params.q);
+    if (params?.category) qs.set('category', params.category);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiRequest<JournalEntry[]>(`/journey/journal${suffix}`);
+  },
+  createJournalEntry: (data: { title: string; body: string; entry_date: string; category?: string | null }) =>
+    apiRequest<JournalEntry>('/journey/journal', { method: 'POST', body: JSON.stringify(data) }),
+  updateJournalEntry: (
+    entryId: string,
+    data: { title?: string; body?: string; entry_date?: string; category?: string | null }
+  ) =>
+    apiRequest<JournalEntry>(`/journey/journal/${entryId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteJournalEntry: (entryId: string) =>
+    apiRequest<{ success: boolean; id: string }>(`/journey/journal/${entryId}`, { method: 'DELETE' }),
+  listMilestones: () => apiRequest<Milestone[]>('/journey/milestones'),
+  listSavedInsights: (itemType?: SavedInsightType) =>
+    apiRequest<SavedInsight[]>(`/journey/saved-insights${itemType ? `?item_type=${itemType}` : ''}`),
+  saveInsightBookmark: (data: {
+    item_type: SavedInsightType;
+    ref_id: string;
+    title: string;
+    category?: string | null;
+    personal_note?: string | null;
+  }) => apiRequest<SavedInsight>('/journey/saved-insights', { method: 'POST', body: JSON.stringify(data) }),
+  updateSavedInsightNote: (bookmarkId: string, personal_note: string | null) =>
+    apiRequest<SavedInsight>(`/journey/saved-insights/${bookmarkId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ personal_note }),
+    }),
+  deleteSavedInsight: (bookmarkId: string) =>
+    apiRequest<{ success: boolean; id: string }>(`/journey/saved-insights/${bookmarkId}`, {
+      method: 'DELETE',
+    }),
+  getWeeklyReflection: (days: number = 7) =>
+    apiRequest<WeeklyReflection>(`/journey/reflection?days=${days}`),
 
   // Doctor
   getDoctorProfile: () => apiRequest<any>('/doctors/profile'),

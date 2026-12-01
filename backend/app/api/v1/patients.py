@@ -7,9 +7,26 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from backend.app.core.database import get_db
 from backend.app.models import (
-    User, PatientProfile, DoctorProfile, DoctorPracticeCode, PatientDoctorAccess, AuditLog
+    User,
+    PatientProfile,
+    DoctorProfile,
+    DoctorPracticeCode,
+    PatientDoctorAccess,
+    AuditLog,
+    PatientPersonalisationProfile,
+    PatientPersonalGoal,
+    DEFAULT_DASHBOARD_SECTIONS,
 )
-from backend.app.schemas import PatientProfileResponse, LinkDoctorRequest
+from backend.app.schemas import (
+    PatientProfileResponse,
+    LinkDoctorRequest,
+    PersonalisationProfileResponse,
+    PersonalisationPreferencesUpdate,
+    PersonalGoalCreate,
+    PersonalGoalUpdate,
+    PersonalGoalResponse,
+    DEFAULT_DASHBOARD_SECTION_ORDER,
+)
 from backend.app.api.deps import get_current_user, get_current_patient
 
 router = APIRouter()
@@ -144,3 +161,226 @@ async def unlink_doctor(
     await db.commit()
 
     return {"success": True, "message": "Doctor access successfully revoked."}
+
+
+# ---------------------------------------------------------------------------
+# Phase 1: Personal Health Profile, Priorities, Goals & Preferences (Private)
+# ---------------------------------------------------------------------------
+
+async def _build_personalisation_response(
+    patient: PatientProfile,
+    current_user: User,
+    pref: PatientPersonalisationProfile | None,
+    db: AsyncSession,
+) -> PersonalisationProfileResponse:
+    link_res = await db.execute(
+        select(PatientDoctorAccess)
+        .where(PatientDoctorAccess.patient_id == patient.id, PatientDoctorAccess.status == "active")
+        .options(selectinload(PatientDoctorAccess.doctor).selectinload(DoctorProfile.user))
+    )
+    active_link = link_res.scalars().first()
+    doctor_name = (
+        active_link.doctor.user.full_name
+        if active_link and active_link.doctor and active_link.doctor.user
+        else None
+    )
+
+    if pref is None:
+        return PersonalisationProfileResponse(
+            patient_id=patient.id,
+            full_name=current_user.full_name,
+            email=current_user.email,
+            birth_year=patient.birth_year,
+            straw_stage=patient.straw_stage,
+            linked_doctor_name=doctor_name,
+            preferred_display_name=None,
+            health_priorities=[],
+            explanation_style="concise",
+            default_reporting_period=30,
+            dashboard_section_order=list(DEFAULT_DASHBOARD_SECTION_ORDER),
+            hidden_secondary_sections=[],
+            weekly_reflections_enabled=True,
+            language="en",
+            updated_at=None,
+        )
+
+    return PersonalisationProfileResponse(
+        patient_id=patient.id,
+        full_name=current_user.full_name,
+        email=current_user.email,
+        birth_year=patient.birth_year,
+        straw_stage=patient.straw_stage,
+        linked_doctor_name=doctor_name,
+        preferred_display_name=pref.preferred_display_name,
+        health_priorities=list(pref.health_priorities or []),
+        explanation_style=pref.explanation_style or "concise",
+        default_reporting_period=pref.default_reporting_period or 30,
+        dashboard_section_order=list(pref.dashboard_section_order or DEFAULT_DASHBOARD_SECTION_ORDER),
+        hidden_secondary_sections=list(pref.hidden_secondary_sections or []),
+        weekly_reflections_enabled=True if pref.weekly_reflections_enabled is None else bool(pref.weekly_reflections_enabled),
+        language=pref.language or "en",
+        updated_at=pref.updated_at,
+    )
+
+
+@router.get("/personalisation", response_model=PersonalisationProfileResponse)
+async def get_personalisation_profile(
+    patient: PatientProfile = Depends(get_current_patient),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieves the authenticated patient's private personalisation profile and preferences."""
+    res = await db.execute(
+        select(PatientPersonalisationProfile).where(
+            PatientPersonalisationProfile.patient_id == patient.id
+        )
+    )
+    pref = res.scalar_one_or_none()
+    return await _build_personalisation_response(patient, current_user, pref, db)
+
+
+@router.put("/personalisation", response_model=PersonalisationProfileResponse)
+async def update_personalisation_profile(
+    payload: PersonalisationPreferencesUpdate,
+    patient: PatientProfile = Depends(get_current_patient),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Creates or updates the authenticated patient's priorities and experience preferences."""
+    res = await db.execute(
+        select(PatientPersonalisationProfile).where(
+            PatientPersonalisationProfile.patient_id == patient.id
+        )
+    )
+    pref = res.scalar_one_or_none()
+    if pref is None:
+        pref = PatientPersonalisationProfile(
+            patient_id=patient.id,
+            health_priorities=[],
+            dashboard_section_order=list(DEFAULT_DASHBOARD_SECTIONS),
+        )
+        db.add(pref)
+
+    fields_set = payload.model_fields_set
+    if "preferred_display_name" in fields_set:
+        pref.preferred_display_name = payload.preferred_display_name
+    if "health_priorities" in fields_set and payload.health_priorities is not None:
+        pref.health_priorities = list(payload.health_priorities)
+    if "explanation_style" in fields_set and payload.explanation_style is not None:
+        pref.explanation_style = payload.explanation_style
+    if "default_reporting_period" in fields_set and payload.default_reporting_period is not None:
+        pref.default_reporting_period = payload.default_reporting_period
+    if "dashboard_section_order" in fields_set and payload.dashboard_section_order is not None:
+        pref.dashboard_section_order = list(payload.dashboard_section_order)
+    if "hidden_secondary_sections" in fields_set and payload.hidden_secondary_sections is not None:
+        pref.hidden_secondary_sections = list(payload.hidden_secondary_sections)
+    if "weekly_reflections_enabled" in fields_set and payload.weekly_reflections_enabled is not None:
+        pref.weekly_reflections_enabled = payload.weekly_reflections_enabled
+    if "language" in fields_set and payload.language is not None:
+        pref.language = payload.language
+
+    pref.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(pref)
+    return await _build_personalisation_response(patient, current_user, pref, db)
+
+
+@router.get("/goals", response_model=list[PersonalGoalResponse])
+async def list_personal_goals(
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lists the authenticated patient's private personal health goals."""
+    res = await db.execute(
+        select(PatientPersonalGoal)
+        .where(PatientPersonalGoal.patient_id == patient.id)
+        .order_by(PatientPersonalGoal.status.asc(), PatientPersonalGoal.created_at.desc())
+    )
+    return list(res.scalars().all())
+
+
+@router.post("/goals", response_model=PersonalGoalResponse, status_code=status.HTTP_201_CREATED)
+async def create_personal_goal(
+    payload: PersonalGoalCreate,
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Creates a private personal health goal owned by the authenticated patient."""
+    goal = PatientPersonalGoal(
+        patient_id=patient.id,
+        title=payload.title,
+        description=payload.description,
+        status="active",
+        review_date=payload.review_date,
+    )
+    db.add(goal)
+    await db.commit()
+    await db.refresh(goal)
+    return goal
+
+
+@router.patch("/goals/{goal_id}", response_model=PersonalGoalResponse)
+async def update_personal_goal(
+    goal_id: str,
+    payload: PersonalGoalUpdate,
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Updates a private personal health goal owned by the authenticated patient."""
+    res = await db.execute(
+        select(PatientPersonalGoal).where(
+            PatientPersonalGoal.id == goal_id,
+            PatientPersonalGoal.patient_id == patient.id,
+        )
+    )
+    goal = res.scalar_one_or_none()
+    if not goal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Personal goal not found.",
+        )
+
+    fields_set = payload.model_fields_set
+    if "title" in fields_set and payload.title is not None:
+        goal.title = payload.title
+    if "description" in fields_set:
+        goal.description = payload.description
+    if payload.clear_review_date:
+        goal.review_date = None
+    elif "review_date" in fields_set:
+        goal.review_date = payload.review_date
+    if "status" in fields_set and payload.status is not None:
+        goal.status = payload.status
+        goal.completed_at = (
+            datetime.now(timezone.utc) if payload.status == "completed" else None
+        )
+
+    goal.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(goal)
+    return goal
+
+
+@router.delete("/goals/{goal_id}")
+async def delete_personal_goal(
+    goal_id: str,
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Deletes a private personal health goal owned by the authenticated patient."""
+    res = await db.execute(
+        select(PatientPersonalGoal).where(
+            PatientPersonalGoal.id == goal_id,
+            PatientPersonalGoal.patient_id == patient.id,
+        )
+    )
+    goal = res.scalar_one_or_none()
+    if not goal:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Personal goal not found.",
+        )
+
+    await db.delete(goal)
+    await db.commit()
+    return {"success": True, "id": goal_id}

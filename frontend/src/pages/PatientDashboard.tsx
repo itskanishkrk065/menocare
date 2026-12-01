@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronUp,
   Sparkles,
+  User,
 } from 'lucide-react';
 import { api, clearAuthToken } from '../api/client';
 import type {
@@ -51,6 +52,20 @@ import {
   filterAndFormatNextActions,
 } from '../components/patient/PatientNextActionsCard';
 import { PatientInsightsView } from '../components/patient/PatientInsightsView';
+import { MyMenoCareView } from '../components/patient/MyMenoCareView';
+import { MyHealthJourneyView } from '../components/patient/MyHealthJourneyView';
+import { PriorityFocusStrip } from '../components/patient/PriorityFocusStrip';
+import type {
+  PersonalisationProfile,
+  HealthPriorityCode,
+  ExplanationStyle,
+  DashboardSectionKey,
+  SecondarySectionKey,
+} from '../types/personalisation';
+import {
+  DEFAULT_DASHBOARD_SECTION_ORDER,
+  SECONDARY_SECTION_KEYS,
+} from '../types/personalisation';
 import {
   type InsightStatus,
   type StoredInsightState,
@@ -99,11 +114,35 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     | 'labs'
     | 'telehealth'
     | 'insights'
+    | 'my_menocare'
+    | 'journey'
   >('overview');
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'labs'>('visits');
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
+  const [preferredDisplayName, setPreferredDisplayName] = useState<string | null>(null);
+  const [healthPriorities, setHealthPriorities] = useState<HealthPriorityCode[]>([]);
+  const [explanationStyle, setExplanationStyle] = useState<ExplanationStyle>('concise');
+  const [sectionOrder, setSectionOrder] = useState<DashboardSectionKey[]>(
+    DEFAULT_DASHBOARD_SECTION_ORDER
+  );
+  const [hiddenSecondarySections, setHiddenSecondarySections] = useState<SecondarySectionKey[]>([]);
+  const [weeklyReflectionsEnabled, setWeeklyReflectionsEnabled] = useState<boolean>(true);
+  const personalisationLoadedRef = useRef(false);
+
+  const applyPersonalisation = useCallback((p: PersonalisationProfile) => {
+    setPreferredDisplayName(p.preferred_display_name || null);
+    setHealthPriorities(p.health_priorities || []);
+    setExplanationStyle(p.explanation_style || 'concise');
+    setSectionOrder(
+      p.dashboard_section_order && p.dashboard_section_order.length > 0
+        ? p.dashboard_section_order
+        : DEFAULT_DASHBOARD_SECTION_ORDER
+    );
+    setHiddenSecondarySections(p.hidden_secondary_sections || []);
+    setWeeklyReflectionsEnabled(p.weekly_reflections_enabled ?? true);
+  }, []);
   const [selectedSymptomCode, setSelectedSymptomCode] = useState<string>('VM_HF');
 
   const [overview, setOverview] = useState<PatientOverviewResponse | null>(null);
@@ -338,6 +377,29 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   );
 
   useEffect(() => {
+    if (personalisationLoadedRef.current) return;
+    personalisationLoadedRef.current = true;
+    api
+      .getPersonalisation()
+      .then((p) => {
+        applyPersonalisation(p);
+        if (p.default_reporting_period && p.default_reporting_period !== selectedDays) {
+          setSelectedDays(p.default_reporting_period);
+        }
+      })
+      .catch(() => {
+        // Ignore if personalisation endpoint is unavailable
+      });
+  }, [applyPersonalisation]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSelectDays = useCallback((days: ReportingPeriodDays) => {
+    setSelectedDays(days);
+    api.updatePersonalisation({ default_reporting_period: days }).catch(() => {
+      // Non-blocking preference persistence
+    });
+  }, []);
+
+  useEffect(() => {
     loadAllData(selectedDays);
     return () => {
       overviewAbortRef.current?.abort();
@@ -420,7 +482,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     return recorded + quickFlashCount;
   }, [history, overview, quickFlashCount]);
 
-  const displayName = (profile?.full_name || user?.full_name || '').trim();
+  const displayName = (preferredDisplayName || profile?.full_name || user?.full_name || '').trim();
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -451,6 +513,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
                 { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'], badgeCount: 0 },
                 { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
+                { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
+                { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = tab.activeWhen.includes(activeTab);
@@ -519,6 +583,10 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 ? 'Symptoms & Factors'
                 : activeTab === 'insights'
                 ? 'Insights'
+                : activeTab === 'my_menocare'
+                ? 'My MenoCare'
+                : activeTab === 'journey'
+                ? 'My Health Journey'
                 : 'Care & Labs'}
             </span>
           </div>
@@ -627,7 +695,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 <PatientOverviewHeader
                   overview={overview}
                   selectedDays={selectedDays}
-                  onSelectDays={setSelectedDays}
+                  onSelectDays={handleSelectDays}
                   isLoading={isOverviewLoading}
                 />
 
@@ -653,77 +721,106 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   onToggleCollapse={handleToggleNextStepsCollapse}
                 />
 
-                {/* 5. Symptom Trend Chart */}
-                <div ref={trendSectionRef}>
-                  <OverviewBurdenChart
-                    overview={overview}
-                    selectedDays={selectedDays}
-                    onOpenDetailedTrends={() => setActiveTab('analytics')}
-                  />
-                </div>
-
-                {/* 6. Your Health at a Glance */}
-                <HealthAtAGlanceSection
+                {/* Priority Focus Strip (Phase 2: adapts to patient's Phase 1 health priorities) */}
+                <PriorityFocusStrip
+                  priorities={healthPriorities}
+                  explanationStyle={explanationStyle}
                   overview={overview}
-                  appointments={appointments}
+                  history={history}
                   onDrillDownTrend={handleDrillDownTrend}
-                  onScrollToRanking={() =>
-                    rankingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
-                  onOpenMedications={() => {
-                    setCareSubTab('medications');
-                    setActiveTab('medications');
-                  }}
-                  onOpenCareTeam={() => setActiveTab('telehealth')}
+                  onOpenCalendar={() => setActiveTab('calendar')}
+                  onOpenAnalytics={() => setActiveTab('analytics')}
+                  onOpenMyMenoCare={() => setActiveTab('my_menocare')}
                 />
 
-                {/* 7. Strongest Symptoms + Easing/Stable & Symptoms Occurring Together */}
-                <div ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                  <div className="lg:col-span-6">
-                    <RankedSymptomBreakdown
-                      ranking={overview.symptom_ranking}
-                      days={overview.period.days}
-                      selectedSymptomCode={selectedSymptomCode}
-                      onSelectSymptom={(code) => {
-                        setSelectedSymptomCode(code);
-                        setActiveTab('analytics');
-                      }}
-                    />
-                  </div>
-                  <div className="lg:col-span-6">
-                    <TrendDirectionSummary
-                      trendBuckets={overview.trend_buckets}
-                      days={overview.period.days}
-                      coOccurrences={overview.daily_life.co_occurrences}
-                      onSelectSymptom={(code) => {
-                        setSelectedSymptomCode(code);
-                        setActiveTab('analytics');
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {/* 8. Patterns in Your Health + Where Your Symptoms Are Concentrated */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                  <div className="lg:col-span-8">
-                    <DailyLifeConnectionsCard
-                      dailyLife={overview.daily_life}
-                      timeSeries={overview.time_series}
-                      symptomRanking={overview.symptom_ranking}
-                      days={overview.period.days}
-                      onOpenMedications={() => {
-                        setCareSubTab('medications');
-                        setActiveTab('medications');
-                      }}
-                    />
-                  </div>
-                  <div className="lg:col-span-4">
-                    <SymptomDistributionDonut
-                      distribution={overview.distribution}
-                      days={overview.period.days}
-                    />
-                  </div>
-                </div>
+                {/* Personalised Secondary Sections (ordered & toggled via Phase 1/2 preferences) */}
+                {sectionOrder
+                  .filter(
+                    (key): key is SecondarySectionKey =>
+                      SECONDARY_SECTION_KEYS.includes(key as SecondarySectionKey) &&
+                      !hiddenSecondarySections.includes(key as SecondarySectionKey)
+                  )
+                  .map((secKey) => {
+                    if (secKey === 'symptom_trend') {
+                      return (
+                        <div key={secKey} ref={trendSectionRef}>
+                          <OverviewBurdenChart
+                            overview={overview}
+                            selectedDays={selectedDays}
+                            onOpenDetailedTrends={() => setActiveTab('analytics')}
+                          />
+                        </div>
+                      );
+                    }
+                    if (secKey === 'health_at_a_glance') {
+                      return (
+                        <HealthAtAGlanceSection
+                          key={secKey}
+                          overview={overview}
+                          appointments={appointments}
+                          onDrillDownTrend={handleDrillDownTrend}
+                          onScrollToRanking={() =>
+                            rankingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                          }
+                          onOpenMedications={() => {
+                            setCareSubTab('medications');
+                            setActiveTab('medications');
+                          }}
+                          onOpenCareTeam={() => setActiveTab('telehealth')}
+                        />
+                      );
+                    }
+                    if (secKey === 'strongest_symptoms') {
+                      return (
+                        <div key={secKey} ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                          <div className="lg:col-span-6">
+                            <RankedSymptomBreakdown
+                              ranking={overview.symptom_ranking}
+                              days={overview.period.days}
+                              selectedSymptomCode={selectedSymptomCode}
+                              onSelectSymptom={(code) => {
+                                setSelectedSymptomCode(code);
+                                setActiveTab('analytics');
+                              }}
+                            />
+                          </div>
+                          <div className="lg:col-span-6">
+                            <TrendDirectionSummary
+                              trendBuckets={overview.trend_buckets}
+                              days={overview.period.days}
+                              coOccurrences={overview.daily_life.co_occurrences}
+                              onSelectSymptom={(code) => {
+                                setSelectedSymptomCode(code);
+                                setActiveTab('analytics');
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={secKey} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                        <div className="lg:col-span-8">
+                          <DailyLifeConnectionsCard
+                            dailyLife={overview.daily_life}
+                            timeSeries={overview.time_series}
+                            symptomRanking={overview.symptom_ranking}
+                            days={overview.period.days}
+                            onOpenMedications={() => {
+                              setCareSubTab('medications');
+                              setActiveTab('medications');
+                            }}
+                          />
+                        </div>
+                        <div className="lg:col-span-4">
+                          <SymptomDistributionDonut
+                            distribution={overview.distribution}
+                            days={overview.period.days}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
 
                 {/* Unknown Question Code Provenance Notice (if any) */}
                 {overview.data_quality.unknown_question_codes.length > 0 && (
@@ -1147,6 +1244,35 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             onDiscussAlert={() => {
               setCareTeamSubTab('visits');
               setActiveTab('telehealth');
+            }}
+          />
+        )}
+
+        {/* ============================================================ */}
+        {/* LEVEL 7: MY MENOCARE (PERSONALISATION PROFILE)               */}
+        {/* ============================================================ */}
+        {activeTab === 'my_menocare' && (
+          <MyMenoCareView
+            onPersonalisationUpdated={(updated) => {
+              applyPersonalisation(updated);
+              if (updated.default_reporting_period) {
+                setSelectedDays(updated.default_reporting_period);
+              }
+            }}
+          />
+        )}
+
+        {/* ============================================================ */}
+        {/* LEVEL 8: MY HEALTH JOURNEY (PHASE 3)                         */}
+        {/* ============================================================ */}
+        {activeTab === 'journey' && (
+          <MyHealthJourneyView
+            healthPriorities={healthPriorities}
+            weeklyReflectionsEnabled={weeklyReflectionsEnabled}
+            onNavigateTab={(tab) => setActiveTab(tab as any)}
+            onToggleReflections={(enabled) => {
+              setWeeklyReflectionsEnabled(enabled);
+              api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
             }}
           />
         )}

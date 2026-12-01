@@ -2,7 +2,7 @@
 
 from datetime import datetime, date
 from typing import Optional, List, Dict, Any, Literal
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -253,3 +253,328 @@ class ClinicalReportResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Patient Personalisation & Goals Schemas (Phase 1)
+# ---------------------------------------------------------------------------
+
+HealthPriorityCode = Literal[
+    "hot_flashes_night_sweats",
+    "sleep",
+    "mood_wellbeing",
+    "anxiety_stress",
+    "fatigue_energy",
+    "joint_muscle",
+    "period_cycle",
+    "intimate_pelvic",
+]
+
+DashboardSectionKey = Literal[
+    "current_status",
+    "doctor_pattern",
+    "next_steps",
+    "symptom_trend",
+    "health_at_a_glance",
+    "strongest_symptoms",
+    "patterns_and_concentration",
+]
+
+SecondarySectionKey = Literal[
+    "symptom_trend",
+    "health_at_a_glance",
+    "strongest_symptoms",
+    "patterns_and_concentration",
+]
+
+DEFAULT_DASHBOARD_SECTION_ORDER: List[DashboardSectionKey] = [
+    "current_status",
+    "doctor_pattern",
+    "next_steps",
+    "symptom_trend",
+    "health_at_a_glance",
+    "strongest_symptoms",
+    "patterns_and_concentration",
+]
+
+SECONDARY_SECTION_KEYS: List[SecondarySectionKey] = [
+    "symptom_trend",
+    "health_at_a_glance",
+    "strongest_symptoms",
+    "patterns_and_concentration",
+]
+
+
+class PersonalisationPreferencesUpdate(BaseModel):
+    preferred_display_name: Optional[str] = Field(default=None, max_length=80)
+    health_priorities: Optional[List[HealthPriorityCode]] = None
+    explanation_style: Optional[Literal["concise", "detailed"]] = None
+    default_reporting_period: Optional[Literal[7, 30, 60, 90]] = None
+    dashboard_section_order: Optional[List[DashboardSectionKey]] = None
+    hidden_secondary_sections: Optional[List[SecondarySectionKey]] = None
+    weekly_reflections_enabled: Optional[bool] = None
+    language: Optional[Literal["en"]] = None
+
+    @field_validator("preferred_display_name")
+    @classmethod
+    def clean_display_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+    @field_validator("health_priorities")
+    @classmethod
+    def validate_max_three_priorities(cls, v: Optional[List[HealthPriorityCode]]) -> Optional[List[HealthPriorityCode]]:
+        if v is None:
+            return None
+        deduped = list(dict.fromkeys(v))
+        if len(deduped) > 3:
+            raise ValueError("You can select up to three primary health priorities.")
+        return deduped
+
+    @field_validator("dashboard_section_order")
+    @classmethod
+    def validate_section_order(cls, v: Optional[List[DashboardSectionKey]]) -> Optional[List[DashboardSectionKey]]:
+        if v is None:
+            return None
+        deduped = list(dict.fromkeys(v))
+        for key in DEFAULT_DASHBOARD_SECTION_ORDER:
+            if key not in deduped:
+                deduped.append(key)
+        return deduped
+
+    @field_validator("hidden_secondary_sections")
+    @classmethod
+    def validate_hidden_secondary(cls, v: Optional[List[SecondarySectionKey]]) -> Optional[List[SecondarySectionKey]]:
+        if v is None:
+            return None
+        return list(dict.fromkeys(v))
+
+
+class PersonalisationProfileResponse(BaseModel):
+    patient_id: str
+    full_name: str
+    email: str
+    birth_year: int
+    straw_stage: str
+    linked_doctor_name: Optional[str] = None
+    preferred_display_name: Optional[str] = None
+    health_priorities: List[HealthPriorityCode] = Field(default_factory=list)
+    explanation_style: Literal["concise", "detailed"] = "concise"
+    default_reporting_period: Literal[7, 30, 60, 90] = 30
+    dashboard_section_order: List[DashboardSectionKey] = Field(
+        default_factory=lambda: list(DEFAULT_DASHBOARD_SECTION_ORDER)
+    )
+    hidden_secondary_sections: List[SecondarySectionKey] = Field(default_factory=list)
+    weekly_reflections_enabled: bool = True
+    language: Literal["en"] = "en"
+    updated_at: Optional[datetime] = None
+
+
+class PersonalGoalCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    review_date: Optional[date] = None
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Goal title cannot be empty.")
+        return cleaned
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+
+class PersonalGoalUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    status: Optional[Literal["active", "completed"]] = None
+    review_date: Optional[date] = None
+    clear_review_date: bool = False
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Goal title cannot be empty.")
+        return cleaned
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+
+class PersonalGoalResponse(BaseModel):
+    id: str
+    title: str
+    description: Optional[str] = None
+    status: Literal["active", "completed"]
+    review_date: Optional[date] = None
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Phase 3: Health Journey, Journal, Milestones, Bookmarks & Reflection
+# ---------------------------------------------------------------------------
+
+class JournalEntryCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    body: str = Field(min_length=1, max_length=5000)
+    entry_date: date
+    category: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("title", "body")
+    @classmethod
+    def clean_required_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be empty.")
+        return cleaned
+
+
+class JournalEntryUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    body: Optional[str] = Field(default=None, min_length=1, max_length=5000)
+    entry_date: Optional[date] = None
+    category: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("title", "body")
+    @classmethod
+    def clean_optional_text(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be empty.")
+        return cleaned
+
+
+class JournalEntryResponse(BaseModel):
+    id: str
+    title: str
+    body: str
+    entry_date: date
+    category: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MilestoneResponse(BaseModel):
+    id: str
+    milestone_key: str
+    title: str
+    description: str
+    category: str
+    achieved_date: date
+    source_ref_type: Optional[str] = None
+    source_ref_id: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+SavedInsightType = Literal["observation", "pattern", "report", "article", "question"]
+
+
+class SavedInsightCreate(BaseModel):
+    item_type: SavedInsightType
+    ref_id: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=200)
+    category: Optional[str] = Field(default=None, max_length=64)
+    personal_note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class SavedInsightUpdate(BaseModel):
+    personal_note: Optional[str] = Field(default=None, max_length=2000)
+
+
+class SavedInsightResponse(BaseModel):
+    id: str
+    item_type: SavedInsightType
+    ref_id: str
+    title: str
+    category: Optional[str] = None
+    personal_note: Optional[str] = None
+    is_available: bool = True
+    saved_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+TimelineCategory = Literal[
+    "tracking",
+    "journal",
+    "medication",
+    "appointments",
+    "cycle",
+    "milestones",
+]
+
+TimelineSourceType = Literal[
+    "patient_recorded",
+    "system_generated",
+    "clinician_recorded",
+]
+
+
+class TimelineEventItem(BaseModel):
+    id: str
+    event_date: date
+    event_timestamp: Optional[datetime] = None
+    title: str
+    description: str
+    category: TimelineCategory
+    source_type: TimelineSourceType
+    source_label: str
+    record_id: Optional[str] = None
+    link_tab: Optional[str] = None
+    priority_tags: List[HealthPriorityCode] = Field(default_factory=list)
+    is_estimated: bool = False
+
+
+class TimelineResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+    items: List[TimelineEventItem]
+
+
+class WeeklyReflectionResponse(BaseModel):
+    enabled: bool
+    period_days: int
+    start_date: date
+    end_date: date
+    sufficient_data: bool
+    completed_days: int
+    incomplete_days: int
+    missing_days: int
+    summary_text: str
+    most_frequent_symptoms: List[Dict[str, Any]] = Field(default_factory=list)
+    intensity_frequency_notes: List[str] = Field(default_factory=list)
+    priority_notes: List[str] = Field(default_factory=list)
+    questions_for_doctor: List[str] = Field(default_factory=list)
+    data_caveat: Optional[str] = None

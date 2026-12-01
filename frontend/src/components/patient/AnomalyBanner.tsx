@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Info, CheckCircle, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { Info, CheckCircle, ArrowRight, ChevronDown, ChevronUp, Bookmark } from 'lucide-react';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 import { WhySeeingThisButton } from './WhySeeingThisButton';
@@ -146,6 +146,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [bookmarkedId, setBookmarkedId] = useState<string | null>(null);
 
   if (!alerts || alerts.length === 0) return null;
 
@@ -265,6 +266,27 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <WhySeeingThisButton explanation={copy.whySeeing} />
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await api.saveInsightBookmark({
+                    item_type: 'observation',
+                    ref_id: String(primaryAlert.id),
+                    title: `${copy.heading}: ${copy.shortTitle}`,
+                    category: String(primaryAlert.condition_code || ''),
+                  });
+                  setBookmarkedId(String(primaryAlert.id));
+                } catch {
+                  // non-blocking
+                }
+              }}
+              aria-label="Save observation to My Health Journey"
+              className="min-h-[44px] px-2.5 rounded-xl inline-flex items-center justify-center gap-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)]/60 transition-colors"
+            >
+              <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{bookmarkedId === String(primaryAlert.id) ? 'Saved' : 'Save'}</span>
+            </button>
             {onToggleCollapse && (
               <button
                 type="button"
