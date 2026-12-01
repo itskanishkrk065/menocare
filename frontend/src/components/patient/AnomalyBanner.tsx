@@ -40,8 +40,8 @@ export function getPatientFriendlyAlertCopy(alert: any): PatientFriendlyAlertCop
     return {
       heading: 'Pattern in Your Health Records',
       shortTitle: 'pelvic discomfort and cycle timing',
-      body: 'Your symptom records show a possible connection between pelvic discomfort and your cycle timing. This may be useful information for your doctor when reviewing your symptoms and cycle history.',
-      nextStep: 'Discuss this pattern at your next appointment.',
+      body: 'Pelvic discomfort may be linked to your cycle timing, which is useful to share with your doctor.',
+      nextStep: 'Otherwise, discuss this at your next appointment.',
       whySeeing: 'You are seeing this because pelvic discomfort was logged close to your recorded bleeding days across recent check-ins.',
       isUrgent: false,
     };
@@ -90,10 +90,12 @@ export const BleedingDaysEvidenceStrip: React.FC<{ history?: any[] }> = ({ histo
   if (bleedingDays.length === 0) return null;
 
   return (
-    <div className="space-y-1 pt-0.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-medium text-[var(--text-secondary)] mr-1">
-          Recorded bleeding days{isTruncated ? ` (last ${maxStrip})` : ''}:
+        <span className="text-[11px] font-medium text-[var(--text-secondary)] mr-0.5">
+          {isTruncated || bleedingDays.length === maxStrip
+            ? `Last ${maxStrip} recorded bleeding days:`
+            : `Last ${bleedingDays.length} recorded bleeding ${bleedingDays.length === 1 ? 'day' : 'days'}:`}
         </span>
         <span className="text-[10px] text-[var(--text-secondary)] tabular-nums">
           {bleedingDays[0]?.date}
@@ -124,9 +126,9 @@ export const BleedingDaysEvidenceStrip: React.FC<{ history?: any[] }> = ({ histo
           </span>
         )}
       </div>
-      <div className="text-[10px] text-[var(--text-secondary)]">
-        filled = discomfort logged · hollow = no discomfort logged
-      </div>
+      <span className="text-[11px] text-[var(--text-secondary)] ml-auto">
+        filled = discomfort logged · hollow = none
+      </span>
     </div>
   );
 };
@@ -192,7 +194,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             onToggleCollapse();
           }
         }}
-        className="w-full rounded-2xl px-4 py-2 border flex items-center justify-between gap-3 cursor-pointer transition-colors min-h-[44px]"
+        className="w-full rounded-2xl px-4 py-1.5 border flex items-center justify-between gap-3 cursor-pointer transition-colors min-h-[52px]"
         style={{
           backgroundColor: OVERVIEW_COLORS.peachFill,
           borderColor: OVERVIEW_COLORS.cardBorder,
@@ -228,7 +230,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
   return (
     <div id={panelId} className="space-y-3" role="region" aria-label="Important Health Observations">
       <div
-        className="rounded-2xl p-4 sm:p-5 border transition-all duration-200 motion-reduce:transition-none"
+        className="rounded-2xl py-4 px-5 border transition-all duration-200 motion-reduce:transition-none space-y-2"
         style={{
           backgroundColor: OVERVIEW_COLORS.peachFill,
           borderColor: OVERVIEW_COLORS.cardBorder,
@@ -237,47 +239,31 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="p-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shrink-0 mt-0.5">
+        {/* Row 1: icon + title on left; ⓘ, Hide toggle, and Discuss button on right */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="p-1.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shrink-0">
               <Info className="w-4 h-4" style={{ color: OVERVIEW_COLORS.blushText }} aria-hidden="true" />
             </div>
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-                  {copy.heading}
-                </h3>
-                {isNew && (
-                  <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                    style={{ backgroundColor: OVERVIEW_COLORS.blushFill, color: OVERVIEW_COLORS.blushText }}
-                  >
-                    New
-                  </span>
-                )}
-                {extraCount > 0 && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]">
-                    +{extraCount} additional {extraCount === 1 ? 'note' : 'notes'}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                {copy.body}
-              </p>
-              <BleedingDaysEvidenceStrip history={history} />
-              <p className="text-xs text-[var(--text-primary)]">
-                <span className="font-semibold">What you can do:</span> {copy.nextStep}{' '}
-                <span className="text-[var(--text-secondary)]">
-                  If this gets worse or you have severe pain or very heavy bleeding, contact your doctor sooner.
-                </span>
-              </p>
-              <p className="text-[11px] text-[var(--text-secondary)] italic">
-                Pattern noticed in your logs — not a diagnosis.
-              </p>
-            </div>
+            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+              {copy.heading}
+            </h3>
+            {isNew && (
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                style={{ backgroundColor: OVERVIEW_COLORS.blushFill, color: OVERVIEW_COLORS.blushText }}
+              >
+                New
+              </span>
+            )}
+            {extraCount > 0 && (
+              <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                +{extraCount} additional {extraCount === 1 ? 'note' : 'notes'}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 self-start">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <WhySeeingThisButton explanation={copy.whySeeing} />
             {onToggleCollapse && (
               <button
@@ -301,6 +287,25 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Row 2: full-width single-line description */}
+        <p className="text-xs text-[var(--text-secondary)] leading-snug">
+          {copy.body}
+        </p>
+
+        {/* Row 3: bleeding-day strip + right-aligned key */}
+        <BleedingDaysEvidenceStrip history={history} />
+
+        {/* Row 4: combined action/disclaimer line */}
+        <p className="text-xs text-[var(--text-primary)] leading-snug">
+          <span className="font-semibold">
+            Contact your doctor sooner if pain is severe or bleeding is very heavy.
+          </span>{' '}
+          <span>{copy.nextStep}</span>{' '}
+          <span className="text-[11px] text-[var(--text-secondary)] italic">
+            Pattern noticed in your logs, not a diagnosis.
+          </span>
+        </p>
 
         {isExpanded && (
           <form onSubmit={handleBook} className="mt-4 pt-4 border-t border-[var(--card-border)] space-y-3">

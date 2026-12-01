@@ -704,11 +704,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 </div>
 
                 {/* 8. Patterns in Your Health + Where Your Symptoms Are Concentrated */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                   <div className="lg:col-span-8">
                     <DailyLifeConnectionsCard
                       dailyLife={overview.daily_life}
                       timeSeries={overview.time_series}
+                      symptomRanking={overview.symptom_ranking}
                       days={overview.period.days}
                       onOpenMedications={() => {
                         setCareSubTab('medications');

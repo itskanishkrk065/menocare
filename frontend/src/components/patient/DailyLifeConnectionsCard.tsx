@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import { Moon, Smile, Zap, Pill, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
-import type { DailyLifePatterns, TimeSeriesPoint } from '../../types/patientOverview';
+import type {
+  DailyLifePatterns,
+  SymptomRankingItem,
+  TimeSeriesPoint,
+} from '../../types/patientOverview';
 import { OVERVIEW_COLORS, scoreToSeverity } from '../../theme/overviewTokens';
 
 interface DailyLifeConnectionsCardProps {
   dailyLife: DailyLifePatterns;
   timeSeries?: Record<string, TimeSeriesPoint[]>;
+  symptomRanking?: SymptomRankingItem[];
   days: number;
   onOpenMedications: () => void;
 }
@@ -15,22 +20,39 @@ function countFromPct(pct: number, assessedDays: number): number {
   return Math.round((pct / 100) * assessedDays);
 }
 
+const STRIP_DAYS = 31;
+
 const PatternDotStrip: React.FC<{
   points?: TimeSeriesPoint[];
   strongColor: string;
 }> = ({ points, strongColor }) => {
   if (!points || points.length === 0) return null;
-  const slice = points.slice(-30);
+  const recent = points.slice(-STRIP_DAYS);
+  const padCount = Math.max(0, STRIP_DAYS - recent.length);
+  const padded: (TimeSeriesPoint | null)[] = [
+    ...Array.from({ length: padCount }, () => null),
+    ...recent,
+  ];
   return (
-    <div className="flex flex-wrap gap-[3px] pt-1.5" aria-hidden="true">
-      {slice.map((pt) => {
+    <div className="grid grid-cols-6 gap-1.5 w-max pt-2" aria-hidden="true">
+      {padded.map((pt, idx) => {
+        if (!pt) {
+          return (
+            <span
+              key={`pad-${idx}`}
+              title="No check-in"
+              className="w-2.5 h-2.5 rounded-full"
+              style={{ backgroundColor: '#D8CFC2', opacity: 0.45 }}
+            />
+          );
+        }
         const isMissing = pt.intensity === null || pt.intensity === undefined;
         const isAffected = !isMissing && (pt.intensity ?? 0) > 0;
         return (
           <span
             key={pt.date}
             title={`${pt.date}: ${isMissing ? 'No check-in' : isAffected ? 'Affected' : 'Not affected'}`}
-            className="w-1.5 h-1.5 rounded-full"
+            className="w-2.5 h-2.5 rounded-full"
             style={
               isMissing
                 ? { backgroundColor: '#D8CFC2', opacity: 0.45 }
@@ -45,13 +67,50 @@ const PatternDotStrip: React.FC<{
   );
 };
 
+const CORE_CODES = new Set(['SL_SQ', 'PS_MD', 'PH_FT']);
+
+function styleForGroup(group: SymptomRankingItem['group']) {
+  if (group === 'Vasomotor') {
+    return {
+      bg: OVERVIEW_COLORS.peachFill,
+      border: '#E9C6B8',
+      text: OVERVIEW_COLORS.blushText,
+      strong: OVERVIEW_COLORS.blushStrong,
+    };
+  }
+  if (group === 'Sleep') {
+    return {
+      bg: OVERVIEW_COLORS.lavenderFill,
+      border: '#D8CEEA',
+      text: OVERVIEW_COLORS.lavenderText,
+      strong: OVERVIEW_COLORS.lavenderStrong,
+    };
+  }
+  if (group === 'Mood & Mind') {
+    return {
+      bg: OVERVIEW_COLORS.butterFill,
+      border: '#EBDBA8',
+      text: OVERVIEW_COLORS.butterText,
+      strong: OVERVIEW_COLORS.butterStrong,
+    };
+  }
+  return {
+    bg: OVERVIEW_COLORS.powderBlueFill,
+    border: '#C1D9E6',
+    text: OVERVIEW_COLORS.powderBlueText,
+    strong: OVERVIEW_COLORS.powderBlueStrong,
+  };
+}
+
 export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> = ({
   dailyLife,
   timeSeries = {},
+  symptomRanking = [],
   days,
   onOpenMedications,
 }) => {
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [showOtherSymptoms, setShowOtherSymptoms] = useState(false);
   const { sleep, mood, energy, medications } = dailyLife;
   const moodDays = countFromPct(mood.reporting_frequency_pct, mood.assessed_days);
   const energyDays = countFromPct(energy.reporting_frequency_pct, energy.assessed_days);
@@ -78,7 +137,7 @@ export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> =
 
   return (
     <div
-      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3 h-full flex flex-col justify-between"
+      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3 flex flex-col"
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -193,20 +252,74 @@ export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> =
         </div>
       </div>
 
-      <div className="hidden md:flex items-center gap-4 text-[10px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)]">
-        <span className="inline-flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#5C5C57]" />
-          <span>Affected</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full border border-[#5C5C57]" />
-          <span>Not affected</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#D8CFC2] opacity-60" />
-          <span>No check-in</span>
-        </span>
+      <div className={`${mobileExpanded ? 'flex' : 'hidden md:flex'} flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)]`}>
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#5C5C57]" />
+            <span>Affected</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full border border-[#5C5C57]" />
+            <span>Not affected</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#D8CFC2] opacity-60" />
+            <span>No check-in</span>
+          </span>
+          <span className="text-[var(--text-secondary)]">· 31-day view</span>
+        </div>
+
+        {symptomRanking.some((s) => !CORE_CODES.has(s.code) && s.reported_days > 0) && (
+          <button
+            type="button"
+            onClick={() => setShowOtherSymptoms((v) => !v)}
+            aria-expanded={showOtherSymptoms}
+            className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+          >
+            <span>
+              {showOtherSymptoms
+                ? 'Hide other symptoms'
+                : `Show all ${symptomRanking.filter((s) => !CORE_CODES.has(s.code) && s.reported_days > 0).length} other affected symptoms`}
+            </span>
+            {showOtherSymptoms ? (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
+
+      {showOtherSymptoms && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          {symptomRanking
+            .filter((s) => !CORE_CODES.has(s.code) && s.reported_days > 0)
+            .map((sym) => {
+              const palette = styleForGroup(sym.group);
+              return (
+                <div
+                  key={sym.code}
+                  className="p-3 rounded-xl border flex flex-col justify-between"
+                  style={{ backgroundColor: palette.bg, borderColor: palette.border }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold" style={{ color: palette.text }}>
+                      <span className="truncate">{sym.name}</span>
+                      <span className="text-[10px] opacity-80 shrink-0">{sym.group}</span>
+                    </div>
+                    <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
+                      {sym.reported_days} of {sym.assessed_days} days
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                      {scoreToSeverity(sym.avg_severity_when_reported, 4).label} when reported
+                    </div>
+                  </div>
+                  <PatternDotStrip points={timeSeries[sym.code]} strongColor={palette.strong} />
+                </div>
+              );
+            })}
+        </div>
+      )}
     </div>
   );
 };

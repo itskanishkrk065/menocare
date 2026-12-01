@@ -136,18 +136,18 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
         </div>
       </div>
 
-      {/* Compact Dominant Status Card (~180px) */}
+      {/* Compact Dominant Status Card (~160px) */}
       <div
-        className="rounded-2xl p-4 sm:p-5 border border-[var(--card-border)]"
+        className="rounded-2xl py-[18px] px-6 border border-[var(--card-border)]"
         style={{
           background: variant.cardBg,
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-serif text-lg sm:text-xl font-semibold text-[var(--text-primary)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="font-serif text-[24px] leading-tight font-semibold text-[var(--text-primary)]">
                 {variant.headline}
               </h3>
               <span
@@ -163,21 +163,18 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm text-[var(--text-primary)]">
-              {supportingLine}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+            <p className="text-[15px] leading-snug text-[var(--text-primary)]">
+              <span>{supportingLine}</span>{' '}
               <button
                 type="button"
                 aria-expanded={showLearnMore}
                 onClick={() => setShowLearnMore((v) => !v)}
-                className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline font-medium shrink-0"
+                className="inline-flex items-center gap-1 text-[13px] text-[var(--primary)] hover:underline font-medium align-baseline ml-1"
               >
-                <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                <Info className="w-3.5 h-3.5 shrink-0 self-center" aria-hidden="true" />
                 <span>How your score is calculated</span>
               </button>
-            </div>
+            </p>
 
             {showLearnMore && (
               <div className="mt-1.5 p-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] text-[var(--text-secondary)]">
@@ -186,26 +183,34 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
             )}
           </div>
 
-          {/* Score box: number + pill on top, full-width segmented bar underneath, legend below */}
-          <div className="shrink-0 bg-[var(--card-bg)] px-4 py-3 rounded-xl border border-[var(--card-border)] min-w-[230px] space-y-2">
-            <div className="text-[11px] text-[var(--text-secondary)] font-medium">
-              Average daily symptom score
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-baseline gap-1">
-                <span className="font-serif text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-                  {score !== null ? score : '—'}
-                </span>
-                <span className="text-xs text-[var(--text-secondary)]">/ 24</span>
+          {/* Right side: borderless score block (~380px wide) */}
+          <div className="shrink-0 w-full lg:w-[380px] space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="flex items-baseline gap-1">
+                  <span className="font-serif text-2xl font-bold text-[var(--text-primary)] tabular-nums leading-none">
+                    {score !== null ? score : '—'}
+                  </span>
+                  <span className="text-xs text-[var(--text-secondary)]">/ 24</span>
+                </div>
+                {score !== null && (
+                  <span
+                    className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                    style={{ backgroundColor: severity.fill, color: severity.text }}
+                  >
+                    {severity.label}
+                  </span>
+                )}
               </div>
-              {score !== null && (
-                <span
-                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                  style={{ backgroundColor: severity.fill, color: severity.text }}
-                >
-                  {severity.label}
-                </span>
-              )}
+              <span className="text-[12px] text-[var(--text-secondary)] tabular-nums">
+                {overall_summary.prev_avg_daily_burden !== null
+                  ? `Prior ${overall_summary.prev_avg_daily_burden}${
+                      overall_summary.burden_delta !== null && overall_summary.burden_delta !== 0
+                        ? ` · ${overall_summary.burden_delta < 0 ? 'down' : 'up'} ${Math.abs(overall_summary.burden_delta)}`
+                        : ''
+                    }`
+                  : 'No prior baseline'}
+              </span>
             </div>
 
             <div className="relative pt-1 w-full">
@@ -223,16 +228,7 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
               )}
             </div>
 
-            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-              {overall_summary.prev_avg_daily_burden !== null
-                ? `Prior ${selectedDays}d: ${overall_summary.prev_avg_daily_burden}/24${
-                    overall_summary.burden_delta !== null && overall_summary.burden_delta !== 0
-                      ? ` (${overall_summary.burden_delta < 0 ? 'down' : 'up'} ${Math.abs(overall_summary.burden_delta)})`
-                      : ''
-                  }`
-                : 'No prior baseline'}
-            </div>
-            <div className="text-[10px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)]">
+            <div className="text-[13px] text-[var(--text-secondary)] leading-tight">
               0–8 Mild · 8–16 Moderate · 16–24 Higher
             </div>
           </div>
