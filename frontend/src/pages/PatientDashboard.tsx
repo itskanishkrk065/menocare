@@ -18,6 +18,8 @@ import {
   RefreshCw,
   BarChart3,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { api, clearAuthToken } from '../api/client';
 import type {
@@ -102,6 +104,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [isScienceOpen, setIsScienceOpen] = useState(false);
   const [isReportPreviewOpen, setIsReportPreviewOpen] = useState(false);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const [methodologyMobileOpen, setMethodologyMobileOpen] = useState(false);
 
   // Quick Flash feedback toast
   const [quickFlashCount, setQuickFlashCount] = useState<number>(0);
@@ -255,7 +258,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     return recorded + quickFlashCount;
   }, [history, overview, quickFlashCount]);
 
-  const firstName = getFirstName(profile?.full_name || user?.full_name);
+  const displayName = (profile?.full_name || user?.full_name || '').trim();
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -349,30 +352,34 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* LEVEL 1: MAIN HEALTH DASHBOARD (OVERVIEW TAB)                */}
         {/* ============================================================ */}
         {activeTab === 'overview' && (
-          <div className="space-y-6">
+          <div className="space-y-4">
             {/* 1. Greeting + Today & Cycle Snapshot + Single Primary Action + Quick Log a Hot Flash */}
             <div
-              className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-              style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+              className="rounded-2xl p-3.5 sm:p-4 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+              style={{
+                background:
+                  'linear-gradient(135deg, rgba(248, 221, 214, 0.32) 0%, rgba(255, 253, 249, 0.96) 55%, rgba(228, 239, 230, 0.42) 100%)',
+                boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
+              }}
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex flex-wrap items-baseline gap-2.5">
                   <h1 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
-                    {getGreeting()}{firstName ? `, ${firstName}` : ''}
+                    {getGreeting()}{displayName ? `, ` : ''}{displayName && <span className="italic">{displayName}</span>}
                   </h1>
                   <span className="text-xs text-[var(--text-secondary)]">
                     {translateStage(profile?.straw_stage || 'early_perimenopause', 'patient')}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold border ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border ${
                       todayStatus === 'completed'
                         ? 'bg-[#E4EFE6] text-[#264A30] border-[#C7DFCD]'
                         : todayStatus === 'incomplete'
                         ? 'bg-[#F8DDD6] text-[#6E3528] border-[#EBC2B7]'
-                        : 'bg-[var(--page-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
+                        : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
                     }`}
                   >
                     Today: {todayStatus === 'completed' ? 'Check-in completed' : todayStatus === 'incomplete' ? 'Check-in incomplete' : 'Not yet checked in'}
@@ -410,15 +417,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             </div>
 
-            {/* 2. Merged Doctor-Pattern Card */}
-            {alerts && alerts.length > 0 && (
-              <AnomalyBanner
-                alerts={alerts}
-                history={history}
-                onAppointmentBooked={() => loadAllData(selectedDays)}
-              />
-            )}
-
             {/* Error State */}
             {overviewError && (
               <div className="p-4 rounded-2xl bg-[#F8DDD6]/70 border border-[#EBC2B7] flex items-center justify-between gap-3">
@@ -439,30 +437,39 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
             {/* Loading Skeleton */}
             {isOverviewLoading && !overview ? (
-              <div className="space-y-6 animate-pulse">
-                <div className="h-44 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-4 animate-pulse">
+                <div className="h-40 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {[1, 2, 3, 4].map((i) => (
                     <div key={i} className="h-24 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
                   ))}
                 </div>
               </div>
             ) : overview ? (
-              <div className="space-y-6">
-                {/* 3. Next Steps */}
-                <PatientNextActionsCard
-                  actions={overview.next_actions}
-                  hasActiveObservation={Boolean(alerts && alerts.length > 0)}
-                  appointments={appointments}
-                  onTriggerAction={handleNextActionTrigger}
-                />
-
-                {/* 4. Headline Status (with single global 7/30/60/90 selector) */}
+              <div className="space-y-4">
+                {/* 2. Current Health Status (compact, visible above the fold at 1440x900) */}
                 <PatientOverviewHeader
                   overview={overview}
                   selectedDays={selectedDays}
                   onSelectDays={setSelectedDays}
                   isLoading={isOverviewLoading}
+                />
+
+                {/* 3. Doctor-Pattern Card */}
+                {alerts && alerts.length > 0 && (
+                  <AnomalyBanner
+                    alerts={alerts}
+                    history={history}
+                    onAppointmentBooked={() => loadAllData(selectedDays)}
+                  />
+                )}
+
+                {/* 4. Next Steps */}
+                <PatientNextActionsCard
+                  actions={overview.next_actions}
+                  hasActiveObservation={Boolean(alerts && alerts.length > 0)}
+                  appointments={appointments}
+                  onTriggerAction={handleNextActionTrigger}
                 />
 
                 {/* 5. Symptom Trend Chart */}
@@ -489,8 +496,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   onOpenCareTeam={() => setActiveTab('telehealth')}
                 />
 
-                {/* 7. Strongest Symptoms + Easing/Stable/Worsening */}
-                <div ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* 7. Strongest Symptoms + Easing/Stable & Symptoms Occurring Together */}
+                <div ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                   <div className="lg:col-span-6">
                     <RankedSymptomBreakdown
                       ranking={overview.symptom_ranking}
@@ -506,6 +513,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <TrendDirectionSummary
                       trendBuckets={overview.trend_buckets}
                       days={overview.period.days}
+                      coOccurrences={overview.daily_life.co_occurrences}
                       onSelectSymptom={(code) => {
                         setSelectedSymptomCode(code);
                         setActiveTab('analytics');
@@ -515,7 +523,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 </div>
 
                 {/* 8. Patterns in Your Health + Where Your Symptoms Are Concentrated */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   <div className="lg:col-span-8">
                     <DailyLifeConnectionsCard
                       dailyLife={overview.daily_life}
@@ -542,42 +550,83 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </div>
                 )}
 
-                {/* 9. Methodology Footer */}
+                {/* 9. Methodology Footer (collapsible on mobile) */}
                 <div
-                  className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3"
                   style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#E4EFE6] text-[#264A30] flex items-center justify-center border border-[#C7DFCD] shrink-0">
-                      <BarChart3 className="w-5 h-5" />
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setMethodologyMobileOpen((v) => !v)}
+                      aria-expanded={methodologyMobileOpen}
+                      className="md:pointer-events-none flex items-center gap-3 text-left min-w-0"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-[#E4EFE6] text-[#264A30] flex items-center justify-center border border-[#C7DFCD] shrink-0">
+                        <BarChart3 className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                          Explore Your Health Details &amp; Scoring Methodology
+                        </h3>
+                        <p className="text-xs text-[var(--text-secondary)] hidden md:block">
+                          View 7-day moving averages, body region patterns, symptom assessments, and how your results are calculated.
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMethodologyMobileOpen((v) => !v)}
+                      className="md:hidden text-[var(--text-secondary)] p-1"
+                      aria-label="Toggle methodology links"
+                    >
+                      {methodologyMobileOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                    <div className="hidden md:flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setIsScienceOpen(true)}
+                        className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
+                        <span>How We Calculate Your Results</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('analytics')}
+                        className="px-4 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <span>Your Health Details</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
                     </div>
-                    <div>
-                      <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-                        Explore Your Health Details &amp; Scoring Methodology
-                      </h3>
+                  </div>
+
+                  {methodologyMobileOpen && (
+                    <div className="md:hidden space-y-2.5 pt-2 border-t border-[var(--card-border)]">
                       <p className="text-xs text-[var(--text-secondary)]">
                         View 7-day moving averages, body region patterns, symptom assessments, and how your results are calculated.
                       </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsScienceOpen(true)}
+                          className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
+                          <span>How We Calculate Your Results</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('analytics')}
+                          className="px-4 py-2 rounded-xl bg-[var(--page-bg)] text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <span>Your Health Details</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsScienceOpen(true)}
-                      className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
-                      <span>How We Calculate Your Results</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('analytics')}
-                      className="px-4 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
-                    >
-                      <span>Your Health Details</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                  )}
                 </div>
               </div>
             ) : null}

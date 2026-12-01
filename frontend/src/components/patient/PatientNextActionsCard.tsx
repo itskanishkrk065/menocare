@@ -60,13 +60,23 @@ export const PatientNextActionsCard: React.FC<PatientNextActionsCardProps> = ({
           description: "Preview your report so it's ready when your visit is confirmed.",
         };
       }
+      if (act.id === 'log_medications') {
+        const m = act.description.match(/^(\d+)\s+of\s+\d+\s+active medication/i);
+        if (m) {
+          const n = Number(m[1]);
+          return {
+            ...act,
+            description: `${n} ${n === 1 ? 'medication is' : 'medications are'} still unrecorded today.`,
+          };
+        }
+      }
       return act;
     });
 
   if (filteredActions.length === 0) {
     return (
       <div
-        className={`p-6 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] flex items-center justify-between ${className}`}
+        className={`p-4 sm:p-5 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] flex items-center justify-between ${className}`}
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
       >
         <div className="flex items-center gap-3">
@@ -98,31 +108,31 @@ export const PatientNextActionsCard: React.FC<PatientNextActionsCardProps> = ({
 
   return (
     <div
-      className={`p-6 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] space-y-4 ${className}`}
+      className={`p-4 sm:p-5 bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] space-y-3 ${className}`}
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
-      <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
+      <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2.5">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
           <div>
-            <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
               What Should You Do Next?
             </h3>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-[11px] text-[var(--text-secondary)]">
               Your next steps
             </p>
           </div>
         </div>
       </div>
 
-      <div className={`grid ${gridColsClass} gap-4`}>
+      <div className={`grid ${gridColsClass} gap-3`}>
         {filteredActions.map((act) => {
           const Icon = actionIcon(act.id);
           const isHigh = act.priority === 'high';
           return (
             <div
               key={act.id}
-              className="p-4 rounded-2xl border flex flex-col justify-between space-y-3"
+              className="p-3.5 rounded-xl border flex flex-col justify-between space-y-2.5"
               style={{
                 backgroundColor: isHigh ? OVERVIEW_COLORS.blushFill : OVERVIEW_COLORS.sageFill,
                 borderColor: isHigh ? '#EBC2B7' : '#C7DFCD',

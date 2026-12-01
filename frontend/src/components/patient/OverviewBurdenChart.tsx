@@ -195,7 +195,7 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
 
   return (
     <div
-      className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] space-y-4"
+      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3"
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -228,14 +228,14 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
         </button>
       </div>
 
-      <div className="h-48 sm:h-52 w-full">
+      <div className="h-44 sm:h-48 w-full">
         {timelineMeta.loggedCount === 0 ? (
           <div className="h-full flex items-center justify-center rounded-xl bg-[var(--page-bg)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
             No check-ins recorded in the last {selectedDays} days.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={series} margin={{ top: 10, right: 44, left: 0, bottom: 0 }}>
+            <ComposedChart data={series} margin={{ top: 10, right: 64, left: 0, bottom: 0 }}>
               {/* Soft horizontal severity bands: 0-8 Mild (sage), 8-16 Moderate (butter), 16-24 Higher (blush) */}
               <ReferenceArea
                 y1={0}

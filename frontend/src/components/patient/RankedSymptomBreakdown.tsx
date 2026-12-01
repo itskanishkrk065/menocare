@@ -60,7 +60,7 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
 
   return (
     <div
-      className={`bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] space-y-4 ${className}`}
+      className={`bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3 ${className}`}
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div className="flex items-center justify-between">
@@ -109,7 +109,7 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
                 key={item.code}
                 type="button"
                 onClick={() => onSelectSymptom?.(item.code)}
-                className={`w-full text-left p-3 rounded-xl border transition-all space-y-2 ${
+                className={`w-full text-left p-2.5 rounded-xl border transition-all space-y-1.5 ${
                   isSelected
                     ? 'bg-[var(--page-bg)] border-[var(--primary)]'
                     : 'bg-[var(--page-bg)]/55 border-[var(--card-border)] hover:border-[var(--primary)]/40'

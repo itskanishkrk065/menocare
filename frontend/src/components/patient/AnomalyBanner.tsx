@@ -96,10 +96,11 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
   const extraCount = alerts.length - 1;
 
   // Compute factual supporting evidence from actual patient history when available
-  const bleedingDays = history
-    .filter((h) => h?.bleeding?.status && h.bleeding.status !== 'none')
-    .slice(0, 12);
-  const recordedPeriodCount = bleedingDays.length;
+  const allBleedingDays = history.filter((h) => h?.bleeding?.status && h.bleeding.status !== 'none');
+  const maxStrip = 14;
+  const bleedingDays = allBleedingDays.slice(0, maxStrip);
+  const isTruncated = allBleedingDays.length > maxStrip;
+  const recordedPeriodCount = allBleedingDays.length;
   const recentCheckInCount = history.length;
 
   const handleBook = async (e: React.FormEvent) => {
@@ -135,7 +136,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
         return (
           <div
             key={alert.id}
-            className="rounded-2xl p-6 border transition-colors"
+            className="rounded-2xl p-4 sm:p-5 border transition-colors"
             style={{
               backgroundColor: OVERVIEW_COLORS.peachFill,
               borderColor: OVERVIEW_COLORS.cardBorder,
@@ -171,7 +172,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
                   {bleedingDays.length > 0 ? (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-[11px] font-medium text-[var(--text-secondary)] mr-1">
-                        Recorded bleeding days:
+                        Recorded bleeding days{isTruncated ? ` (last ${maxStrip})` : ''}:
                       </span>
                       {bleedingDays.map((day: any, idx: number) => {
                         const hasDiscomfort =
@@ -179,17 +180,22 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
                         return (
                           <span
                             key={day.date || idx}
-                            title={`${day.date || 'Day'}${hasDiscomfort ? ' · Pelvic discomfort noted' : ''}`}
+                            title={`${day.date || 'Day'}${hasDiscomfort ? ' · Pelvic discomfort logged' : ''}`}
                             className="w-2.5 h-2.5 rounded-full border"
                             style={{
                               backgroundColor: hasDiscomfort
                                 ? OVERVIEW_COLORS.blushStrong
-                                : OVERVIEW_COLORS.cardBg,
-                              borderColor: OVERVIEW_COLORS.peachAccent,
+                                : 'transparent',
+                              borderColor: hasDiscomfort
+                                ? OVERVIEW_COLORS.blushStrong
+                                : OVERVIEW_COLORS.peachAccent,
                             }}
                           />
                         );
                       })}
+                      <span className="text-[10px] text-[var(--text-secondary)] ml-1">
+                        (filled = discomfort logged)
+                      </span>
                     </div>
                   ) : (
                     /* TODO: Backend alert payload or history needs per-day pelvic discomfort flags linked to bleeding dates */

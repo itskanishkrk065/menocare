@@ -29,7 +29,7 @@ export const SymptomDistributionDonut: React.FC<SymptomDistributionDonutProps> =
 
   return (
     <div
-      className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] flex flex-col justify-between h-full space-y-4"
+      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] flex flex-col justify-between h-full space-y-3"
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div>
@@ -88,8 +88,8 @@ export const SymptomDistributionDonut: React.FC<SymptomDistributionDonutProps> =
               <span className="font-serif text-xl font-bold text-[var(--text-primary)] tabular-nums">
                 {topGroup ? `${topGroup.share_pct}%` : '—'}
               </span>
-              <span className="text-[10px] text-[var(--text-secondary)] font-medium leading-tight">
-                {topGroup ? FRIENDLY_GROUP_NAME[topGroup.group] || topGroup.group : ''}
+              <span className="text-[10px] text-[var(--text-secondary)] font-medium">
+                Top group
               </span>
             </div>
           </div>
