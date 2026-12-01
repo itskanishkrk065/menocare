@@ -474,6 +474,105 @@ class PersonalGoalResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+
+class DashboardLayoutItem(BaseModel):
+    instance_id: str = Field(min_length=1, max_length=64)
+    component_id: str = Field(min_length=1, max_length=64)
+    size: DashboardComponentSize
+    view: DashboardComponentView = "chart"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("component_id")
+    @classmethod
+    def validate_component_id(cls, v: str) -> str:
+        if v not in DASHBOARD_COMPONENT_RULES:
+            raise ValueError(f"Unknown dashboard component '{v}'.")
+        return v
+
+    @field_validator("config")
+    @classmethod
+    def validate_config(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        cleaned: Dict[str, Any] = {}
+        for k, val in (v or {}).items():
+            if k not in ALLOWED_CONFIG_KEYS:
+                raise ValueError(f"Unsupported config key '{k}'.")
+            if k == "period" and val not in (7, 30, 60, 90):
+                raise ValueError("Invalid period in component config.")
+            if k == "detail_level" and val not in ("concise", "detailed"):
+                raise ValueError("Invalid detail_level in component config.")
+            if k in ("show_comparison", "show_appointments", "show_insights", "show_questions") and not isinstance(val, bool):
+                raise ValueError(f"Config '{k}' must be a boolean.")
+            if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
+                raise ValueError("Invalid symptom_code.")
+            cleaned[k] = val
+        return cleaned
+
+
+class DashboardLayoutPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def validate_layout_rules(cls, items: List[DashboardLayoutItem]) -> List[DashboardLayoutItem]:
+        seen_ids: set[str] = set()
+        counts: Dict[str, int] = {}
+
+        for item in items:
+            if item.instance_id in seen_ids:
+                raise ValueError(f"Duplicate instance_id '{item.instance_id}'.")
+            seen_ids.add(item.instance_id)
+
+            rule = DASHBOARD_COMPONENT_RULES[item.component_id]
+            if item.size not in rule["supported_sizes"]:
+                raise ValueError(
+                    f"Size '{item.size}' is not supported for '{item.component_id}'."
+                )
+            if item.view not in rule["supported_views"]:
+                raise ValueError(
+                    f"View '{item.view}' is not supported for '{item.component_id}'."
+                )
+            counts[item.component_id] = counts.get(item.component_id, 0) + 1
+            if not rule["multi_instance"] and counts[item.component_id] > 1:
+                raise ValueError(
+                    f"Component '{item.component_id}' cannot be added more than once."
+                )
+
+        # Enforce all mandatory components are present
+        for comp_id, rule in DASHBOARD_COMPONENT_RULES.items():
+            if rule["required"] and counts.get(comp_id, 0) == 0:
+                raise ValueError(f"Mandatory component '{comp_id}' cannot be removed.")
+
+        # Enforce protected hierarchy: greeting_today at 0, current_health_status at 1
+        if len(items) < 2 or items[0].component_id != "greeting_today":
+            raise ValueError("'greeting_today' must remain at the top of the dashboard.")
+        if items[1].component_id != "current_health_status":
+            raise ValueError("'current_health_status' must remain immediately below greeting.")
+
+        return items
+
+
+def get_default_dashboard_layout() -> Dict[str, Any]:
+    """Returns the default approved MenoCare dashboard layout (version 1)."""
+    return {
+        "version": 1,
+        "items": [
+            {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "important_observations", "component_id": "important_observations", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "next_steps", "component_id": "next_steps", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "symptom_trends_main", "component_id": "symptom_trends", "size": "L", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "todays_checkin", "component_id": "todays_checkin", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "symptom_comparison", "component_id": "symptom_comparison", "size": "M", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "sleep_recovery", "component_id": "sleep_recovery", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "mood_energy", "component_id": "mood_energy", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "medication_care_plan", "component_id": "medication_care_plan", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "symptom_distribution", "component_id": "symptom_distribution", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "appointments_insights", "component_id": "appointments_insights", "size": "M", "view": "chart", "config": {"show_appointments": True, "show_insights": True, "show_questions": True}},
+        ],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Phase 3: Health Journey, Journal, Milestones, Bookmarks & Reflection
 # ---------------------------------------------------------------------------
@@ -522,6 +621,105 @@ class JournalEntryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+
+class DashboardLayoutItem(BaseModel):
+    instance_id: str = Field(min_length=1, max_length=64)
+    component_id: str = Field(min_length=1, max_length=64)
+    size: DashboardComponentSize
+    view: DashboardComponentView = "chart"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("component_id")
+    @classmethod
+    def validate_component_id(cls, v: str) -> str:
+        if v not in DASHBOARD_COMPONENT_RULES:
+            raise ValueError(f"Unknown dashboard component '{v}'.")
+        return v
+
+    @field_validator("config")
+    @classmethod
+    def validate_config(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        cleaned: Dict[str, Any] = {}
+        for k, val in (v or {}).items():
+            if k not in ALLOWED_CONFIG_KEYS:
+                raise ValueError(f"Unsupported config key '{k}'.")
+            if k == "period" and val not in (7, 30, 60, 90):
+                raise ValueError("Invalid period in component config.")
+            if k == "detail_level" and val not in ("concise", "detailed"):
+                raise ValueError("Invalid detail_level in component config.")
+            if k in ("show_comparison", "show_appointments", "show_insights", "show_questions") and not isinstance(val, bool):
+                raise ValueError(f"Config '{k}' must be a boolean.")
+            if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
+                raise ValueError("Invalid symptom_code.")
+            cleaned[k] = val
+        return cleaned
+
+
+class DashboardLayoutPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def validate_layout_rules(cls, items: List[DashboardLayoutItem]) -> List[DashboardLayoutItem]:
+        seen_ids: set[str] = set()
+        counts: Dict[str, int] = {}
+
+        for item in items:
+            if item.instance_id in seen_ids:
+                raise ValueError(f"Duplicate instance_id '{item.instance_id}'.")
+            seen_ids.add(item.instance_id)
+
+            rule = DASHBOARD_COMPONENT_RULES[item.component_id]
+            if item.size not in rule["supported_sizes"]:
+                raise ValueError(
+                    f"Size '{item.size}' is not supported for '{item.component_id}'."
+                )
+            if item.view not in rule["supported_views"]:
+                raise ValueError(
+                    f"View '{item.view}' is not supported for '{item.component_id}'."
+                )
+            counts[item.component_id] = counts.get(item.component_id, 0) + 1
+            if not rule["multi_instance"] and counts[item.component_id] > 1:
+                raise ValueError(
+                    f"Component '{item.component_id}' cannot be added more than once."
+                )
+
+        # Enforce all mandatory components are present
+        for comp_id, rule in DASHBOARD_COMPONENT_RULES.items():
+            if rule["required"] and counts.get(comp_id, 0) == 0:
+                raise ValueError(f"Mandatory component '{comp_id}' cannot be removed.")
+
+        # Enforce protected hierarchy: greeting_today at 0, current_health_status at 1
+        if len(items) < 2 or items[0].component_id != "greeting_today":
+            raise ValueError("'greeting_today' must remain at the top of the dashboard.")
+        if items[1].component_id != "current_health_status":
+            raise ValueError("'current_health_status' must remain immediately below greeting.")
+
+        return items
+
+
+def get_default_dashboard_layout() -> Dict[str, Any]:
+    """Returns the default approved MenoCare dashboard layout (version 1)."""
+    return {
+        "version": 1,
+        "items": [
+            {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "important_observations", "component_id": "important_observations", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "next_steps", "component_id": "next_steps", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "symptom_trends_main", "component_id": "symptom_trends", "size": "L", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "todays_checkin", "component_id": "todays_checkin", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "symptom_comparison", "component_id": "symptom_comparison", "size": "M", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "sleep_recovery", "component_id": "sleep_recovery", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "mood_energy", "component_id": "mood_energy", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "medication_care_plan", "component_id": "medication_care_plan", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "symptom_distribution", "component_id": "symptom_distribution", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "appointments_insights", "component_id": "appointments_insights", "size": "M", "view": "chart", "config": {"show_appointments": True, "show_insights": True, "show_questions": True}},
+        ],
+    }
+
+
 class MilestoneResponse(BaseModel):
     id: str
     milestone_key: str
@@ -563,6 +761,105 @@ class SavedInsightResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+class DashboardLayoutItem(BaseModel):
+    instance_id: str = Field(min_length=1, max_length=64)
+    component_id: str = Field(min_length=1, max_length=64)
+    size: DashboardComponentSize
+    view: DashboardComponentView = "chart"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("component_id")
+    @classmethod
+    def validate_component_id(cls, v: str) -> str:
+        if v not in DASHBOARD_COMPONENT_RULES:
+            raise ValueError(f"Unknown dashboard component '{v}'.")
+        return v
+
+    @field_validator("config")
+    @classmethod
+    def validate_config(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        cleaned: Dict[str, Any] = {}
+        for k, val in (v or {}).items():
+            if k not in ALLOWED_CONFIG_KEYS:
+                raise ValueError(f"Unsupported config key '{k}'.")
+            if k == "period" and val not in (7, 30, 60, 90):
+                raise ValueError("Invalid period in component config.")
+            if k == "detail_level" and val not in ("concise", "detailed"):
+                raise ValueError("Invalid detail_level in component config.")
+            if k in ("show_comparison", "show_appointments", "show_insights", "show_questions") and not isinstance(val, bool):
+                raise ValueError(f"Config '{k}' must be a boolean.")
+            if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
+                raise ValueError("Invalid symptom_code.")
+            cleaned[k] = val
+        return cleaned
+
+
+class DashboardLayoutPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def validate_layout_rules(cls, items: List[DashboardLayoutItem]) -> List[DashboardLayoutItem]:
+        seen_ids: set[str] = set()
+        counts: Dict[str, int] = {}
+
+        for item in items:
+            if item.instance_id in seen_ids:
+                raise ValueError(f"Duplicate instance_id '{item.instance_id}'.")
+            seen_ids.add(item.instance_id)
+
+            rule = DASHBOARD_COMPONENT_RULES[item.component_id]
+            if item.size not in rule["supported_sizes"]:
+                raise ValueError(
+                    f"Size '{item.size}' is not supported for '{item.component_id}'."
+                )
+            if item.view not in rule["supported_views"]:
+                raise ValueError(
+                    f"View '{item.view}' is not supported for '{item.component_id}'."
+                )
+            counts[item.component_id] = counts.get(item.component_id, 0) + 1
+            if not rule["multi_instance"] and counts[item.component_id] > 1:
+                raise ValueError(
+                    f"Component '{item.component_id}' cannot be added more than once."
+                )
+
+        # Enforce all mandatory components are present
+        for comp_id, rule in DASHBOARD_COMPONENT_RULES.items():
+            if rule["required"] and counts.get(comp_id, 0) == 0:
+                raise ValueError(f"Mandatory component '{comp_id}' cannot be removed.")
+
+        # Enforce protected hierarchy: greeting_today at 0, current_health_status at 1
+        if len(items) < 2 or items[0].component_id != "greeting_today":
+            raise ValueError("'greeting_today' must remain at the top of the dashboard.")
+        if items[1].component_id != "current_health_status":
+            raise ValueError("'current_health_status' must remain immediately below greeting.")
+
+        return items
+
+
+def get_default_dashboard_layout() -> Dict[str, Any]:
+    """Returns the default approved MenoCare dashboard layout (version 1)."""
+    return {
+        "version": 1,
+        "items": [
+            {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "important_observations", "component_id": "important_observations", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "next_steps", "component_id": "next_steps", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "symptom_trends_main", "component_id": "symptom_trends", "size": "L", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "todays_checkin", "component_id": "todays_checkin", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "symptom_comparison", "component_id": "symptom_comparison", "size": "M", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "sleep_recovery", "component_id": "sleep_recovery", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "mood_energy", "component_id": "mood_energy", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "medication_care_plan", "component_id": "medication_care_plan", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "symptom_distribution", "component_id": "symptom_distribution", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "appointments_insights", "component_id": "appointments_insights", "size": "M", "view": "chart", "config": {"show_appointments": True, "show_insights": True, "show_questions": True}},
+        ],
+    }
 
 
 TimelineCategory = Literal[
@@ -693,6 +990,105 @@ class DoctorQuestionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+
+class DashboardLayoutItem(BaseModel):
+    instance_id: str = Field(min_length=1, max_length=64)
+    component_id: str = Field(min_length=1, max_length=64)
+    size: DashboardComponentSize
+    view: DashboardComponentView = "chart"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("component_id")
+    @classmethod
+    def validate_component_id(cls, v: str) -> str:
+        if v not in DASHBOARD_COMPONENT_RULES:
+            raise ValueError(f"Unknown dashboard component '{v}'.")
+        return v
+
+    @field_validator("config")
+    @classmethod
+    def validate_config(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        cleaned: Dict[str, Any] = {}
+        for k, val in (v or {}).items():
+            if k not in ALLOWED_CONFIG_KEYS:
+                raise ValueError(f"Unsupported config key '{k}'.")
+            if k == "period" and val not in (7, 30, 60, 90):
+                raise ValueError("Invalid period in component config.")
+            if k == "detail_level" and val not in ("concise", "detailed"):
+                raise ValueError("Invalid detail_level in component config.")
+            if k in ("show_comparison", "show_appointments", "show_insights", "show_questions") and not isinstance(val, bool):
+                raise ValueError(f"Config '{k}' must be a boolean.")
+            if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
+                raise ValueError("Invalid symptom_code.")
+            cleaned[k] = val
+        return cleaned
+
+
+class DashboardLayoutPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def validate_layout_rules(cls, items: List[DashboardLayoutItem]) -> List[DashboardLayoutItem]:
+        seen_ids: set[str] = set()
+        counts: Dict[str, int] = {}
+
+        for item in items:
+            if item.instance_id in seen_ids:
+                raise ValueError(f"Duplicate instance_id '{item.instance_id}'.")
+            seen_ids.add(item.instance_id)
+
+            rule = DASHBOARD_COMPONENT_RULES[item.component_id]
+            if item.size not in rule["supported_sizes"]:
+                raise ValueError(
+                    f"Size '{item.size}' is not supported for '{item.component_id}'."
+                )
+            if item.view not in rule["supported_views"]:
+                raise ValueError(
+                    f"View '{item.view}' is not supported for '{item.component_id}'."
+                )
+            counts[item.component_id] = counts.get(item.component_id, 0) + 1
+            if not rule["multi_instance"] and counts[item.component_id] > 1:
+                raise ValueError(
+                    f"Component '{item.component_id}' cannot be added more than once."
+                )
+
+        # Enforce all mandatory components are present
+        for comp_id, rule in DASHBOARD_COMPONENT_RULES.items():
+            if rule["required"] and counts.get(comp_id, 0) == 0:
+                raise ValueError(f"Mandatory component '{comp_id}' cannot be removed.")
+
+        # Enforce protected hierarchy: greeting_today at 0, current_health_status at 1
+        if len(items) < 2 or items[0].component_id != "greeting_today":
+            raise ValueError("'greeting_today' must remain at the top of the dashboard.")
+        if items[1].component_id != "current_health_status":
+            raise ValueError("'current_health_status' must remain immediately below greeting.")
+
+        return items
+
+
+def get_default_dashboard_layout() -> Dict[str, Any]:
+    """Returns the default approved MenoCare dashboard layout (version 1)."""
+    return {
+        "version": 1,
+        "items": [
+            {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "important_observations", "component_id": "important_observations", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "next_steps", "component_id": "next_steps", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "symptom_trends_main", "component_id": "symptom_trends", "size": "L", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "todays_checkin", "component_id": "todays_checkin", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "symptom_comparison", "component_id": "symptom_comparison", "size": "M", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "sleep_recovery", "component_id": "sleep_recovery", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "mood_energy", "component_id": "mood_energy", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "medication_care_plan", "component_id": "medication_care_plan", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "symptom_distribution", "component_id": "symptom_distribution", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "appointments_insights", "component_id": "appointments_insights", "size": "M", "view": "chart", "config": {"show_appointments": True, "show_insights": True, "show_questions": True}},
+        ],
+    }
+
+
 class ConsultationPrepPreviewRequest(BaseModel):
     appointment_id: Optional[str] = None
     reporting_period_days: Literal[7, 30, 60, 90] = 30
@@ -733,3 +1129,252 @@ class ConsultationPrepResponse(BaseModel):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Modular Dashboard Builder & Layout Persistence Schemas
+# ---------------------------------------------------------------------------
+
+DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentView = Literal["chart", "summary"]
+
+DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
+    "greeting_today": {
+        "required": True,
+        "multi_instance": False,
+        "supported_sizes": ("L",),
+        "default_size": "L",
+        "supported_views": ("chart",),
+        "default_view": "chart",
+        "protected_index": 0,
+    },
+    "current_health_status": {
+        "required": True,
+        "multi_instance": False,
+        "supported_sizes": ("L", "M"),
+        "default_size": "L",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+        "protected_index": 1,
+    },
+    "important_observations": {
+        "required": True,
+        "multi_instance": False,
+        "supported_sizes": ("M", "L"),
+        "default_size": "L",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "next_steps": {
+        "required": True,
+        "multi_instance": False,
+        "supported_sizes": ("M", "L"),
+        "default_size": "L",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "todays_checkin": {
+        "required": True,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "personal_health_goals": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "symptom_trends": {
+        "required": False,
+        "multi_instance": True,
+        "supported_sizes": ("M", "L"),
+        "default_size": "L",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "symptom_distribution": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "symptom_comparison": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "symptom_calendar": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "sleep_recovery": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "hot_flashes_night_sweats": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "mood_energy": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("M",),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "cycle_period": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "medication_care_plan": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "appointments_insights": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+}
+
+ALLOWED_CONFIG_KEYS = {
+    "period",
+    "symptom_code",
+    "show_comparison",
+    "detail_level",
+    "show_appointments",
+    "show_insights",
+    "show_questions",
+}
+
+
+class DashboardLayoutItem(BaseModel):
+    instance_id: str = Field(min_length=1, max_length=64)
+    component_id: str = Field(min_length=1, max_length=64)
+    size: DashboardComponentSize
+    view: DashboardComponentView = "chart"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("component_id")
+    @classmethod
+    def validate_component_id(cls, v: str) -> str:
+        if v not in DASHBOARD_COMPONENT_RULES:
+            raise ValueError(f"Unknown dashboard component '{v}'.")
+        return v
+
+    @field_validator("config")
+    @classmethod
+    def validate_config(cls, v: Dict[str, Any]) -> Dict[str, Any]:
+        cleaned: Dict[str, Any] = {}
+        for k, val in (v or {}).items():
+            if k not in ALLOWED_CONFIG_KEYS:
+                raise ValueError(f"Unsupported config key '{k}'.")
+            if k == "period" and val not in (7, 30, 60, 90):
+                raise ValueError("Invalid period in component config.")
+            if k == "detail_level" and val not in ("concise", "detailed"):
+                raise ValueError("Invalid detail_level in component config.")
+            if k in ("show_comparison", "show_appointments", "show_insights", "show_questions") and not isinstance(val, bool):
+                raise ValueError(f"Config '{k}' must be a boolean.")
+            if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
+                raise ValueError("Invalid symptom_code.")
+            cleaned[k] = val
+        return cleaned
+
+
+class DashboardLayoutPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
+
+    @field_validator("items")
+    @classmethod
+    def validate_layout_rules(cls, items: List[DashboardLayoutItem]) -> List[DashboardLayoutItem]:
+        seen_ids: set[str] = set()
+        counts: Dict[str, int] = {}
+
+        for item in items:
+            if item.instance_id in seen_ids:
+                raise ValueError(f"Duplicate instance_id '{item.instance_id}'.")
+            seen_ids.add(item.instance_id)
+
+            rule = DASHBOARD_COMPONENT_RULES[item.component_id]
+            if item.size not in rule["supported_sizes"]:
+                raise ValueError(
+                    f"Size '{item.size}' is not supported for '{item.component_id}'."
+                )
+            if item.view not in rule["supported_views"]:
+                raise ValueError(
+                    f"View '{item.view}' is not supported for '{item.component_id}'."
+                )
+            counts[item.component_id] = counts.get(item.component_id, 0) + 1
+            if not rule["multi_instance"] and counts[item.component_id] > 1:
+                raise ValueError(
+                    f"Component '{item.component_id}' cannot be added more than once."
+                )
+
+        # Enforce all mandatory components are present
+        for comp_id, rule in DASHBOARD_COMPONENT_RULES.items():
+            if rule["required"] and counts.get(comp_id, 0) == 0:
+                raise ValueError(f"Mandatory component '{comp_id}' cannot be removed.")
+
+        # Enforce protected hierarchy: greeting_today at 0, current_health_status at 1
+        if len(items) < 2 or items[0].component_id != "greeting_today":
+            raise ValueError("'greeting_today' must remain at the top of the dashboard.")
+        if items[1].component_id != "current_health_status":
+            raise ValueError("'current_health_status' must remain immediately below greeting.")
+
+        return items
+
+
+def get_default_dashboard_layout() -> Dict[str, Any]:
+    """Returns the default approved MenoCare dashboard layout (version 1)."""
+    return {
+        "version": 1,
+        "items": [
+            {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "important_observations", "component_id": "important_observations", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "next_steps", "component_id": "next_steps", "size": "L", "view": "chart", "config": {}},
+            {"instance_id": "symptom_trends_main", "component_id": "symptom_trends", "size": "L", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "todays_checkin", "component_id": "todays_checkin", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "symptom_comparison", "component_id": "symptom_comparison", "size": "M", "view": "chart", "config": {"show_comparison": True}},
+            {"instance_id": "sleep_recovery", "component_id": "sleep_recovery", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "mood_energy", "component_id": "mood_energy", "size": "M", "view": "chart", "config": {}},
+            {"instance_id": "medication_care_plan", "component_id": "medication_care_plan", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "symptom_distribution", "component_id": "symptom_distribution", "size": "S", "view": "chart", "config": {}},
+            {"instance_id": "appointments_insights", "component_id": "appointments_insights", "size": "M", "view": "chart", "config": {"show_appointments": True, "show_insights": True, "show_questions": True}},
+        ],
+    }

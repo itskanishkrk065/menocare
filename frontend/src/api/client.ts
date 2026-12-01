@@ -234,6 +234,18 @@ export const api = {
       body: JSON.stringify({ confirm_share }),
     }),
 
+  // Phase 7: Modular Dashboard Layout Persistence
+  getDashboardLayout: () => apiRequest<any>('/patients/dashboard-layout'),
+  saveDashboardLayout: (layout: any) =>
+    apiRequest<any>('/patients/dashboard-layout', {
+      method: 'PUT',
+      body: JSON.stringify(layout),
+    }),
+  resetDashboardLayout: () =>
+    apiRequest<any>('/patients/dashboard-layout/reset', {
+      method: 'POST',
+    }),
+
   // Doctor
   getDoctorProfile: () => apiRequest<any>('/doctors/profile'),
   getPracticeCode: () => apiRequest<any>('/doctors/practice-code'),

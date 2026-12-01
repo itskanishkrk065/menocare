@@ -26,6 +26,8 @@ from backend.app.schemas import (
     PersonalGoalUpdate,
     PersonalGoalResponse,
     DEFAULT_DASHBOARD_SECTION_ORDER,
+    DashboardLayoutPayload,
+    get_default_dashboard_layout,
 )
 from backend.app.api.deps import get_current_user, get_current_patient
 
@@ -420,3 +422,92 @@ async def delete_personal_goal(
     await db.delete(goal)
     await db.commit()
     return {"success": True, "id": goal_id}
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: Modular Dashboard Layout Persistence & Validation
+# ---------------------------------------------------------------------------
+
+def _migrate_or_default_layout(raw_layout: Optional[dict]) -> DashboardLayoutPayload:
+    """Migrates older layout versions or falls back cleanly to the default layout."""
+    if not raw_layout or not isinstance(raw_layout, dict):
+        return DashboardLayoutPayload.model_validate(get_default_dashboard_layout())
+    try:
+        migrated = dict(raw_layout)
+        if "version" not in migrated:
+            migrated["version"] = 1
+        return DashboardLayoutPayload.model_validate(migrated)
+    except Exception:
+        return DashboardLayoutPayload.model_validate(get_default_dashboard_layout())
+
+
+@router.get("/dashboard-layout", response_model=DashboardLayoutPayload)
+async def get_dashboard_layout(
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns the authenticated patient's saved modular dashboard layout (or default)."""
+    res = await db.execute(
+        select(PatientPersonalisationProfile).where(
+            PatientPersonalisationProfile.patient_id == patient.id
+        )
+    )
+    pref = res.scalar_one_or_none()
+    return _migrate_or_default_layout(pref.dashboard_layout if pref else None)
+
+
+@router.put("/dashboard-layout", response_model=DashboardLayoutPayload)
+async def save_dashboard_layout(
+    payload: DashboardLayoutPayload,
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Validates and persists the authenticated patient's modular dashboard layout."""
+    res = await db.execute(
+        select(PatientPersonalisationProfile).where(
+            PatientPersonalisationProfile.patient_id == patient.id
+        )
+    )
+    pref = res.scalar_one_or_none()
+    if pref is None:
+        pref = PatientPersonalisationProfile(
+            patient_id=patient.id,
+            health_priorities=[],
+            dashboard_section_order=list(DEFAULT_DASHBOARD_SECTIONS),
+        )
+        db.add(pref)
+
+    pref.dashboard_layout = payload.model_dump()
+    pref.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(pref)
+    return payload
+
+
+@router.post("/dashboard-layout/reset", response_model=DashboardLayoutPayload)
+async def reset_dashboard_layout(
+    patient: PatientProfile = Depends(get_current_patient),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restores the recommended default modular dashboard layout for the patient."""
+    default_layout = get_default_dashboard_layout()
+    res = await db.execute(
+        select(PatientPersonalisationProfile).where(
+            PatientPersonalisationProfile.patient_id == patient.id
+        )
+    )
+    pref = res.scalar_one_or_none()
+    if pref is None:
+        pref = PatientPersonalisationProfile(
+            patient_id=patient.id,
+            health_priorities=[],
+            dashboard_section_order=list(DEFAULT_DASHBOARD_SECTIONS),
+            dashboard_layout=default_layout,
+        )
+        db.add(pref)
+    else:
+        pref.dashboard_layout = default_layout
+        pref.updated_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    return DashboardLayoutPayload.model_validate(default_layout)

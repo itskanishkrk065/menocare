@@ -1,0 +1,191 @@
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
+import type {
+  DashboardComponentConfig,
+  DashboardComponentView,
+  DashboardLayoutItem,
+  DashboardRegistryEntry,
+} from '../types';
+import type { SymptomRankingItem } from '../../types/patientOverview';
+
+interface ComponentSettingsModalProps {
+  item: DashboardLayoutItem | null;
+  entry: DashboardRegistryEntry | null;
+  symptoms: SymptomRankingItem[];
+  onClose: () => void;
+  onSave: (instanceId: string, view: DashboardComponentView, config: DashboardComponentConfig) => void;
+}
+
+export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
+  item,
+  entry,
+  symptoms,
+  onClose,
+  onSave,
+}) => {
+  const [view, setView] = useState<DashboardComponentView>(item?.view || 'chart');
+  const [config, setConfig] = useState<DashboardComponentConfig>(item?.config || {});
+
+  if (!item || !entry) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Settings for ${entry.name}`}
+    >
+      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-5 max-w-md w-full space-y-4 shadow-xl">
+        <div className="flex items-center justify-between">
+          <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+            {entry.name} Settings
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings"
+            className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[var(--text-secondary)]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {entry.supportedViews.length > 1 && (
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-[var(--text-primary)] block">
+                Default view
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {entry.supportedViews.map((vw) => (
+                  <button
+                    key={vw}
+                    type="button"
+                    onClick={() => setView(vw)}
+                    className={`h-10 rounded-xl border text-xs font-semibold ${
+                      view === vw
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {vw === 'chart' ? 'Chart' : 'Summary'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {entry.id === 'symptom_trends' && (
+            <>
+              <div className="space-y-1">
+                <label htmlFor="cfg-symptom" className="text-xs font-semibold text-[var(--text-primary)] block">
+                  Symptom to display
+                </label>
+                <select
+                  id="cfg-symptom"
+                  value={config.symptom_code || ''}
+                  onChange={(e) =>
+                    setConfig((c) => ({ ...c, symptom_code: e.target.value || null }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                >
+                  <option value="">Overall Daily Symptom Score (0–24)</option>
+                  {symptoms.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="cfg-period" className="text-xs font-semibold text-[var(--text-primary)] block">
+                  Reporting period
+                </label>
+                <select
+                  id="cfg-period"
+                  value={config.period || ''}
+                  onChange={(e) =>
+                    setConfig((c) => ({
+                      ...c,
+                      period: e.target.value ? (Number(e.target.value) as 7 | 30 | 60 | 90) : undefined,
+                    }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-ivory border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                >
+                  <option value="">Follow global dashboard period</option>
+                  <option value="7">7 days</option>
+                  <option value="30">30 days</option>
+                  <option value="60">60 days</option>
+                  <option value="90">90 days</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          {entry.id === 'symptom_comparison' && (
+            <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.show_comparison !== false}
+                onChange={(e) => setConfig((c) => ({ ...c, show_comparison: e.target.checked }))}
+              />
+              <span>Show previous-period change chips</span>
+            </label>
+          )}
+
+          {entry.id === 'appointments_insights' && (
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)] block">
+                Visible sub-sections
+              </span>
+              <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.show_appointments !== false}
+                  onChange={(e) => setConfig((c) => ({ ...c, show_appointments: e.target.checked }))}
+                />
+                <span>Next appointment</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.show_questions !== false}
+                  onChange={(e) => setConfig((c) => ({ ...c, show_questions: e.target.checked }))}
+                />
+                <span>Doctor questions count</span>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.show_insights !== false}
+                  onChange={(e) => setConfig((c) => ({ ...c, show_insights: e.target.checked }))}
+                />
+                <span>Saved insights count</span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 px-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onSave(item.instance_id, view, config);
+              onClose();
+            }}
+            className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

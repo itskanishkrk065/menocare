@@ -67,7 +67,11 @@ import type {
 import {
   DEFAULT_DASHBOARD_SECTION_ORDER,
   SECONDARY_SECTION_KEYS,
+  type PersonalGoal,
 } from '../types/personalisation';
+import { DashboardGridEditor } from '../dashboard/DashboardGridEditor';
+import { getDefaultLayoutClient } from '../dashboard/DashboardComponentRegistry';
+import type { DashboardLayout, DashboardRuntimeContext } from '../dashboard/types';
 import { applyVisualPreferences } from '../utils/themeManager';
 import {
   getContextualGreeting,
@@ -142,6 +146,16 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [hiddenSecondarySections, setHiddenSecondarySections] = useState<SecondarySectionKey[]>([]);
   const [weeklyReflectionsEnabled, setWeeklyReflectionsEnabled] = useState<boolean>(true);
   const [personalisationProfile, setPersonalisationProfile] = useState<PersonalisationProfile | null>(null);
+  const [dashboardLayout, setDashboardLayout] = useState<DashboardLayout>(() =>
+    getDefaultLayoutClient()
+  );
+  const [goals, setGoals] = useState<PersonalGoal[]>([]);
+  const [medications, setMedications] = useState<any[]>([]);
+  const [careCompanionSummary, setCareCompanionSummary] = useState<{
+    unanswered_questions_count: number;
+    discussed_questions_count: number;
+  } | null>(null);
+  const [savedInsightsCount, setSavedInsightsCount] = useState<number>(0);
   const personalisationLoadedRef = useRef(false);
 
   const applyPersonalisation = useCallback((p: PersonalisationProfile) => {
@@ -428,8 +442,27 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
       .catch(() => {});
 
     api
+      .getDashboardLayout()
+      .then((layoutRes) => {
+        if (layoutRes && Array.isArray(layoutRes.items) && layoutRes.items.length > 0) {
+          setDashboardLayout(layoutRes);
+        }
+      })
+      .catch(() => {});
+
+    api.listPersonalGoals().then(setGoals).catch(() => {});
+    api.listMedications().then(setMedications).catch(() => {});
+    api.listSavedInsights().then((items) => setSavedInsightsCount(items.length)).catch(() => {});
+
+    api
       .getCareCompanionOverview()
-      .then((cc) => setUnansweredQuestionsCount(cc.unanswered_questions_count || 0))
+      .then((cc) => {
+        setUnansweredQuestionsCount(cc.unanswered_questions_count || 0);
+        setCareCompanionSummary({
+          unanswered_questions_count: cc.unanswered_questions_count || 0,
+          discussed_questions_count: cc.discussed_questions_count || 0,
+        });
+      })
       .catch(() => {});
   }, [applyPersonalisation, storageUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -668,72 +701,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* ============================================================ */}
         {activeTab === 'overview' && (
           <div className="space-y-4">
-            {/* 1. Greeting + Today & Cycle Snapshot + Single Primary Action + Quick Log a Hot Flash */}
-            <div
-              className="rounded-2xl p-3.5 sm:p-4 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-              style={{
-                background: 'var(--greeting-bg)',
-                boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
-              }}
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <h1 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
-                    {greetingHeadline}
-                  </h1>
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    {translateStage(profile?.straw_stage || 'early_perimenopause', 'patient')}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {returnContextLine}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border ${
-                      todayStatus === 'completed'
-                        ? 'bg-[#E4EFE6] text-[#264A30] border-[#C7DFCD]'
-                        : todayStatus === 'incomplete'
-                        ? 'bg-[#F8DDD6] text-[#6E3528] border-[#EBC2B7]'
-                        : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
-                    }`}
-                  >
-                    Today: {todayStatus === 'completed' ? 'Check-in completed' : todayStatus === 'incomplete' ? 'Check-in incomplete' : 'Not yet checked in'}
-                  </span>
-                  <span>
-                    {cycleSnapshot
-                      ? `Last recorded period: ${cycleSnapshot.lastDate} (${cycleSnapshot.daysSince}d ago)`
-                      : 'No period dates recorded'}
-                  </span>
-                  {hotFlashesToday > 0 && (
-                    <span>
-                      Hot flashes logged today: <strong className="text-[var(--text-primary)]">{hotFlashesToday}</strong>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsCheckInOpen(true)}
-                  className="h-9 px-4 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{hasCompletedCheckInToday ? 'Update Today’s Check-In' : 'Check In'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleQuickHotFlash}
-                  className="h-9 px-3 rounded-xl bg-[#F8DDD6] hover:bg-[#F3CCC1] text-[#6E3528] border border-[#EBC2B7] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Flame className="w-3.5 h-3.5 text-[#D98C7A]" aria-hidden="true" />
-                  <span>Log a Hot Flash</span>
-                </button>
-              </div>
-            </div>
-
             {/* Error State */}
             {overviewError && (
               <div className="p-4 rounded-2xl bg-[#F8DDD6]/70 border border-[#EBC2B7] flex items-center justify-between gap-3">
@@ -755,69 +722,89 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             {/* Loading Skeleton */}
             {isOverviewLoading && !overview ? (
               <div className="space-y-4 animate-pulse">
+                <div className="h-24 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
                 <div className="h-40 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-24 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
-                  ))}
-                </div>
               </div>
             ) : overview ? (
               <div className="space-y-4">
                 {/* Subtle Milestone Acknowledgement (shown once per achieved milestone) */}
-            {milestoneNotice && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="rounded-2xl px-4 py-3 bg-[var(--card-bg)] border border-[#78A684]/50 flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-                  <span className="text-[var(--text-primary)]">
-                    <strong>{milestoneNotice.title}:</strong> {milestoneNotice.description}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    markMilestoneSeen(storageUserId, milestoneNotice.milestone_key);
-                    setMilestoneNotice(null);
-                  }}
-                  className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-
-            {/* 2. Current Health Status (compact, visible above the fold at 1440x900) */}
-                <PatientOverviewHeader
-                  overview={overview}
-                  selectedDays={selectedDays}
-                  onSelectDays={handleSelectDays}
-                  isLoading={isOverviewLoading}
-                />
-
-                {/* 3. Doctor-Pattern Card */}
-                {alerts && alerts.length > 0 && (
-                  <AnomalyBanner
-                    alerts={alerts}
-                    history={history}
-                    onAppointmentBooked={() => loadAllData(selectedDays)}
-                    collapsed={collapsePrefs.patternCollapsed}
-                    onToggleCollapse={handleTogglePatternCollapse}
-                    isNew={isNewPattern}
-                  />
+                {milestoneNotice && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="rounded-2xl px-4 py-3 bg-[var(--card-bg)] border border-[#78A684]/50 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                      <span className="text-[var(--text-primary)]">
+                        <strong>{milestoneNotice.title}:</strong> {milestoneNotice.description}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markMilestoneSeen(storageUserId, milestoneNotice.milestone_key);
+                        setMilestoneNotice(null);
+                      }}
+                      className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
                 )}
 
-                {/* 4. Next Steps */}
-                <PatientNextActionsCard
-                  actions={overview.next_actions}
-                  hasActiveObservation={Boolean(alerts && alerts.length > 0)}
-                  appointments={appointments}
-                  onTriggerAction={handleNextActionTrigger}
-                  collapsed={collapsePrefs.nextStepsCollapsed}
-                  onToggleCollapse={handleToggleNextStepsCollapse}
+                {/* Modular 12-Column Drag-and-Drop Dashboard (Phase 7) */}
+                <DashboardGridEditor
+                  layout={dashboardLayout}
+                  ctx={{
+                    overview,
+                    history,
+                    alerts,
+                    appointments,
+                    goals,
+                    medications,
+                    careCompanion: careCompanionSummary,
+                    savedInsightsCount,
+                    personalisation: personalisationProfile,
+                    selectedDays,
+                    isOverviewLoading,
+                    displayName,
+                    greetingHeadline,
+                    returnContextLine,
+                    todayStatus,
+                    hasCompletedCheckInToday,
+                    cycleSnapshot,
+                    hotFlashesToday,
+                    profile,
+                    patternCollapsed: collapsePrefs.patternCollapsed,
+                    nextStepsCollapsed: collapsePrefs.nextStepsCollapsed,
+                    isNewPattern,
+                    onTogglePatternCollapse: handleTogglePatternCollapse,
+                    onToggleNextStepsCollapse: handleToggleNextStepsCollapse,
+                    onSelectDays: handleSelectDays,
+                    onOpenCheckIn: () => setIsCheckInOpen(true),
+                    onQuickHotFlash: handleQuickHotFlash,
+                    onOpenTab: (t) => setActiveTab(t as any),
+                    onDrillDownTrend: handleDrillDownTrend,
+                    onAppointmentBooked: () => loadAllData(selectedDays),
+                    onNextActionTrigger: handleNextActionTrigger,
+                    onRefreshMedications: () => {
+                      api.listMedications().then(setMedications).catch(() => {});
+                    },
+                  } satisfies DashboardRuntimeContext}
+                  onSaveLayout={async (next) => {
+                    const saved = await api.saveDashboardLayout(next);
+                    setDashboardLayout(saved);
+                  }}
+                  onResetLayout={async () => {
+                    const reset = await api.resetDashboardLayout();
+                    setDashboardLayout(reset);
+                    return reset;
+                  }}
+                  onQuickViewChange={async (next) => {
+                    setDashboardLayout(next);
+                    api.saveDashboardLayout(next).catch(() => {});
+                  }}
                 />
 
                 {/* Priority Focus Strip (Phase 2: adapts to patient's Phase 1 health priorities) */}
@@ -831,95 +818,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   onOpenAnalytics={() => setActiveTab('analytics')}
                   onOpenMyMenoCare={() => setActiveTab('my_menocare')}
                 />
-
-                {/* Personalised Secondary Sections (ordered & toggled via Phase 1/2 preferences) */}
-                {sectionOrder
-                  .filter(
-                    (key): key is SecondarySectionKey =>
-                      SECONDARY_SECTION_KEYS.includes(key as SecondarySectionKey) &&
-                      !hiddenSecondarySections.includes(key as SecondarySectionKey)
-                  )
-                  .map((secKey) => {
-                    if (secKey === 'symptom_trend') {
-                      return (
-                        <div key={secKey} ref={trendSectionRef}>
-                          <OverviewBurdenChart
-                            overview={overview}
-                            selectedDays={selectedDays}
-                            onOpenDetailedTrends={() => setActiveTab('analytics')}
-                          />
-                        </div>
-                      );
-                    }
-                    if (secKey === 'health_at_a_glance') {
-                      return (
-                        <HealthAtAGlanceSection
-                          key={secKey}
-                          overview={overview}
-                          appointments={appointments}
-                          onDrillDownTrend={handleDrillDownTrend}
-                          onScrollToRanking={() =>
-                            rankingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                          }
-                          onOpenMedications={() => {
-                            setCareSubTab('medications');
-                            setActiveTab('medications');
-                          }}
-                          onOpenCareTeam={() => setActiveTab('telehealth')}
-                        />
-                      );
-                    }
-                    if (secKey === 'strongest_symptoms') {
-                      return (
-                        <div key={secKey} ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                          <div className="lg:col-span-6">
-                            <RankedSymptomBreakdown
-                              ranking={overview.symptom_ranking}
-                              days={overview.period.days}
-                              selectedSymptomCode={selectedSymptomCode}
-                              onSelectSymptom={(code) => {
-                                setSelectedSymptomCode(code);
-                                setActiveTab('analytics');
-                              }}
-                            />
-                          </div>
-                          <div className="lg:col-span-6">
-                            <TrendDirectionSummary
-                              trendBuckets={overview.trend_buckets}
-                              days={overview.period.days}
-                              coOccurrences={overview.daily_life.co_occurrences}
-                              onSelectSymptom={(code) => {
-                                setSelectedSymptomCode(code);
-                                setActiveTab('analytics');
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div key={secKey} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                        <div className="lg:col-span-8">
-                          <DailyLifeConnectionsCard
-                            dailyLife={overview.daily_life}
-                            timeSeries={overview.time_series}
-                            symptomRanking={overview.symptom_ranking}
-                            days={overview.period.days}
-                            onOpenMedications={() => {
-                              setCareSubTab('medications');
-                              setActiveTab('medications');
-                            }}
-                          />
-                        </div>
-                        <div className="lg:col-span-4">
-                          <SymptomDistributionDonut
-                            distribution={overview.distribution}
-                            days={overview.period.days}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
 
                 {/* Unknown Question Code Provenance Notice (if any) */}
                 {overview.data_quality.unknown_question_codes.length > 0 && (

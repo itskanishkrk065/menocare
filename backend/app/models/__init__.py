@@ -515,6 +515,7 @@ class PatientPersonalisationProfile(Base):
     text_scale: Mapped[str] = mapped_column(String(16), default="standard")  # standard | large | xlarge
     display_density: Mapped[str] = mapped_column(String(16), default="comfortable")  # comfortable | compact
     motion_preference: Mapped[str] = mapped_column(String(16), default="standard")  # standard | reduced
+    dashboard_layout: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     language: Mapped[str] = mapped_column(String(16), default="en")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
