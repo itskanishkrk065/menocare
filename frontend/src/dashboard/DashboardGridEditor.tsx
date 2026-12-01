@@ -172,6 +172,40 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
   const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 220;
 
+  // Keep saved (x, y) intact; only nudge down if a card grows (e.g. larger font size) and overlaps one below it
+  const resolvedFreePositions = useMemo(() => {
+    if (layoutMode !== 'free') return {} as Record<string, { x: number; y: number }>;
+    const free = [...activeLayout.items.slice(2)].sort(
+      (a, b) => (typeof a.y === 'number' ? a.y : 0) - (typeof b.y === 'number' ? b.y : 0)
+    );
+    const placed: CanvasRect[] = [];
+    const out: Record<string, { x: number; y: number }> = {};
+    const safeW = Math.max(canvasWidthPx, 320);
+
+    for (const item of free) {
+      const widthPct = SIZE_WIDTH_PCT[item.size];
+      const heightPx = getCardHeight(item.instance_id);
+      const x = Math.max(0, Math.min(100 - widthPct, typeof item.x === 'number' ? item.x : 0));
+      let y = Math.max(0, typeof item.y === 'number' ? item.y : 0);
+
+      for (const p of placed) {
+        const aL = (x / 100) * safeW;
+        const aR = aL + (widthPct / 100) * safeW;
+        const bL = (p.leftPct / 100) * safeW;
+        const bR = bL + (p.widthPct / 100) * safeW;
+        const horiz = aL < bR + 12 && aR + 12 > bL;
+        const vert = y < p.topPx + p.heightPx + 12 && y + heightPx + 12 > p.topPx;
+        if (horiz && vert) {
+          y = Math.round(p.topPx + p.heightPx + 12);
+        }
+      }
+
+      placed.push({ id: item.instance_id, leftPct: x, widthPct, topPx: y, heightPx });
+      out[item.instance_id] = { x, y };
+    }
+    return out;
+  }, [activeLayout.items, layoutMode, measuredHeights, canvasWidthPx]);
+
   const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {
     return items
       .slice(2)
@@ -604,7 +638,8 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             const freeItems = activeLayout.items.slice(2);
             const canvasBottom = freeItems.reduce((max, item) => {
               const isDraggingThis = freeDrag?.id === item.instance_id;
-              const top = isDraggingThis ? freeDrag.y : typeof item.y === 'number' ? item.y : 0;
+              const pos = resolvedFreePositions[item.instance_id];
+              const top = isDraggingThis ? freeDrag.y : pos ? pos.y : typeof item.y === 'number' ? item.y : 0;
               const h = getCardHeight(item.instance_id);
               return Math.max(max, top + h);
             }, 400);
@@ -619,8 +654,9 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
                   if (!entry) return null;
                   const isDraggingThis = freeDrag?.id === item.instance_id;
-                  const xPct = isDraggingThis ? freeDrag.x : typeof item.x === 'number' ? item.x : 0;
-                  const yPx = isDraggingThis ? freeDrag.y : typeof item.y === 'number' ? item.y : 0;
+                  const pos = resolvedFreePositions[item.instance_id];
+                  const xPct = isDraggingThis ? freeDrag.x : pos ? pos.x : typeof item.x === 'number' ? item.x : 0;
+                  const yPx = isDraggingThis ? freeDrag.y : pos ? pos.y : typeof item.y === 'number' ? item.y : 0;
                   const widthPct = SIZE_WIDTH_PCT[item.size];
 
                   return (

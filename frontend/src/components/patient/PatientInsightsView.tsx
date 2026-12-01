@@ -74,10 +74,10 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
       >
         <h2 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
-          Insights &amp; Suggested Steps
+          Insights
         </h2>
         <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-          Patterns noticed in your logs and personalised next steps. Dismissed or completed items can be restored anytime.
+          Patterns from your logs and next steps.
         </p>
       </div>
 
@@ -130,11 +130,11 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                     <Info className="w-4 h-4 mt-0.5 shrink-0" style={{ color: OVERVIEW_COLORS.blushText }} />
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="font-serif text-base font-semibold text-[var(--text-primary)]">
-                          {copy.heading}: {copy.shortTitle}
+                        <h4 className="font-serif text-base font-semibold text-[var(--text-primary)] capitalize">
+                          {copy.shortTitle}
                         </h4>
                         <span className="text-[11px] text-[var(--text-secondary)]">
-                          First noticed: {firstNoticed}
+                          {firstNoticed}
                         </span>
                       </div>
                       <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -142,13 +142,10 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                       </p>
                       <BleedingDaysEvidenceStrip history={history} />
                       <p className="text-xs text-[var(--text-primary)]">
-                        <span className="font-semibold">What you can do:</span> {copy.nextStep}{' '}
-                        <span className="text-[var(--text-secondary)]">
-                          If this gets worse or you have severe pain or very heavy bleeding, contact your doctor sooner.
-                        </span>
+                        <span className="font-semibold">Next step:</span> {copy.nextStep}
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] italic">
-                        Pattern noticed in your logs — not a diagnosis.
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        From your logs · Not a diagnosis
                       </p>
                     </div>
                   </div>
