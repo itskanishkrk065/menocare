@@ -38,12 +38,14 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
           </div>
         </div>
 
-        {/* Live sync badge & User card */}
+        {/* Live sync badge (Doctor Workspace) & User card */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[#E2DBD0] text-[11px] text-charcoal-muted">
-            <span className="w-2 h-2 rounded-full bg-sage-dark" />
-            <span className="font-medium">Secure & Connected</span>
-          </div>
+          {user.role === 'doctor' && (
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[#E2DBD0] text-[11px] text-charcoal-muted">
+              <span className="w-2 h-2 rounded-full bg-sage-dark" />
+              <span className="font-medium">Secure &amp; Connected</span>
+            </div>
+          )}
 
           <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs text-charcoal bg-cream border border-[#E2DBD0] py-1.5 px-2 sm:px-3 rounded-xl font-medium shadow-warm-sm shrink-0">
             {user.role === 'doctor' ? (

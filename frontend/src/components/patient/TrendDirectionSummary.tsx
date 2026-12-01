@@ -1,11 +1,31 @@
 import React, { useState } from 'react';
 import { HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
-import type { TrendBuckets } from '../../types/patientOverview';
+import type { TrendBuckets, TrendBucketItem } from '../../types/patientOverview';
+import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 
 interface TrendDirectionSummaryProps {
   trendBuckets: TrendBuckets;
   days: number;
   onSelectSymptom?: (code: string) => void;
+}
+
+function getSpecificDeltaDisplay(item: TrendBucketItem, bucketKey: string): string {
+  const freqShift = Math.abs(item.delta_frequency_pct);
+  const sevShift = Math.abs(item.delta_avg_intensity);
+
+  if (bucketKey === 'improving') {
+    if (freqShift >= 15 && sevShift < 0.35) return 'Less frequent';
+    const d = item.delta_avg_intensity;
+    return `${d <= 0 ? d.toFixed(1) : `-${d.toFixed(1)}`} ↘`;
+  }
+  if (bucketKey === 'worsening') {
+    if (freqShift >= 15 && sevShift < 0.35) return 'More frequent';
+    const d = item.delta_avg_intensity;
+    return `+${Math.abs(d).toFixed(1)} ↗`;
+  }
+  if (bucketKey === 'stable') return 'About the same';
+  if (bucketKey === 'newly_reported') return 'New this period';
+  return 'Not enough info';
 }
 
 export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
@@ -14,36 +34,44 @@ export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
 }) => {
   const [showLimited, setShowLimited] = useState(false);
 
-  const groups = [
+  const activeGroups = [
     {
       key: 'improving',
-      title: 'Improving',
-      arrow: '↓',
-      pillCls: 'bg-sage-soft text-sage-dark border-sage/30',
+      title: 'Easing',
+      cardBg: OVERVIEW_COLORS.sageFill,
+      cardBorder: '#C7DFCD',
+      pillBg: OVERVIEW_COLORS.cardBg,
+      pillFg: OVERVIEW_COLORS.sageText,
       items: trendBuckets.improving,
     },
     {
       key: 'worsening',
-      title: 'Worsening',
-      arrow: '↑',
-      pillCls: 'bg-peach-soft text-[#9B4828] border-peach/40',
+      title: 'More severe or frequent',
+      cardBg: OVERVIEW_COLORS.blushFill,
+      cardBorder: '#EBC2B7',
+      pillBg: OVERVIEW_COLORS.cardBg,
+      pillFg: OVERVIEW_COLORS.blushText,
       items: trendBuckets.worsening,
     },
     {
       key: 'stable',
-      title: 'Stable',
-      arrow: '—',
-      pillCls: 'bg-oat-light text-charcoal border-[#E2DBD0]',
+      title: 'About the same',
+      cardBg: OVERVIEW_COLORS.sandFill,
+      cardBorder: OVERVIEW_COLORS.cardBorder,
+      pillBg: OVERVIEW_COLORS.cardBg,
+      pillFg: OVERVIEW_COLORS.textPrimary,
       items: trendBuckets.stable,
     },
     {
       key: 'newly_reported',
-      title: 'New',
-      arrow: '★',
-      pillCls: 'bg-teal-soft text-teal-dark border-teal/30',
+      title: 'New this period',
+      cardBg: OVERVIEW_COLORS.powderBlueFill,
+      cardBorder: '#C1D9E6',
+      pillBg: OVERVIEW_COLORS.cardBg,
+      pillFg: OVERVIEW_COLORS.powderBlueText,
       items: trendBuckets.newly_reported,
     },
-  ];
+  ].filter((grp) => grp.items.length > 0 || grp.key === 'improving' || grp.key === 'stable');
 
   const limitedItems = [
     ...trendBuckets.previously_unassessed,
@@ -51,47 +79,60 @@ export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
   ];
 
   return (
-    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm space-y-3 h-full">
+    <div
+      className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] space-y-4 self-start"
+      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+    >
       <div>
-        <h3 className="font-serif text-base font-semibold text-charcoal">
-          Improving &amp; Worsening
+        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+          Easing, Stable &amp; Worsening
         </h3>
-        <p className="text-[11px] text-charcoal-muted">
-          Change compared with the prior period
+        <p className="text-xs text-[var(--text-secondary)]">
+          Change compared with your prior period
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        {groups.map((grp) => (
+      {trendBuckets.worsening.length === 0 && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
+          Nothing is showing a worsening trend in this period.
+        </div>
+      )}
+
+      <div className={`grid gap-3 items-start ${activeGroups.length === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+        {activeGroups.map((grp) => (
           <div
             key={grp.key}
-            className="p-3 rounded-xl bg-ivory border border-[#E2DBD0] space-y-1.5"
+            className="p-3.5 rounded-xl border space-y-2"
+            style={{ backgroundColor: grp.cardBg, borderColor: grp.cardBorder }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${grp.pillCls}`}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                style={{ backgroundColor: grp.pillBg, color: grp.pillFg }}
               >
-                <span>{grp.title}</span>
+                {grp.title}
               </span>
-              <span className="text-xs font-bold text-charcoal tabular-nums">
+              <span className="text-xs font-bold text-[var(--text-primary)] tabular-nums">
                 {grp.items.length}
               </span>
             </div>
 
             {grp.items.length === 0 ? (
-              <p className="text-[11px] text-charcoal-muted">No symptoms</p>
+              <p className="text-xs text-[var(--text-secondary)]">None in this period</p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {grp.items.map((item) => (
                   <li key={item.code}>
                     <button
                       type="button"
                       title={item.summary_text}
                       onClick={() => onSelectSymptom?.(item.code)}
-                      className="text-left w-full text-xs font-medium text-charcoal hover:text-sage-dark flex items-center justify-between gap-1"
+                      className="text-left w-full text-xs font-medium text-[var(--text-primary)] hover:underline flex items-center justify-between gap-2"
                     >
                       <span className="truncate">{item.name}</span>
-                      <span className="shrink-0 font-bold">{grp.arrow}</span>
+                      <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                        {getSpecificDeltaDisplay(item, grp.key)}
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -102,28 +143,29 @@ export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
       </div>
 
       {limitedItems.length > 0 && (
-        <div className="pt-1 border-t border-[#E2DBD0]/60">
+        <div className="pt-2 border-t border-[var(--card-border)]">
           <button
             type="button"
+            aria-expanded={showLimited}
             onClick={() => setShowLimited((v) => !v)}
-            className="flex items-center justify-between w-full text-[11px] font-medium text-charcoal-muted hover:text-charcoal"
+            className="flex items-center justify-between w-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Limited history ({limitedItems.length})</span>
+              <span>{limitedItems.length} symptoms need more data</span>
             </span>
             {showLimited ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           {showLimited && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {limitedItems.map((item) => (
                 <span
                   key={item.code}
                   title={item.summary_text}
-                  className="text-[11px] px-2 py-0.5 rounded-full bg-ivory border border-[#E2DBD0] text-charcoal-muted"
+                  className="text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--page-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]"
                 >
-                  {item.name} ({item.current_obs_count}d)
+                  {item.name} ({item.current_obs_count} {item.current_obs_count === 1 ? 'day' : 'days'})
                 </span>
               ))}
             </div>

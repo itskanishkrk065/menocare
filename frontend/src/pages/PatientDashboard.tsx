@@ -44,7 +44,10 @@ import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawe
 import { ReportPreviewModal } from '../components/patient/ReportPreviewModal';
 import { RankedSymptomBreakdown } from '../components/patient/RankedSymptomBreakdown';
 import { PatientNextActionsCard } from '../components/patient/PatientNextActionsCard';
-import { PatientOverviewHeader } from '../components/patient/PatientOverviewHeader';
+import {
+  PatientOverviewHeader,
+  HealthAtAGlanceSection,
+} from '../components/patient/PatientOverviewHeader';
 import { SymptomDistributionDonut } from '../components/patient/SymptomDistributionDonut';
 import { TrendDirectionSummary } from '../components/patient/TrendDirectionSummary';
 import { DailyLifeConnectionsCard } from '../components/patient/DailyLifeConnectionsCard';
@@ -56,10 +59,25 @@ interface PatientDashboardProps {
   user: any;
 }
 
+const PLACEHOLDER_NAMES = new Set([
+  'typical perimenopause',
+  'priya onboarded',
+  'qa overview patient',
+  'test patient',
+]);
+
+function getFirstName(fullName?: string | null): string {
+  const cleaned = (fullName || '').trim();
+  if (!cleaned || PLACEHOLDER_NAMES.has(cleaned.toLowerCase())) return '';
+  return cleaned.split(/\s+/)[0] || '';
+}
+
 export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'symptoms_factors' | 'calendar' | 'medications' | 'analytics' | 'labs' | 'telehealth'
+    'overview' | 'symptoms_factors' | 'analytics' | 'calendar' | 'medications' | 'labs' | 'telehealth'
   >('overview');
+  const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
+  const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'labs'>('visits');
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
   const [selectedSymptomCode, setSelectedSymptomCode] = useState<string>('VM_HF');
@@ -205,6 +223,40 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
   const hasCompletedCheckInToday = overview?.data_quality.has_checked_in_today ?? false;
 
+  const todayStatus = useMemo<'completed' | 'incomplete' | 'not_started'>(() => {
+    if (!overview) return 'not_started';
+    const endIso = overview.period.end_date;
+    const todayPt = overview.burden_series.find((p) => p.date === endIso);
+    if (todayPt?.status === 'complete' || hasCompletedCheckInToday) return 'completed';
+    if (todayPt?.status === 'incomplete') return 'incomplete';
+    return 'not_started';
+  }, [overview, hasCompletedCheckInToday]);
+
+  const cycleSnapshot = useMemo(() => {
+    const bleedingEntries = history
+      .filter((h) => h?.bleeding?.status && h.bleeding.status !== 'none')
+      .map((h) => h.date || h.assessment_date)
+      .filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort((a, b) => b.localeCompare(a));
+
+    if (bleedingEntries.length === 0) return null;
+    const lastDate = bleedingEntries[0];
+    const lastMs = new Date(`${lastDate}T00:00:00`).getTime();
+    const todayIso = overview?.period.end_date || new Date().toISOString().slice(0, 10);
+    const todayMs = new Date(`${todayIso}T00:00:00`).getTime();
+    const daysSince = Math.max(0, Math.round((todayMs - lastMs) / (1000 * 60 * 60 * 24)));
+    return { lastDate, daysSince };
+  }, [history, overview]);
+
+  const hotFlashesToday = useMemo(() => {
+    const todayIso = overview?.period.end_date || new Date().toISOString().slice(0, 10);
+    const todayRecord = history.find((h) => (h.date || h.assessment_date) === todayIso);
+    const recorded = typeof todayRecord?.hot_flashes === 'number' ? todayRecord.hot_flashes : 0;
+    return recorded + quickFlashCount;
+  }, [history, overview, quickFlashCount]);
+
+  const firstName = getFirstName(profile?.full_name || user?.full_name);
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -213,7 +265,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-ivory text-charcoal pb-28 md:pb-16">
+    <div className="w-full min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)] pb-28 md:pb-16">
       {/* Toast Notification */}
       {quickFlashToast && (
         <div className="fixed top-20 right-6 z-50 bg-peach text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-warm-lg flex items-center space-x-2 border border-peach/50">
@@ -222,27 +274,26 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         </div>
       )}
 
-      {/* Desktop Top Subnav */}
+      {/* Desktop Top Subnav — Consolidated 5 Clear Destinations */}
       <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[#E2DBD0] sticky top-16 z-30">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
-            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+            <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
               {[
-                { id: 'overview', label: 'Overview', icon: Activity },
-                { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart },
-                { id: 'analytics', label: 'Detailed Analytics', icon: TrendingUp },
-                { id: 'calendar', label: 'Cycle Calendar', icon: CalendarIcon },
-                { id: 'medications', label: 'Medications', icon: Pill },
-                { id: 'labs', label: 'Labs', icon: FlaskConical },
-                { id: 'telehealth', label: 'Doctor Visits', icon: Video },
+                { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'] },
+                { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'] },
+                { id: 'analytics', label: 'Your Health Details', icon: TrendingUp, activeWhen: ['analytics'] },
+                { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'] },
+                { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'] },
               ].map((tab) => {
                 const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
+                const isActive = tab.activeWhen.includes(activeTab);
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id as any)}
+                    aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
                       isActive
                         ? 'bg-sage-soft text-sage-dark border border-sage/30 shadow-warm-sm'
@@ -254,32 +305,16 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </button>
                 );
               })}
-            </div>
+            </nav>
 
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsScienceOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-charcoal hover:bg-oat-light border border-[#E2DBD0] transition-all shadow-warm-sm"
+                onClick={() => setIsReportPreviewOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[#E2DBD0] transition-all"
               >
-                <BookOpen className="w-3.5 h-3.5 text-sage-dark" />
-                <span className="hidden lg:inline">Science &amp; Methodology</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsChatOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-soft text-teal-dark border border-teal/20 hover:bg-teal/15 transition-all shadow-warm-sm"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-teal" />
-                <span className="hidden sm:inline">Message Doctor</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsTelehealthOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage-dark hover:bg-[#2F4836] text-cream transition-all shadow-warm-sm"
-              >
-                <Video className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Video Visit</span>
+                <FileText className="w-3.5 h-3.5 text-sage-dark" />
+                <span>Clinician Report</span>
               </button>
             </div>
           </div>
@@ -300,14 +335,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             </button>
             <span className="text-xs font-serif font-bold text-charcoal capitalize">
               {activeTab === 'analytics'
-                ? 'Detailed Analytics'
-                : activeTab === 'medications'
-                ? 'Care & Medications'
-                : activeTab === 'calendar'
-                ? 'Cycle Calendar'
-                : activeTab === 'labs'
-                ? 'Blood Tests & Labs'
-                : 'Doctor Telehealth'}
+                ? 'Your Health Details'
+                : activeTab === 'medications' || activeTab === 'calendar'
+                ? 'Calendar & Meds'
+                : activeTab === 'symptoms_factors'
+                ? 'Symptoms & Factors'
+                : 'Care & Labs'}
             </span>
           </div>
         )}
@@ -316,85 +349,87 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* LEVEL 1: MAIN HEALTH DASHBOARD (OVERVIEW TAB)                */}
         {/* ============================================================ */}
         {activeTab === 'overview' && (
-          <div className="space-y-4">
-            {/* Compact Greeting & Quick Care Actions */}
-            <div className="bg-cream rounded-2xl p-3.5 sm:p-4 border border-[#E2DBD0] shadow-warm-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-medium text-sage-dark bg-sage-soft px-2.5 py-0.5 rounded-full border border-sage/20">
+          <div className="space-y-6">
+            {/* 1. Greeting + Today & Cycle Snapshot + Single Primary Action + Quick Log a Hot Flash */}
+            <div
+              className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h1 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
+                    {getGreeting()}{firstName ? `, ${firstName}` : ''}
+                  </h1>
+                  <span className="text-xs text-[var(--text-secondary)]">
                     {translateStage(profile?.straw_stage || 'early_perimenopause', 'patient')}
                   </span>
-                  {profile?.linked_doctor_name && (
-                    <span className="text-[11px] font-medium text-charcoal-muted bg-ivory px-2.5 py-0.5 rounded-full border border-[#E2DBD0]">
-                      Paired with {profile.linked_doctor_name}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold border ${
+                      todayStatus === 'completed'
+                        ? 'bg-[#E4EFE6] text-[#264A30] border-[#C7DFCD]'
+                        : todayStatus === 'incomplete'
+                        ? 'bg-[#F8DDD6] text-[#6E3528] border-[#EBC2B7]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    Today: {todayStatus === 'completed' ? 'Check-in completed' : todayStatus === 'incomplete' ? 'Check-in incomplete' : 'Not yet checked in'}
+                  </span>
+                  <span>
+                    {cycleSnapshot
+                      ? `Last recorded period: ${cycleSnapshot.lastDate} (${cycleSnapshot.daysSince}d ago)`
+                      : 'No period dates recorded'}
+                  </span>
+                  {hotFlashesToday > 0 && (
+                    <span>
+                      Hot flashes logged today: <strong className="text-[var(--text-primary)]">{hotFlashesToday}</strong>
                     </span>
                   )}
                 </div>
-                <h1 className="font-serif text-xl sm:text-2xl text-charcoal font-normal">
-                  {getGreeting()}, <span className="italic">{user.full_name}</span>
-                </h1>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCheckInOpen(true)}
-                  className="h-9 px-3.5 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5 transition-colors"
+                  className="h-9 px-4 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
                 >
                   <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{hasCompletedCheckInToday ? 'Update Today’s Check-In' : 'Daily Check-In'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsMrsOpen(true)}
-                  className="h-9 px-3 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Heart className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
-                  <span>MRS Scale</span>
+                  <span>{hasCompletedCheckInToday ? 'Update Today’s Check-In' : 'Check In'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleQuickHotFlash}
-                  className="h-9 px-3 rounded-xl bg-peach-soft hover:bg-peach/25 text-charcoal border border-peach/30 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                  className="h-9 px-3 rounded-xl bg-[#F8DDD6] hover:bg-[#F3CCC1] text-[#6E3528] border border-[#EBC2B7] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <Flame className="w-3.5 h-3.5 text-peach" aria-hidden="true" />
-                  <span>Flash (+1)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsBreathingOpen(true)}
-                  className="h-9 px-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Wind className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
-                  <span>4-7-8 Breathe</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsReportPreviewOpen(true)}
-                  className="h-9 px-3 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
-                  <span>Health Report</span>
+                  <Flame className="w-3.5 h-3.5 text-[#D98C7A]" aria-hidden="true" />
+                  <span>Log a Hot Flash</span>
                 </button>
               </div>
             </div>
 
-            {/* Active Anomaly / Alert Banner */}
+            {/* 2. Merged Doctor-Pattern Card */}
             {alerts && alerts.length > 0 && (
-              <AnomalyBanner alerts={alerts} onAppointmentBooked={() => loadAllData(selectedDays)} />
+              <AnomalyBanner
+                alerts={alerts}
+                history={history}
+                onAppointmentBooked={() => loadAllData(selectedDays)}
+              />
             )}
 
             {/* Error State */}
             {overviewError && (
-              <div className="p-4 rounded-2xl bg-peach-soft/60 border border-peach/40 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-charcoal">
-                  <AlertCircle className="w-4 h-4 text-peach shrink-0" />
+              <div className="p-4 rounded-2xl bg-[#F8DDD6]/70 border border-[#EBC2B7] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-[var(--text-primary)]">
+                  <AlertCircle className="w-4 h-4 text-[#D98C7A] shrink-0" />
                   <span>{overviewError}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => loadAllData(selectedDays)}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-[#E2DBD0] text-xs font-semibold text-charcoal inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Retry</span>
@@ -404,41 +439,58 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
             {/* Loading Skeleton */}
             {isOverviewLoading && !overview ? (
-              <div className="space-y-4 animate-pulse">
-                <div className="h-44 rounded-2xl bg-cream border border-[#E2DBD0]" />
+              <div className="space-y-6 animate-pulse">
+                <div className="h-44 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-24 rounded-2xl bg-cream border border-[#E2DBD0]" />
+                    <div key={i} className="h-24 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]" />
                   ))}
                 </div>
               </div>
             ) : overview ? (
-              <div className="space-y-4">
-                {/* 1 & 2. Health Summary + 4 Essential Indicators */}
+              <div className="space-y-6">
+                {/* 3. Next Steps */}
+                <PatientNextActionsCard
+                  actions={overview.next_actions}
+                  hasActiveObservation={Boolean(alerts && alerts.length > 0)}
+                  appointments={appointments}
+                  onTriggerAction={handleNextActionTrigger}
+                />
+
+                {/* 4. Headline Status (with single global 7/30/60/90 selector) */}
                 <PatientOverviewHeader
                   overview={overview}
                   selectedDays={selectedDays}
                   onSelectDays={setSelectedDays}
                   isLoading={isOverviewLoading}
-                  onOpenCheckIn={() => setIsCheckInOpen(true)}
-                  onDrillDownTrend={handleDrillDownTrend}
-                  onScrollToRanking={() =>
-                    rankingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
                 />
 
-                {/* 3. Compact Overview Symptom Burden Trend Chart */}
+                {/* 5. Symptom Trend Chart */}
                 <div ref={trendSectionRef}>
                   <OverviewBurdenChart
                     overview={overview}
                     selectedDays={selectedDays}
-                    onSelectDays={setSelectedDays}
                     onOpenDetailedTrends={() => setActiveTab('analytics')}
                   />
                 </div>
 
-                {/* 4 & 5. Most Affecting Symptoms + Improving & Worsening */}
-                <div ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* 6. Your Health at a Glance */}
+                <HealthAtAGlanceSection
+                  overview={overview}
+                  appointments={appointments}
+                  onDrillDownTrend={handleDrillDownTrend}
+                  onScrollToRanking={() =>
+                    rankingSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  onOpenMedications={() => {
+                    setCareSubTab('medications');
+                    setActiveTab('medications');
+                  }}
+                  onOpenCareTeam={() => setActiveTab('telehealth')}
+                />
+
+                {/* 7. Strongest Symptoms + Easing/Stable/Worsening */}
+                <div ref={rankingSectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-6">
                     <RankedSymptomBreakdown
                       ranking={overview.symptom_ranking}
@@ -462,13 +514,16 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </div>
                 </div>
 
-                {/* 6. Daily Patterns + Your Symptom Groups */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* 8. Patterns in Your Health + Where Your Symptoms Are Concentrated */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                   <div className="lg:col-span-8">
                     <DailyLifeConnectionsCard
                       dailyLife={overview.daily_life}
                       days={overview.period.days}
-                      onOpenMedications={() => setActiveTab('medications')}
+                      onOpenMedications={() => {
+                        setCareSubTab('medications');
+                        setActiveTab('medications');
+                      }}
                     />
                   </div>
                   <div className="lg:col-span-4">
@@ -479,43 +534,50 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </div>
                 </div>
 
-                {/* 8. Context-Aware Next Actions */}
-                <PatientNextActionsCard
-                  actions={overview.next_actions}
-                  onTriggerAction={handleNextActionTrigger}
-                />
-
                 {/* Unknown Question Code Provenance Notice (if any) */}
                 {overview.data_quality.unknown_question_codes.length > 0 && (
-                  <div className="p-3 rounded-xl bg-oat-light border border-[#E2DBD0] text-[11px] text-charcoal-muted">
+                  <div className="p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
                     Note: Unmapped symptom codes detected in historical records (
                     {overview.data_quality.unknown_question_codes.join(', ')}) — surfaced for clinical data review rather than silently discarded.
                   </div>
                 )}
 
-                {/* Gateway to Level 2 Detailed Health Analytics */}
-                <div className="bg-cream rounded-2xl p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* 9. Methodology Footer */}
+                <div
+                  className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+                >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20 shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#E4EFE6] text-[#264A30] flex items-center justify-center border border-[#C7DFCD] shrink-0">
                       <BarChart3 className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="font-serif text-base font-semibold text-charcoal">
-                        Want Deeper Clinical &amp; Historical Analytics?
+                      <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                        Explore Your Health Details &amp; Scoring Methodology
                       </h3>
-                      <p className="text-xs text-charcoal-muted">
-                        Explore body region hotspots, daytime vs. nighttime patterns, trigger correlations, and full questionnaire logs.
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        View 7-day moving averages, body region patterns, symptom assessments, and how your results are calculated.
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('analytics')}
-                    className="px-4 py-2.5 rounded-xl bg-ivory hover:bg-oat-light text-sage-dark border border-sage/30 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-                  >
-                    <span>Explore Detailed Analytics</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsScienceOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
+                      <span>How We Calculate Your Results</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('analytics')}
+                      className="px-4 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <span>Your Health Details</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : null}
@@ -526,15 +588,46 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* DEDICATED DESTINATION: SYMPTOMS & FACTORS                    */}
         {/* ============================================================ */}
         {activeTab === 'symptoms_factors' && (
-          <SymptomsAndFactorsView
-            history={history}
-            userId={user?.id}
-            onOpenCheckIn={() => setIsCheckInOpen(true)}
-            onSelectSymptomForTrend={(code) => {
-              setSelectedSymptomCode(code);
-              setActiveTab('analytics');
-            }}
-          />
+          <div className="space-y-4">
+            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-lg font-semibold text-charcoal">
+                  Symptoms, Assessments &amp; Quick Relief
+                </h2>
+                <p className="text-xs text-charcoal-muted">
+                  Take a structured Symptom Assessment or use guided breathing exercises anytime.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsMrsOpen(true)}
+                  className="h-9 px-3 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Heart className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
+                  <span>Symptom Assessment</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsBreathingOpen(true)}
+                  className="h-9 px-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Wind className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
+                  <span>Breathing Exercises</span>
+                </button>
+              </div>
+            </div>
+
+            <SymptomsAndFactorsView
+              history={history}
+              userId={user?.id}
+              onOpenCheckIn={() => setIsCheckInOpen(true)}
+              onSelectSymptomForTrend={(code) => {
+                setSelectedSymptomCode(code);
+                setActiveTab('analytics');
+              }}
+            />
+          </div>
         )}
 
         {/* ============================================================ */}
@@ -545,10 +638,10 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-semibold text-charcoal">
-                  Detailed Health Analytics
+                  Your Health Details
                 </h2>
                 <p className="text-xs text-charcoal-muted">
-                  Longitudinal domain breakdowns, body regions, lifestyle factors, and full symptom history.
+                  Longitudinal domain breakdowns, 7-day moving averages, body regions, lifestyle factors, and full symptom history.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -625,94 +718,178 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           </div>
         )}
 
-        {/* Tab 2: Cycle & Menstrual Calendar */}
-        {activeTab === 'calendar' && (
-          <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
-            <CycleCalendarView
-              history={history}
-              strawStage={profile?.straw_stage || 'early_transition'}
-            />
-          </div>
-        )}
-
-        {/* Tab 3: Medications & HRT Tracker */}
-        {activeTab === 'medications' && (
-          <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
-            <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
-          </div>
-        )}
-
-        {/* Tab 5: Lab Tests & Bloodwork */}
-        {activeTab === 'labs' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
+        {/* Tab 2 & 3: Calendar & Medications (Unified with Segmented Switcher) */}
+        {(activeTab === 'calendar' || activeTab === 'medications') && (
+          <div className="space-y-4">
+            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-xl font-semibold text-charcoal">
-                  Your Blood Tests &amp; Labs
+                <h2 className="font-serif text-lg font-semibold text-charcoal">
+                  Calendar &amp; Medications
                 </h2>
                 <p className="text-xs text-charcoal-muted">
-                  Track and review your hormone and health test results with your doctor.
+                  Track your cycle calendar alongside daily medications and supplements.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsLabUploadOpen(true)}
-                className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>+ Upload Lab Report (PDF)</span>
-              </button>
-            </div>
-            <BiomarkerGaugesCard />
-          </div>
-        )}
-
-        {/* Tab 6: Care Team & Telehealth */}
-        {activeTab === 'telehealth' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
-              <h2 className="font-serif text-xl font-semibold text-charcoal">
-                Your Upcoming Appointments
-              </h2>
-              <p className="text-xs text-charcoal-muted">
-                Secure, private video room for scheduled appointments with your doctor.
-              </p>
-              <div className="p-8 rounded-xl bg-ivory border border-[#E2DBD0] text-center space-y-3">
-                <Video className="w-10 h-10 text-teal mx-auto" />
-                <h3 className="font-serif text-lg font-semibold text-charcoal">
-                  Virtual Consultation Ready
-                </h3>
-                <p className="text-xs text-charcoal-muted max-w-md mx-auto text-pretty">
-                  {appointments.length > 0
-                    ? `You have ${appointments.length} appointment request(s) on file. Your symptom logs are organized for review.`
-                    : 'Request a video consultation with your linked clinician anytime.'}
-                </p>
+              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setIsTelehealthOpen(true)}
-                  className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium shadow-warm-sm"
+                  onClick={() => {
+                    setCareSubTab('calendar');
+                    setActiveTab('calendar');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    (activeTab === 'calendar' && careSubTab === 'calendar') || activeTab === 'calendar' && careSubTab !== 'medications'
+                      ? 'bg-sage-dark text-white'
+                      : 'text-charcoal-muted hover:text-charcoal'
+                  }`}
                 >
-                  Open Telehealth Hub
+                  Cycle Calendar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareSubTab('medications');
+                    setActiveTab('medications');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'medications' || careSubTab === 'medications'
+                      ? 'bg-sage-dark text-white'
+                      : 'text-charcoal-muted hover:text-charcoal'
+                  }`}
+                >
+                  Medications
                 </button>
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
-              <h2 className="font-serif text-xl font-semibold text-charcoal">
-                Messages With Your Care Team
-              </h2>
-              <p className="text-xs text-charcoal-muted">
-                Send a private question or update directly to your doctor&apos;s office.
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsChatOpen(true)}
-                className="w-full py-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium shadow-warm-sm flex items-center justify-center gap-2"
-              >
-                <MessageSquare className="w-4 h-4 text-teal" />
-                <span>Open Messages</span>
-              </button>
+            {activeTab === 'medications' || careSubTab === 'medications' ? (
+              <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
+                <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
+              </div>
+            ) : (
+              <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
+                <CycleCalendarView
+                  history={history}
+                  strawStage={profile?.straw_stage || 'early_transition'}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 5 & 6: Care & Labs (Unified with Segmented Switcher) */}
+        {(activeTab === 'labs' || activeTab === 'telehealth') && (
+          <div className="space-y-6">
+            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-lg font-semibold text-charcoal">
+                  Care Team &amp; Lab Results
+                </h2>
+                <p className="text-xs text-charcoal-muted">
+                  Manage appointments, care-team messages, and uploaded lab reports.
+                </p>
+              </div>
+              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareTeamSubTab('visits');
+                    setActiveTab('telehealth');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'telehealth' && careTeamSubTab === 'visits'
+                      ? 'bg-sage-dark text-white'
+                      : 'text-charcoal-muted hover:text-charcoal'
+                  }`}
+                >
+                  Doctor Visits &amp; Chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareTeamSubTab('labs');
+                    setActiveTab('labs');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'labs' || careTeamSubTab === 'labs'
+                      ? 'bg-sage-dark text-white'
+                      : 'text-charcoal-muted hover:text-charcoal'
+                  }`}
+                >
+                  Labs &amp; Biomarkers
+                </button>
+              </div>
             </div>
+
+            {activeTab === 'labs' || careTeamSubTab === 'labs' ? (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-serif text-lg font-semibold text-charcoal">
+                      Your Blood Tests &amp; Labs
+                    </h3>
+                    <p className="text-xs text-charcoal-muted">
+                      Track and review your hormone and health test results with your doctor.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsLabUploadOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>+ Upload Lab Report (PDF)</span>
+                  </button>
+                </div>
+                <BiomarkerGaugesCard />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
+                  <h3 className="font-serif text-xl font-semibold text-charcoal">
+                    Your Upcoming Appointments
+                  </h3>
+                  <p className="text-xs text-charcoal-muted">
+                    Secure, private video room for scheduled appointments with your doctor.
+                  </p>
+                  <div className="p-8 rounded-xl bg-ivory border border-[#E2DBD0] text-center space-y-3">
+                    <Video className="w-10 h-10 text-teal mx-auto" />
+                    <h4 className="font-serif text-lg font-semibold text-charcoal">
+                      Virtual Consultation Ready
+                    </h4>
+                    <p className="text-xs text-charcoal-muted max-w-md mx-auto text-pretty">
+                      {appointments.length > 0
+                        ? `You have ${appointments.length} appointment request(s) on file. Your symptom logs are organized for review.`
+                        : 'Request a video consultation with your linked clinician anytime.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsTelehealthOpen(true)}
+                      className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium shadow-warm-sm"
+                    >
+                      Open Telehealth Hub
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
+                  <h3 className="font-serif text-xl font-semibold text-charcoal">
+                    Messages With Your Care Team
+                  </h3>
+                  <p className="text-xs text-charcoal-muted">
+                    Send a private question or update directly to your doctor&apos;s office.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsChatOpen(true)}
+                    className="w-full py-3 rounded-xl bg-teal-soft hover:bg-teal/20 text-teal-dark border border-teal/25 text-xs font-medium shadow-warm-sm flex items-center justify-center gap-2"
+                  >
+                    <MessageSquare className="w-4 h-4 text-teal" />
+                    <span>Open Messages</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

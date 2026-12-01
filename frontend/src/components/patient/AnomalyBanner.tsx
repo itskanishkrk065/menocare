@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Info, CheckCircle, ArrowRight } from 'lucide-react';
 import { api } from '../../api/client';
+import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 
 interface AnomalyBannerProps {
   alerts: any[];
+  history?: any[];
   onAppointmentBooked: () => void;
 }
 
@@ -75,7 +77,11 @@ function getPatientFriendlyAlertCopy(alert: any): PatientFriendlyAlertCopy {
   };
 }
 
-export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({ alerts, onAppointmentBooked }) => {
+export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
+  alerts,
+  history = [],
+  onAppointmentBooked,
+}) => {
   const [selectedAlert, setSelectedAlert] = useState<any | null>(null);
   const [requestedDate, setRequestedDate] = useState<string>('');
   const [reason, setReason] = useState<string>('');
@@ -83,6 +89,18 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({ alerts, onAppointm
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (!alerts || alerts.length === 0) return null;
+
+  // Consolidate into one primary observation (prioritising urgent RED_PMB if present)
+  const primaryAlert =
+    alerts.find((a) => String(a?.condition_code || '').toUpperCase() === 'RED_PMB') || alerts[0];
+  const extraCount = alerts.length - 1;
+
+  // Compute factual supporting evidence from actual patient history when available
+  const bleedingDays = history
+    .filter((h) => h?.bleeding?.status && h.bleeding.status !== 'none')
+    .slice(0, 12);
+  const recordedPeriodCount = bleedingDays.length;
+  const recentCheckInCount = history.length;
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,37 +127,87 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({ alerts, onAppointm
   };
 
   return (
-    <div className="space-y-3" role="region" aria-label="Health observations for discussion">
-      {alerts.map((alert) => {
+    <div className="space-y-3" role="region" aria-label="Important Health Observations">
+      {[primaryAlert].map((alert) => {
         const copy = getPatientFriendlyAlertCopy(alert);
         const isExpanded = selectedAlert && selectedAlert.id === alert.id;
 
         return (
           <div
             key={alert.id}
-            className={`rounded-2xl p-4 sm:p-5 border shadow-warm-sm transition-colors ${
-              copy.isUrgent
-                ? 'bg-peach-soft/40 border-peach/40'
-                : 'bg-cream border-[#E2DBD0]'
-            }`}
+            className="rounded-2xl p-6 border transition-colors"
+            style={{
+              backgroundColor: OVERVIEW_COLORS.peachFill,
+              borderColor: OVERVIEW_COLORS.cardBorder,
+              borderLeftWidth: '4px',
+              borderLeftColor: OVERVIEW_COLORS.peachAccent,
+              boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
+            }}
           >
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="p-2 rounded-xl bg-ivory border border-[#E2DBD0] shrink-0 mt-0.5">
+                <div className="p-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shrink-0 mt-0.5">
                   <Info
-                    className={`w-4 h-4 ${copy.isUrgent ? 'text-[#9B4828]' : 'text-sage-dark'}`}
+                    className="w-4 h-4"
+                    style={{ color: OVERVIEW_COLORS.blushText }}
                     aria-hidden="true"
                   />
                 </div>
-                <div className="space-y-1 min-w-0">
-                  <h3 className="font-serif text-base font-semibold text-charcoal">
-                    {copy.heading}
-                  </h3>
-                  <p className="text-xs text-charcoal-muted leading-relaxed">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                      Pattern in Your Health Records
+                    </h3>
+                    {extraCount > 0 && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                        +{extraCount} additional {extraCount === 1 ? 'note' : 'notes'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     {copy.body}
                   </p>
-                  <p className="text-xs text-charcoal">
-                    <span className="font-semibold">What you can do:</span> {copy.nextStep}
+                  {/* Compact evidence strip */}
+                  {bleedingDays.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)] mr-1">
+                        Recorded bleeding days:
+                      </span>
+                      {bleedingDays.map((day: any, idx: number) => {
+                        const hasDiscomfort =
+                          Number(day?.responses?.ROT_GI_PELV || day?.responses?.PH_PELV || 0) > 0;
+                        return (
+                          <span
+                            key={day.date || idx}
+                            title={`${day.date || 'Day'}${hasDiscomfort ? ' · Pelvic discomfort noted' : ''}`}
+                            className="w-2.5 h-2.5 rounded-full border"
+                            style={{
+                              backgroundColor: hasDiscomfort
+                                ? OVERVIEW_COLORS.blushStrong
+                                : OVERVIEW_COLORS.cardBg,
+                              borderColor: OVERVIEW_COLORS.peachAccent,
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* TODO: Backend alert payload or history needs per-day pelvic discomfort flags linked to bleeding dates */
+                    recentCheckInCount > 0 && (
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        Based on {recentCheckInCount} recorded {recentCheckInCount === 1 ? 'check-in' : 'check-ins'}
+                        {recordedPeriodCount > 0 ? ` and ${recordedPeriodCount} recorded bleeding days` : ''}.
+                      </p>
+                    )
+                  )}
+                  <p className="text-xs text-[var(--text-primary)]">
+                    <span className="font-semibold">What you can do:</span> {copy.nextStep}{' '}
+                    <span className="text-[var(--text-secondary)]">
+                      If this gets worse or you have severe pain or very heavy bleeding, contact your doctor sooner.
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] italic">
+                    Pattern noticed in your logs — not a diagnosis.
                   </p>
                 </div>
               </div>
@@ -147,7 +215,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({ alerts, onAppointm
               <button
                 type="button"
                 onClick={() => setSelectedAlert(isExpanded ? null : alert)}
-                className="w-full md:w-auto shrink-0 h-9 px-4 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-semibold shadow-warm-sm transition-colors inline-flex items-center justify-center gap-1.5"
+                className="w-full md:w-auto shrink-0 h-9 px-4 rounded-xl bg-[var(--card-bg)] hover:bg-oat-light text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-1.5"
               >
                 <span>Discuss with my doctor</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

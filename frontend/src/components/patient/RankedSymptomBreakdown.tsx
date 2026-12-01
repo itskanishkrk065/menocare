@@ -9,6 +9,11 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import type { SymptomRankingItem, TrendDirection } from '../../types/patientOverview';
+import {
+  OVERVIEW_COLORS,
+  SYMPTOM_GROUP_COLORS,
+  scoreToSeverity,
+} from '../../theme/overviewTokens';
 
 interface RankedSymptomBreakdownProps {
   ranking: SymptomRankingItem[];
@@ -21,15 +26,15 @@ interface RankedSymptomBreakdownProps {
 function directionBadge(dir: TrendDirection) {
   switch (dir) {
     case 'improving':
-      return { label: 'Improving', arrow: '↓', icon: TrendingDown, cls: 'text-sage-dark bg-sage-soft border-sage/30' };
+      return { label: 'Easing', icon: TrendingDown, bg: OVERVIEW_COLORS.sageFill, fg: OVERVIEW_COLORS.sageText, border: '#C7DFCD' };
     case 'worsening':
-      return { label: 'Worsening', arrow: '↑', icon: TrendingUp, cls: 'text-[#9B4828] bg-peach-soft border-peach/40' };
+      return { label: 'More severe', icon: TrendingUp, bg: OVERVIEW_COLORS.blushFill, fg: OVERVIEW_COLORS.blushText, border: '#EBC2B7' };
     case 'newly_reported':
-      return { label: 'New this period', arrow: '★', icon: Sparkles, cls: 'text-teal-dark bg-teal-soft border-teal/30' };
+      return { label: 'New this period', icon: Sparkles, bg: OVERVIEW_COLORS.powderBlueFill, fg: OVERVIEW_COLORS.powderBlueText, border: '#C1D9E6' };
     case 'stable':
-      return { label: 'Stable', arrow: '—', icon: Minus, cls: 'text-charcoal bg-oat-light border-[#E2DBD0]' };
+      return { label: 'About the same', icon: Minus, bg: OVERVIEW_COLORS.sandFill, fg: OVERVIEW_COLORS.textPrimary, border: OVERVIEW_COLORS.cardBorder };
     default:
-      return { label: 'Limited data', arrow: '·', icon: HelpCircle, cls: 'text-charcoal-muted bg-oat-light border-[#E2DBD0]' };
+      return { label: 'Not enough info', icon: HelpCircle, bg: OVERVIEW_COLORS.sandFill, fg: OVERVIEW_COLORS.textSecondary, border: OVERVIEW_COLORS.cardBorder };
   }
 }
 
@@ -42,90 +47,102 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
 }) => {
   const [showAll, setShowAll] = useState(false);
 
-  const assessedItems = ranking.filter((r) => r.assessed_days > 0);
-  const visibleItems = showAll ? assessedItems : assessedItems.slice(0, 5);
+  // Exclude symptoms with fewer than 3 assessed days from the top-5 ranking
+  // (low-data items remain visible under "symptoms need more data")
+  const eligibleItems = [...ranking]
+    .filter((r) => r.assessed_days >= 3)
+    .sort(
+      (a, b) =>
+        b.avg_intensity_across_assessed - a.avg_intensity_across_assessed ||
+        b.reporting_frequency_pct - a.reporting_frequency_pct
+    );
+  const visibleItems = showAll ? eligibleItems : eligibleItems.slice(0, 5);
 
   return (
     <div
-      className={`bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm space-y-3 h-full ${className}`}
+      className={`bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] space-y-4 ${className}`}
+      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-serif text-base font-semibold text-charcoal">
-            Most Affecting Symptoms
+          <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+            Your Strongest Symptoms
           </h3>
-          <p className="text-[11px] text-charcoal-muted">
-            Top symptoms by average intensity ({days}d)
+          <p className="text-xs text-[var(--text-secondary)]">
+            Ranked by average intensity (at least 3 days checked, {days}d)
           </p>
         </div>
 
-        {assessedItems.length > 5 && (
+        {eligibleItems.length > 5 && (
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-sage-dark hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)] hover:underline"
           >
-            <span>{showAll ? 'Top 5' : `Explore All (${assessedItems.length})`}</span>
+            <span>{showAll ? 'Top 5' : `Explore All (${eligibleItems.length})`}</span>
             {showAll ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         )}
       </div>
 
-      {assessedItems.length === 0 ? (
-        <div className="py-8 text-center text-xs text-charcoal-muted">
-          No symptoms recorded in this period.
+      {eligibleItems.length === 0 ? (
+        <div className="py-8 text-center text-xs text-[var(--text-secondary)]">
+          No symptoms with at least 3 assessed days in this period yet.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {visibleItems.map((item, idx) => {
             const barPct = Math.min(100, Math.round((item.avg_intensity_across_assessed / 4.0) * 100));
             const meta = directionBadge(item.direction);
+            const DirIcon = meta.icon;
             const isSelected = selectedSymptomCode === item.code;
+            const grpColor = SYMPTOM_GROUP_COLORS[item.group] || SYMPTOM_GROUP_COLORS['Physical & Other'];
+            const sevMeta = scoreToSeverity(item.avg_intensity_across_assessed, 4);
+
+            const reportedLabel =
+              item.assessed_days === 1
+                ? 'Reported once'
+                : `Reported ${item.reported_days} of ${item.assessed_days} assessed days`;
 
             return (
               <button
                 key={item.code}
                 type="button"
                 onClick={() => onSelectSymptom?.(item.code)}
-                className={`w-full text-left p-2.5 rounded-xl border transition-all space-y-1.5 ${
+                className={`w-full text-left p-3 rounded-xl border transition-all space-y-2 ${
                   isSelected
-                    ? 'bg-ivory border-sage-dark'
-                    : 'bg-ivory/80 border-[#E2DBD0] hover:border-sage/50'
+                    ? 'bg-[var(--page-bg)] border-[var(--primary)]'
+                    : 'bg-[var(--page-bg)]/55 border-[var(--card-border)] hover:border-[var(--primary)]/40'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] font-bold text-sage-dark w-4 shrink-0">
-                      {idx + 1}.
-                    </span>
-                    <span className="text-xs font-semibold text-charcoal truncate">
-                      {item.name}
-                    </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[var(--primary)] w-4 shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        {item.name}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] pl-6 mt-0.5">
+                      {reportedLabel} · {sevMeta.label} ({item.avg_intensity_across_assessed}/4)
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-charcoal-muted tabular-nums">
-                      {item.reporting_frequency_pct}% · {item.avg_severity_when_reported > 0 ? `${item.avg_severity_when_reported}/4` : '0/4'}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${meta.cls}`}
-                    >
-                      <span>{meta.arrow}</span>
-                      <span className="hidden sm:inline">{meta.label}</span>
-                    </span>
-                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0"
+                    style={{ backgroundColor: meta.bg, color: meta.fg, borderColor: meta.border }}
+                  >
+                    <DirIcon className="w-2.5 h-2.5" aria-hidden="true" />
+                    <span>{meta.label}</span>
+                  </span>
                 </div>
 
-                <div className="w-full h-1.5 bg-oat-light rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-[var(--card-border)]/70 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${
-                      item.direction === 'worsening'
-                        ? 'bg-peach'
-                        : item.direction === 'improving'
-                        ? 'bg-sage-dark'
-                        : 'bg-[#527772]'
-                    }`}
-                    style={{ width: `${barPct}%` }}
+                    className="h-full rounded-full"
+                    style={{ width: `${barPct}%`, backgroundColor: grpColor.strong }}
                   />
                 </div>
               </button>

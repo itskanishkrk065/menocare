@@ -4,25 +4,22 @@ import {
   TrendingUp,
   Minus,
   Info,
-  Activity,
   Flame,
   CalendarCheck,
-  Moon,
-  PlusCircle,
+  Pill,
+  Calendar,
 } from 'lucide-react';
 import type {
   PatientOverviewResponse,
   ReportingPeriodDays,
 } from '../../types/patientOverview';
+import { OVERVIEW_COLORS, scoreToSeverity } from '../../theme/overviewTokens';
 
 interface PatientOverviewHeaderProps {
   overview: PatientOverviewResponse;
   selectedDays: ReportingPeriodDays;
   onSelectDays: (days: ReportingPeriodDays) => void;
   isLoading?: boolean;
-  onOpenCheckIn: () => void;
-  onDrillDownTrend: (symptomCode?: string) => void;
-  onScrollToRanking: () => void;
 }
 
 const PERIOD_OPTIONS: { days: ReportingPeriodDays; label: string }[] = [
@@ -37,55 +34,65 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
   selectedDays,
   onSelectDays,
   isLoading = false,
-  onOpenCheckIn,
-  onDrillDownTrend,
-  onScrollToRanking,
 }) => {
   const [showLearnMore, setShowLearnMore] = useState(false);
 
-  const { overall_summary, key_indicators, period, data_quality } = overview;
+  const { overall_summary, period } = overview;
   const dir = overall_summary.direction;
+  const isImproving = dir === 'improving';
 
   const badge =
     dir === 'improving'
-      ? { icon: TrendingDown, label: 'Decreased', cls: 'bg-sage-soft text-sage-dark border-sage/30' }
+      ? { icon: TrendingDown, label: 'Easing', bg: OVERVIEW_COLORS.sageFill, fg: OVERVIEW_COLORS.sageText, border: '#C7DFCD' }
       : dir === 'worsening'
-      ? { icon: TrendingUp, label: 'Increased', cls: 'bg-peach-soft text-[#9B4828] border-peach/40' }
+      ? { icon: TrendingUp, label: 'More severe', bg: OVERVIEW_COLORS.blushFill, fg: OVERVIEW_COLORS.blushText, border: '#EBC2B7' }
       : dir === 'stable'
-      ? { icon: Minus, label: 'Stable', cls: 'bg-oat-light text-charcoal border-[#E2DBD0]' }
-      : { icon: Info, label: 'Need more days', cls: 'bg-oat-light text-charcoal-muted border-[#E2DBD0]' };
+      ? { icon: Minus, label: 'About the same', bg: OVERVIEW_COLORS.sandFill, fg: OVERVIEW_COLORS.textPrimary, border: OVERVIEW_COLORS.cardBorder }
+      : { icon: Info, label: 'Not enough information yet', bg: OVERVIEW_COLORS.sandFill, fg: OVERVIEW_COLORS.textSecondary, border: OVERVIEW_COLORS.cardBorder };
 
   const DirIcon = badge.icon;
-  const mostFreq = key_indicators.most_frequent_symptom;
-  const daysLogged = key_indicators.days_logged;
-  const sleep = key_indicators.sleep_disruption;
 
-  const friendlyHeadline =
+  const statusHeading =
     dir === 'improving'
-      ? `Your average symptom level decreased vs. the previous ${selectedDays} days.`
+      ? 'You’re doing better'
       : dir === 'worsening'
-      ? `Your average symptom level increased vs. the previous ${selectedDays} days.`
+      ? 'Your symptoms have been stronger'
       : dir === 'stable'
-      ? `Your average symptom level stayed steady over the last ${selectedDays} days.`
+      ? 'Your symptoms are steady'
+      : 'Not enough information yet';
+
+  const statusExplanation =
+    dir === 'improving'
+      ? `Your overall symptom burden is lower than in your previous ${selectedDays}-day period.`
+      : dir === 'worsening'
+      ? `Your overall symptom burden is higher than in your previous ${selectedDays}-day period.`
+      : dir === 'stable'
+      ? `Your overall symptom burden is similar to your previous ${selectedDays}-day period.`
       : period.logged_days === 0
-      ? `No check-ins recorded in the last ${selectedDays} days.`
-      : `Your average symptom level is ${overall_summary.avg_daily_burden ?? '—'} out of 24.`;
+      ? `No check-ins have been recorded in the last ${selectedDays} days.`
+      : period.complete_days < 3
+      ? `You have ${period.complete_days} complete check-in ${period.complete_days === 1 ? 'day' : 'days'} in this period. At least 3 complete days in both periods are needed for a reliable comparison.`
+      : `Recent complete check-ins are needed in both periods to show a reliable comparison.`;
+
+  const score = overall_summary.avg_daily_burden;
+  const severity = scoreToSeverity(score, 24);
+  const markerPct = score !== null ? Math.max(2, Math.min(98, (score / 24) * 100)) : null;
 
   return (
-    <section className="space-y-3" aria-label="Health summary">
-      {/* Compact Header + Period Selector */}
+    <section className="space-y-4" aria-label="Current Health Status">
+      {/* Single Global Time-Range Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-baseline gap-2.5">
-          <h2 className="font-serif text-lg sm:text-xl font-semibold text-charcoal">
-            Health summary
+          <h2 className="font-serif text-lg sm:text-xl font-semibold text-[var(--text-primary)]">
+            Current Health Status
           </h2>
-          <span className="text-[11px] text-charcoal-muted tabular-nums">
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
             {period.start_date} – {period.end_date}
           </span>
         </div>
 
         <div
-          className="inline-flex items-center bg-cream p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto"
+          className="inline-flex items-center bg-[var(--card-bg)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto"
           role="group"
           aria-label="Reporting period selector"
         >
@@ -97,10 +104,11 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onSelectDays(opt.days)}
+                aria-pressed={active}
                 className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-sage-dark text-white shadow-warm-sm'
-                    : 'text-charcoal-muted hover:text-charcoal'
+                    ? 'bg-[var(--primary)] text-white shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {opt.label}
@@ -110,156 +118,261 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
         </div>
       </div>
 
-      {/* Primary Visual Anchor */}
-      <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-serif text-lg sm:text-xl font-semibold text-charcoal">
-                {friendlyHeadline}
+      {/* Dominant Visual Highlight Card */}
+      <div
+        className="rounded-2xl p-6 border border-[var(--card-border)]"
+        style={{
+          background: isImproving
+            ? 'linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%)'
+            : OVERVIEW_COLORS.cardBg,
+          boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
+        }}
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
+                {statusHeading}
               </h3>
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${badge.cls}`}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0"
+                style={{ backgroundColor: badge.bg, color: badge.fg, borderColor: badge.border }}
               >
-                <DirIcon className="w-3 h-3" aria-hidden="true" />
+                <DirIcon className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{badge.label}</span>
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs text-charcoal-muted">
-              <span>
-                Based on <strong className="text-charcoal">{overall_summary.complete_days_used}</strong> complete check-in days
-              </span>
+            <p className="text-sm text-[var(--text-primary)] leading-relaxed">
+              {statusExplanation}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] pt-0.5">
+              {period.logged_days > 0 && (
+                <span>
+                  You’ve recorded symptoms on <strong className="text-[var(--text-primary)]">{period.logged_days}</strong> {period.logged_days === 1 ? 'day' : 'days'} this period. Every entry helps build a clearer picture of your health.
+                </span>
+              )}
               <button
                 type="button"
+                aria-expanded={showLearnMore}
                 onClick={() => setShowLearnMore((v) => !v)}
-                className="inline-flex items-center gap-1 text-sage-dark hover:underline font-medium"
+                className="inline-flex items-center gap-1 text-[var(--primary)] hover:underline font-medium shrink-0"
               >
                 <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>How this is calculated</span>
+                <span>How your score is calculated</span>
               </button>
             </div>
 
             {showLearnMore && (
-              <p className="mt-1.5 p-2.5 rounded-xl bg-ivory border border-[#E2DBD0] text-[11px] text-charcoal-muted">
-                {overall_summary.scale_explanation} This reflects your logged symptoms, not an overall health score or diagnosis.
-              </p>
+              <div className="mt-2 p-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)] space-y-1">
+                <p>
+                  <strong className="text-[var(--text-primary)]">Individual symptoms (0–4):</strong> Each symptom is rated from 0 (none) to 4 (very severe).
+                </p>
+                <p>
+                  <strong className="text-[var(--text-primary)]">Average daily symptom score (0–24):</strong> Sums your 6 daily core symptoms on complete check-in days only (0–8 Mild · 8–16 Moderate · 16–24 Higher).
+                </p>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 bg-ivory px-4 py-3 rounded-xl border border-[#E2DBD0]">
-            <div>
-              <div className="text-[11px] text-charcoal-muted font-medium">
-                Average symptom level
-              </div>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-serif text-2xl sm:text-3xl font-bold text-charcoal tabular-nums">
-                  {overall_summary.avg_daily_burden !== null
-                    ? overall_summary.avg_daily_burden
-                    : '—'}
+          {/* Score + Colored Severity Pill + Segmented Track + Legend */}
+          <div className="shrink-0 bg-[var(--card-bg)] px-4 py-3.5 rounded-2xl border border-[var(--card-border)] min-w-[220px] space-y-2">
+            <div className="text-xs text-[var(--text-secondary)] font-medium">
+              Average daily symptom score
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex items-baseline gap-1">
+                <span className="font-serif text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tabular-nums">
+                  {score !== null ? score : '—'}
                 </span>
-                <span className="text-xs text-charcoal-muted font-medium">/ 24</span>
+                <span className="text-xs text-[var(--text-secondary)] font-medium">/ 24</span>
               </div>
-              <div className="text-[11px] text-charcoal-muted">
-                {overall_summary.burden_tier || 'No complete days'}
-                {overall_summary.burden_delta !== null && (
-                  <span className="ml-1 font-semibold text-charcoal">
-                    ({overall_summary.burden_delta > 0 ? '+' : ''}
-                    {overall_summary.burden_delta})
-                  </span>
-                )}
-              </div>
+              {score !== null && (
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                  style={{ backgroundColor: severity.fill, color: severity.text }}
+                >
+                  {severity.label}
+                </span>
+              )}
             </div>
 
-            {!data_quality.has_checked_in_today && (
-              <button
-                type="button"
-                onClick={onOpenCheckIn}
-                className="h-9 px-3.5 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-              >
-                <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Log Today</span>
-              </button>
-            )}
+            {/* Thin segmented track (0-8 sage, 8-16 butter, 16-24 blush) */}
+            <div className="relative pt-1">
+              <div className="flex h-1.5 w-full rounded-full overflow-hidden gap-0.5">
+                <div className="flex-1 bg-[#5E8F6B]/45" />
+                <div className="flex-1 bg-[#E0B04F]/55" />
+                <div className="flex-1 bg-[#D98C7A]/55" />
+              </div>
+              {markerPct !== null && (
+                <div
+                  className="absolute top-0.5 w-2.5 h-2.5 rounded-full bg-[var(--text-primary)] border-2 border-[var(--card-bg)] -translate-x-1/2"
+                  style={{ left: `${markerPct}%` }}
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+
+            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+              {overall_summary.prev_avg_daily_burden !== null
+                ? `Previous ${selectedDays}d: ${overall_summary.prev_avg_daily_burden}/24`
+                : 'No prior period baseline'}
+              {overall_summary.burden_delta !== null && (
+                <span className="ml-1 font-semibold text-[var(--text-primary)]">
+                  ({overall_summary.burden_delta > 0 ? '+' : ''}
+                  {overall_summary.burden_delta})
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] text-[var(--text-secondary)] pt-0.5 border-t border-[var(--card-border)]">
+              0–8 Mild · 8–16 Moderate · 16–24 Higher
+            </div>
           </div>
         </div>
       </div>
+    </section>
+  );
+};
 
-      {/* 4 Compact Headline Indicators */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+interface HealthAtAGlanceProps {
+  overview: PatientOverviewResponse;
+  appointments?: any[];
+  onDrillDownTrend: (symptomCode?: string) => void;
+  onScrollToRanking: () => void;
+  onOpenMedications: () => void;
+  onOpenCareTeam: () => void;
+}
+
+export const HealthAtAGlanceSection: React.FC<HealthAtAGlanceProps> = ({
+  overview,
+  appointments = [],
+  onDrillDownTrend,
+  onScrollToRanking,
+  onOpenMedications,
+  onOpenCareTeam,
+}) => {
+  const { key_indicators, period, daily_life } = overview;
+  const mostFreq = key_indicators.most_frequent_symptom;
+  const daysLogged = key_indicators.days_logged;
+  const meds = daily_life.medications;
+
+  const nextAppt = appointments.find(
+    (a) =>
+      a &&
+      (a.status === 'scheduled' ||
+        a.status === 'confirmed' ||
+        a.status === 'pending' ||
+        a.status === 'requested')
+  );
+
+  return (
+    <section className="space-y-3" aria-label="Your Health at a Glance">
+      <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+        Your Health at a Glance
+      </h3>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <button
           type="button"
           onClick={() => onDrillDownTrend()}
-          className="text-left p-3.5 rounded-2xl bg-ivory border border-[#E2DBD0] hover:border-sage/50 transition-colors"
+          className="text-left p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#5E8F6B]/50 transition-colors"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
         >
-          <div className="flex items-center justify-between text-[11px] text-charcoal-muted font-semibold">
-            <span>Average symptom level</span>
-            <Activity className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] font-semibold">
+            <span>Days checked in</span>
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ backgroundColor: OVERVIEW_COLORS.sageFill }}
+            >
+              <CalendarCheck className="w-3.5 h-3.5" style={{ color: OVERVIEW_COLORS.sageStrong }} aria-hidden="true" />
+            </span>
           </div>
-          <div className="font-serif text-xl font-bold text-charcoal tabular-nums mt-1">
-            {overall_summary.avg_daily_burden !== null ? `${overall_summary.avg_daily_burden}/24` : '—'}
+          <div className="font-serif text-xl font-bold text-[var(--text-primary)] tabular-nums mt-1.5">
+            {daysLogged.logged_days} of {daysLogged.total_days}
           </div>
-          <div className="text-[11px] text-charcoal-muted">
-            {overall_summary.prev_avg_daily_burden !== null
-              ? `Previous period: ${overall_summary.prev_avg_daily_burden}/24`
-              : 'No previous period'}
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+            {daysLogged.complete_days} complete · {daysLogged.incomplete_days} partial
           </div>
         </button>
 
         <button
           type="button"
           onClick={onScrollToRanking}
-          className="text-left p-3.5 rounded-2xl bg-ivory border border-[#E2DBD0] hover:border-sage/50 transition-colors"
+          className="text-left p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#D98C7A]/50 transition-colors"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
         >
-          <div className="flex items-center justify-between text-[11px] text-charcoal-muted font-semibold">
-            <span>Most frequent</span>
-            <Flame className="w-3.5 h-3.5 text-peach" aria-hidden="true" />
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] font-semibold">
+            <span>Most frequent symptom</span>
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ backgroundColor: OVERVIEW_COLORS.blushFill }}
+            >
+              <Flame className="w-3.5 h-3.5" style={{ color: OVERVIEW_COLORS.blushStrong }} aria-hidden="true" />
+            </span>
           </div>
-          <div className="font-serif text-base font-bold text-charcoal truncate mt-1">
-            {mostFreq ? mostFreq.name : 'None'}
+          <div className="font-serif text-base font-bold text-[var(--text-primary)] truncate mt-1.5">
+            {mostFreq ? mostFreq.name : 'None recorded'}
           </div>
-          <div className="text-[11px] text-charcoal-muted tabular-nums">
+          <div className="text-xs text-[var(--text-secondary)] tabular-nums mt-0.5">
             {mostFreq
-              ? `${mostFreq.reported_days}/${mostFreq.assessed_days} days (${mostFreq.frequency_pct}%)`
-              : `${period.logged_days} days recorded`}
+              ? mostFreq.assessed_days === 1
+                ? 'Reported once'
+                : `Reported ${mostFreq.reported_days} of ${mostFreq.assessed_days} days`
+              : `${period.logged_days} ${period.logged_days === 1 ? 'day' : 'days'} logged`}
           </div>
         </button>
 
         <button
           type="button"
-          onClick={onOpenCheckIn}
-          className="text-left p-3.5 rounded-2xl bg-ivory border border-[#E2DBD0] hover:border-sage/50 transition-colors"
+          onClick={onOpenMedications}
+          className="text-left p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#6FA3BF]/50 transition-colors"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
         >
-          <div className="flex items-center justify-between text-[11px] text-charcoal-muted font-semibold">
-            <span>Days recorded</span>
-            <CalendarCheck className="w-3.5 h-3.5 text-teal" aria-hidden="true" />
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] font-semibold">
+            <span>Medications</span>
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ backgroundColor: OVERVIEW_COLORS.powderBlueFill }}
+            >
+              <Pill className="w-3.5 h-3.5" style={{ color: OVERVIEW_COLORS.powderBlueStrong }} aria-hidden="true" />
+            </span>
           </div>
-          <div className="font-serif text-xl font-bold text-charcoal tabular-nums mt-1">
-            {daysLogged.logged_days}/{daysLogged.total_days}
+          <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1.5">
+            {meds.active_count === 0
+              ? 'None active'
+              : meds.taken_today_count > 0
+              ? `${meds.taken_today_count} taken today`
+              : 'In your care plan'}
           </div>
-          <div className="text-[11px] text-charcoal-muted tabular-nums">
-            {daysLogged.adherence_pct}% · {daysLogged.complete_days} complete
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+            {meds.active_count === 0
+              ? 'Manage in Calendar & Meds'
+              : `${meds.taken_doses} taken · ${meds.confirmed_missed_doses} missed (before today)`}
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => onDrillDownTrend('SL_SQ')}
-          className="text-left p-3.5 rounded-2xl bg-ivory border border-[#E2DBD0] hover:border-sage/50 transition-colors"
+          onClick={onOpenCareTeam}
+          className="text-left p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#8E7FB8]/50 transition-colors"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
         >
-          <div className="flex items-center justify-between text-[11px] text-charcoal-muted font-semibold">
-            <span>Sleep disruption</span>
-            <Moon className="w-3.5 h-3.5 text-lavender" aria-hidden="true" />
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] font-semibold">
+            <span>Next appointment</span>
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ backgroundColor: OVERVIEW_COLORS.lavenderFill }}
+            >
+              <Calendar className="w-3.5 h-3.5" style={{ color: OVERVIEW_COLORS.lavenderStrong }} aria-hidden="true" />
+            </span>
           </div>
-          <div className="font-serif text-xl font-bold text-charcoal tabular-nums mt-1">
-            {sleep.assessed_days > 0 ? `${sleep.frequency_pct}%` : '—'}
+          <div className="font-serif text-base font-bold text-[var(--text-primary)] truncate mt-1.5">
+            {nextAppt
+              ? nextAppt.scheduled_date || nextAppt.preferred_date || 'Requested'
+              : 'None scheduled'}
           </div>
-          <div className="text-[11px] text-charcoal-muted tabular-nums">
-            {sleep.reported_days > 0
-              ? `Avg ${sleep.avg_severity_when_reported}/4 intensity`
-              : sleep.assessed_days > 0
-              ? '0 disrupted days'
-              : 'Not yet recorded'}
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+            {nextAppt ? 'View in Care & Visits' : 'Request a visit anytime'}
           </div>
         </button>
       </div>

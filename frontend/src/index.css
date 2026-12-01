@@ -18,6 +18,27 @@
     --input: #FAF8F3;
     --ring: #5B6F54;
 
+    /* Soft Pastel Overview System Tokens */
+    --page-bg: #F5EFE6;
+    --card-bg: #FFFDF9;
+    --card-border: #E8DFD0;
+    --text-primary: #2B2F2A;
+    --text-secondary: #5C5C57;
+    --primary: #4A5F43;
+    --sage-fill: #E4EFE6;
+    --sage-strong: #5E8F6B;
+    --blush-fill: #F8DDD6;
+    --blush-strong: #D98C7A;
+    --lavender-fill: #E6DFF2;
+    --lavender-strong: #8E7FB8;
+    --butter-fill: #F9ECC9;
+    --butter-strong: #E0B04F;
+    --powder-blue-fill: #DAE9F1;
+    --powder-blue-strong: #6FA3BF;
+    --peach-fill: #FCEFE2;
+    --peach-accent: #E8A778;
+    --sand-fill: #F1EADD;
+
     /* Bento & custom chart variables */
     --color-foreground: #2E2924;
     --color-muted-foreground: #544E45;
