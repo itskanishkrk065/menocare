@@ -66,6 +66,7 @@ async def ensure_schema_migrations(conn) -> None:
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN display_density VARCHAR(16) DEFAULT 'comfortable'",
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN motion_preference VARCHAR(16) DEFAULT 'standard'",
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN dashboard_layout JSON",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN experience_settings JSON",
     )
     if is_pg:
         statements = tuple(

@@ -804,6 +804,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 {/* Modular 12-Column Drag-and-Drop Dashboard (Phase 7) */}
                 <DashboardGridEditor
                   layout={dashboardLayout}
+                  experienceSettings={personalisationProfile?.experience_settings}
+                  onUpdateExperienceSettings={async (nextExp) => {
+                    const updated = await api.updatePersonalisation({ experience_settings: nextExp });
+                    setPersonalisationProfile(updated);
+                  }}
                   ctx={{
                     overview,
                     history,

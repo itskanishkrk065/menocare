@@ -22,6 +22,7 @@ from backend.app.schemas import (
     LinkDoctorRequest,
     PersonalisationProfileResponse,
     PersonalisationPreferencesUpdate,
+    ExperienceSettingsPayload,
     PersonalGoalCreate,
     PersonalGoalUpdate,
     PersonalGoalResponse,
@@ -211,6 +212,7 @@ async def _build_personalisation_response(
             text_scale="standard",
             display_density="comfortable",
             motion_preference="standard",
+            experience_settings=ExperienceSettingsPayload(),
             language="en",
             updated_at=None,
         )
@@ -238,6 +240,7 @@ async def _build_personalisation_response(
         text_scale=pref.text_scale or "standard",
         display_density=pref.display_density or "comfortable",
         motion_preference=pref.motion_preference or "standard",
+        experience_settings=ExperienceSettingsPayload.model_validate(pref.experience_settings or {}),
         language=pref.language or "en",
         updated_at=pref.updated_at,
     )
@@ -314,6 +317,8 @@ async def update_personalisation_profile(
         pref.display_density = payload.display_density
     if "motion_preference" in fields_set and payload.motion_preference is not None:
         pref.motion_preference = payload.motion_preference
+    if "experience_settings" in fields_set and payload.experience_settings is not None:
+        pref.experience_settings = payload.experience_settings.model_dump()
     if "language" in fields_set and payload.language is not None:
         pref.language = payload.language
 

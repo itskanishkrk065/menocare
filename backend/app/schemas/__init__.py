@@ -312,6 +312,49 @@ DisplayDensity = Literal["comfortable", "compact"]
 MotionPreference = Literal["standard", "reduced"]
 
 
+class ExperienceSettingsPayload(BaseModel):
+    version: int = Field(default=1, ge=1, le=10)
+    # Dashboard & context-aware presentation
+    active_preset: Literal["essentials", "symptom_focus", "sleep_recovery", "cycle_focus", "complete"] = "complete"
+    visibility_rules: Dict[str, Literal["always", "relevant", "collapsed", "hidden"]] = Field(default_factory=dict)
+    context_aware_enabled: bool = True
+    # Extended appearance
+    font_family: Literal["default", "sans", "dyslexia"] = "default"
+    line_spacing: Literal["standard", "relaxed"] = "standard"
+    reading_width: Literal["standard", "narrow"] = "standard"
+    focus_reading_mode: bool = False
+    # Extended accessibility & cognitive mode
+    high_contrast: bool = False
+    reduced_color_intensity: bool = False
+    colorblind_palette: bool = False
+    larger_chart_labels: bool = False
+    clearer_focus_borders: bool = False
+    larger_controls: bool = False
+    simplify_experience: bool = False
+    # Extended notifications
+    follow_up_reminders: bool = True
+    app_updates: bool = True
+    quiet_hours_start: Optional[str] = Field(default=None, max_length=8)
+    quiet_hours_end: Optional[str] = Field(default=None, max_length=8)
+    reminder_frequency: Literal["daily", "weekly", "as_needed"] = "daily"
+    reminder_channel: Literal["in_app", "email", "both"] = "in_app"
+    # Personal analytics & adaptive density
+    preferred_symptoms: List[str] = Field(default_factory=list, max_length=12)
+    preferred_chart_view: Literal["chart", "summary", "both"] = "chart"
+    show_comparisons: bool = True
+    adaptive_density: Literal["simple", "more", "detailed"] = "more"
+    # Privacy & configurable reports
+    share_notes_in_reports: bool = False
+    default_report_sections: List[str] = Field(
+        default_factory=lambda: ["summary", "trends", "observations", "medications", "cycle", "questions"],
+        max_length=12,
+    )
+    # Custom navigation & learning centre
+    pinned_tabs: List[str] = Field(default_factory=list, max_length=10)
+    hidden_tabs: List[str] = Field(default_factory=list, max_length=10)
+    preferred_topics: List[str] = Field(default_factory=list, max_length=12)
+
+
 class PersonalisationPreferencesUpdate(BaseModel):
     preferred_display_name: Optional[str] = Field(default=None, max_length=80)
     health_priorities: Optional[List[HealthPriorityCode]] = None
@@ -331,6 +374,7 @@ class PersonalisationPreferencesUpdate(BaseModel):
     text_scale: Optional[TextScale] = None
     display_density: Optional[DisplayDensity] = None
     motion_preference: Optional[MotionPreference] = None
+    experience_settings: Optional[ExperienceSettingsPayload] = None
     language: Optional[Literal["en"]] = None
 
     @field_validator("reminder_medication_time")
@@ -409,6 +453,7 @@ class PersonalisationProfileResponse(BaseModel):
     text_scale: TextScale = "standard"
     display_density: DisplayDensity = "comfortable"
     motion_preference: MotionPreference = "standard"
+    experience_settings: ExperienceSettingsPayload = Field(default_factory=ExperienceSettingsPayload)
     language: Literal["en"] = "en"
     updated_at: Optional[datetime] = None
 

@@ -7,32 +7,44 @@ import type {
   DashboardRegistryEntry,
 } from '../types';
 import type { SymptomRankingItem } from '../../types/patientOverview';
+import type { ComponentVisibilityRule } from '../../types/personalisation';
 import { DASHBOARD_STRINGS } from '../dashboardStrings';
 
 interface ComponentSettingsModalProps {
   item: DashboardLayoutItem | null;
   entry: DashboardRegistryEntry | null;
   symptoms: SymptomRankingItem[];
+  visibilityRule?: ComponentVisibilityRule;
+  isProtected?: boolean;
   onClose: () => void;
-  onSave: (instanceId: string, view: DashboardComponentView, config: DashboardComponentConfig) => void;
+  onSave: (
+    instanceId: string,
+    view: DashboardComponentView,
+    config: DashboardComponentConfig,
+    visibilityRule?: ComponentVisibilityRule
+  ) => void;
 }
 
 export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
   item,
   entry,
   symptoms,
+  visibilityRule = 'always',
+  isProtected = false,
   onClose,
   onSave,
 }) => {
   const [view, setView] = useState<DashboardComponentView>(item?.view || 'chart');
   const [config, setConfig] = useState<DashboardComponentConfig>(item?.config || {});
+  const [visibility, setVisibility] = useState<ComponentVisibilityRule>(visibilityRule);
 
   useEffect(() => {
     if (item) {
       setView(item.view);
       setConfig(item.config || {});
+      setVisibility(visibilityRule);
     }
-  }, [item]);
+  }, [item, visibilityRule]);
 
   if (!item || !entry) return null;
 
@@ -172,6 +184,52 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
               </label>
             </div>
           )}
+
+          {/* Information Density */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold text-[var(--text-primary)] block">
+              Information density
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['concise', 'detailed'] as const).map((lvl) => {
+                const active = (config.detail_level || 'concise') === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setConfig((c) => ({ ...c, detail_level: lvl }))}
+                    className={`h-9 rounded-xl border text-xs font-semibold capitalize ${
+                      active
+                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
+                    }`}
+                  >
+                    {lvl === 'concise' ? 'Compact' : 'Detailed'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Visibility Behaviour */}
+          {!isProtected && (
+            <div className="space-y-1">
+              <label htmlFor="cfg-visibility" className="text-xs font-semibold text-[var(--text-primary)] block">
+                Visibility rule
+              </label>
+              <select
+                id="cfg-visibility"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as ComponentVisibilityRule)}
+                className="w-full h-10 px-3 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+              >
+                <option value="always">Always show</option>
+                <option value="relevant">Show when relevant</option>
+                <option value="collapsed">Collapse by default</option>
+                <option value="hidden">Hide</option>
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
@@ -190,7 +248,7 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
           <button
             type="button"
             onClick={() => {
-              onSave(item.instance_id, view, config);
+              onSave(item.instance_id, view, config, isProtected ? 'always' : visibility);
               onClose();
             }}
             className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"

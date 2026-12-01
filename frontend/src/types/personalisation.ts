@@ -50,6 +50,79 @@ export const DEFAULT_DASHBOARD_SECTION_ORDER: DashboardSectionKey[] = [
   'patterns_and_concentration',
 ];
 
+export type DashboardPresetId = 'essentials' | 'symptom_focus' | 'sleep_recovery' | 'cycle_focus' | 'complete';
+export type ComponentVisibilityRule = 'always' | 'relevant' | 'collapsed' | 'hidden';
+export type FontFamilyPreference = 'default' | 'sans' | 'dyslexia';
+export type LineSpacingPreference = 'standard' | 'relaxed';
+export type ReadingWidthPreference = 'standard' | 'narrow';
+export type AdaptiveDensityLevel = 'simple' | 'more' | 'detailed';
+
+export interface ExperienceSettings {
+  version: number;
+  active_preset: DashboardPresetId;
+  visibility_rules: Record<string, ComponentVisibilityRule>;
+  context_aware_enabled: boolean;
+  font_family: FontFamilyPreference;
+  line_spacing: LineSpacingPreference;
+  reading_width: ReadingWidthPreference;
+  focus_reading_mode: boolean;
+  high_contrast: boolean;
+  reduced_color_intensity: boolean;
+  colorblind_palette: boolean;
+  larger_chart_labels: boolean;
+  clearer_focus_borders: boolean;
+  larger_controls: boolean;
+  simplify_experience: boolean;
+  follow_up_reminders: boolean;
+  app_updates: boolean;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+  reminder_frequency: 'daily' | 'weekly' | 'as_needed';
+  reminder_channel: 'in_app' | 'email' | 'both';
+  preferred_symptoms: string[];
+  preferred_chart_view: 'chart' | 'summary' | 'both';
+  show_comparisons: boolean;
+  adaptive_density: AdaptiveDensityLevel;
+  share_notes_in_reports: boolean;
+  default_report_sections: string[];
+  pinned_tabs: string[];
+  hidden_tabs: string[];
+  preferred_topics: string[];
+}
+
+export const DEFAULT_EXPERIENCE_SETTINGS: ExperienceSettings = {
+  version: 1,
+  active_preset: 'complete',
+  visibility_rules: {},
+  context_aware_enabled: true,
+  font_family: 'default',
+  line_spacing: 'standard',
+  reading_width: 'standard',
+  focus_reading_mode: false,
+  high_contrast: false,
+  reduced_color_intensity: false,
+  colorblind_palette: false,
+  larger_chart_labels: false,
+  clearer_focus_borders: false,
+  larger_controls: false,
+  simplify_experience: false,
+  follow_up_reminders: true,
+  app_updates: true,
+  quiet_hours_start: null,
+  quiet_hours_end: null,
+  reminder_frequency: 'daily',
+  reminder_channel: 'in_app',
+  preferred_symptoms: [],
+  preferred_chart_view: 'chart',
+  show_comparisons: true,
+  adaptive_density: 'more',
+  share_notes_in_reports: false,
+  default_report_sections: ['summary', 'trends', 'observations', 'medications', 'cycle', 'questions'],
+  pinned_tabs: [],
+  hidden_tabs: [],
+  preferred_topics: [],
+};
+
 export interface PersonalisationProfile {
   patient_id: string;
   full_name: string;
@@ -73,6 +146,7 @@ export interface PersonalisationProfile {
   text_scale: TextScale;
   display_density: DisplayDensity;
   motion_preference: MotionPreference;
+  experience_settings?: ExperienceSettings;
   language: SupportedLanguage;
   updated_at: string | null;
 }
@@ -94,6 +168,7 @@ export interface PersonalisationUpdatePayload {
   text_scale?: TextScale;
   display_density?: DisplayDensity;
   motion_preference?: MotionPreference;
+  experience_settings?: ExperienceSettings;
   language?: SupportedLanguage;
 }
 
