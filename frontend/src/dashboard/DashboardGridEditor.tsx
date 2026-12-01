@@ -60,6 +60,7 @@ import {
   getFreeWidthPct,
   hasAnyOverlap,
   initializeFreePositions,
+  resolveFreeReflow,
   resolveNonOverlappingPosition,
   type CanvasRect,
 } from './freeCanvasLayout';
@@ -208,6 +209,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const anchorHeightsRef = useRef<Record<string, number>>({});
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const [canvasWidthPx, setCanvasWidthPx] = useState<number>(1120);
   const [freeDrag, setFreeDrag] = useState<{
@@ -217,23 +219,32 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     hasOverlap: boolean;
   } | null>(null);
 
-  // Measure card heights and canvas width for accurate non-overlapping free layout
+  // Measure card heights and canvas width accurately via functional state updater (no stale closure)
   useEffect(() => {
     const updateMeasurements = () => {
       if (canvasRef.current && canvasRef.current.offsetWidth > 0) {
-        setCanvasWidthPx(canvasRef.current.offsetWidth);
+        const w = Math.round(canvasRef.current.getBoundingClientRect().width);
+        setCanvasWidthPx((prev) => (prev === w ? prev : w));
       }
-      const next: Record<string, number> = {};
-      let changed = false;
-      for (const [id, el] of Object.entries(cardRefs.current)) {
-        if (el && el.offsetHeight > 0) {
-          next[id] = el.offsetHeight;
-          if (measuredHeights[id] !== el.offsetHeight) changed = true;
+      setMeasuredHeights((prev) => {
+        let changed = false;
+        const next: Record<string, number> = { ...prev };
+        for (const [id, el] of Object.entries(cardRefs.current)) {
+          if (el) {
+            const h = Math.round(el.getBoundingClientRect().height);
+            if (h > 0) {
+              if (!anchorHeightsRef.current[id]) {
+                anchorHeightsRef.current[id] = h;
+              }
+              if (prev[id] !== h) {
+                next[id] = h;
+                changed = true;
+              }
+            }
+          }
         }
-      }
-      if (changed) {
-        setMeasuredHeights((prev) => ({ ...prev, ...next }));
-      }
+        return changed ? next : prev;
+      });
     };
 
     updateMeasurements();
@@ -248,38 +259,16 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
   const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 220;
 
-  // Keep saved (x, y) intact; only nudge down if a card grows (e.g. larger font size) and overlaps one below it
+  // Dynamic delta-based reflow: expands downward on expand, reclaims space upward on collapse, zero drift
   const resolvedFreePositions = useMemo(() => {
     if (layoutMode !== 'free') return {} as Record<string, { x: number; y: number }>;
-    const free = [...activeLayout.items.slice(2)].sort(
-      (a, b) => (typeof a.y === 'number' ? a.y : 0) - (typeof b.y === 'number' ? b.y : 0)
-    );
-    const placed: CanvasRect[] = [];
-    const out: Record<string, { x: number; y: number }> = {};
-    const safeW = Math.max(canvasWidthPx, 320);
-
-    for (const item of free) {
-      const widthPct = getFreeWidthPct(item.size, item.orientation);
-      const heightPx = getCardHeight(item.instance_id);
-      const x = Math.max(0, Math.min(100 - widthPct, typeof item.x === 'number' ? item.x : 0));
-      let y = Math.max(0, typeof item.y === 'number' ? item.y : 0);
-
-      for (const p of placed) {
-        const aL = (x / 100) * safeW;
-        const aR = aL + (widthPct / 100) * safeW;
-        const bL = (p.leftPct / 100) * safeW;
-        const bR = bL + (p.widthPct / 100) * safeW;
-        const horiz = aL < bR + 12 && aR + 12 > bL;
-        const vert = y < p.topPx + p.heightPx + 12 && y + heightPx + 12 > p.topPx;
-        if (horiz && vert) {
-          y = Math.round(p.topPx + p.heightPx + 12);
-        }
-      }
-
-      placed.push({ id: item.instance_id, leftPct: x, widthPct, topPx: y, heightPx });
-      out[item.instance_id] = { x, y };
-    }
-    return out;
+    return resolveFreeReflow({
+      items: activeLayout.items.slice(2),
+      measuredHeights,
+      anchorHeights: anchorHeightsRef.current,
+      containerWidthPx: canvasWidthPx,
+      gapPx: 12,
+    });
   }, [activeLayout.items, layoutMode, measuredHeights, canvasWidthPx]);
 
   const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {

@@ -247,3 +247,87 @@ export function initializeFreePositions(
     };
   });
 }
+
+export function resolveFreeReflow(params: {
+  items: DashboardLayoutItem[];
+  measuredHeights: Record<string, number>;
+  anchorHeights: Record<string, number>;
+  containerWidthPx: number;
+  gapPx?: number;
+}): Record<string, { x: number; y: number }> {
+  const { items, measuredHeights, anchorHeights, containerWidthPx, gapPx = 12 } = params;
+  const safeW = Math.max(containerWidthPx, 320);
+
+  const sorted = [...items].sort((a, b) => {
+    const dy = (typeof a.y === 'number' ? a.y : 0) - (typeof b.y === 'number' ? b.y : 0);
+    if (dy !== 0) return dy;
+    return (typeof a.x === 'number' ? a.x : 0) - (typeof b.x === 'number' ? b.x : 0);
+  });
+
+  const placed: Array<{
+    id: string;
+    leftPct: number;
+    widthPct: number;
+    baseTopPx: number;
+    topPx: number;
+    anchorH: number;
+    bottomPx: number;
+  }> = [];
+
+  const out: Record<string, { x: number; y: number }> = {};
+
+  for (const item of sorted) {
+    const widthPct = getFreeWidthPct(item.size, item.orientation);
+    const x = Math.max(0, Math.min(100 - widthPct, typeof item.x === 'number' ? item.x : 0));
+    const baseY = Math.max(0, typeof item.y === 'number' ? item.y : 0);
+    const h = measuredHeights[item.instance_id] || anchorHeights[item.instance_id] || 220;
+    const anchorH = anchorHeights[item.instance_id] || h;
+
+    const aL = (x / 100) * safeW;
+    const aR = aL + (widthPct / 100) * safeW;
+
+    // Calculate net vertical shift from any card originally above this one in the same horizontal band
+    let maxShift = 0;
+    let hasRelevantAbove = false;
+    for (const p of placed) {
+      const bL = (p.leftPct / 100) * safeW;
+      const bR = bL + (p.widthPct / 100) * safeW;
+      const horizOverlap = aL < bR + gapPx && aR + gapPx > bL;
+      const wasAbove = p.baseTopPx + p.anchorH <= baseY + gapPx + 8;
+      if (horizOverlap && wasAbove) {
+        const pOrigBottom = p.baseTopPx + p.anchorH;
+        const shift = p.bottomPx - pOrigBottom;
+        if (!hasRelevantAbove || shift > maxShift) {
+          maxShift = shift;
+          hasRelevantAbove = true;
+        }
+      }
+    }
+
+    let y = Math.max(0, Math.round(baseY + (hasRelevantAbove ? maxShift : 0)));
+
+    // Guarantee zero overlap with all previously placed cards
+    for (const p of placed) {
+      const bL = (p.leftPct / 100) * safeW;
+      const bR = bL + (p.widthPct / 100) * safeW;
+      const horizOverlap = aL < bR + gapPx && aR + gapPx > bL;
+      const vertOverlap = y < p.bottomPx + gapPx && y + h + gapPx > p.topPx;
+      if (horizOverlap && vertOverlap) {
+        y = Math.round(p.bottomPx + gapPx);
+      }
+    }
+
+    placed.push({
+      id: item.instance_id,
+      leftPct: x,
+      widthPct,
+      baseTopPx: baseY,
+      topPx: y,
+      anchorH,
+      bottomPx: y + h,
+    });
+    out[item.instance_id] = { x, y };
+  }
+
+  return out;
+}

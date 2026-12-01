@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   initializeFreePositions,
   rectsOverlap,
+  resolveFreeReflow,
   resolveNonOverlappingPosition,
   SIZE_WIDTH_PCT,
 } from './freeCanvasLayout.ts';
@@ -103,6 +104,37 @@ describe('freeCanvasLayout', () => {
         };
         assert.equal(rectsOverlap(ra, rb, 1120, 16), false);
       }
+    }
+  });
+
+  it('reclaims vertical space on collapse and restores exact position across 10x repeated expand/collapse', () => {
+    const items: DashboardLayoutItem[] = [
+      { instance_id: 'next_steps', component_id: 'next_steps', size: 'L', view: 'chart', config: {}, x: 0, y: 0 },
+      { instance_id: 'sleep_recovery', component_id: 'sleep_recovery', size: 'S', view: 'chart', config: {}, x: 0, y: 292 },
+    ];
+    // Initially next_steps is expanded (280px)
+    const anchorHeights = { next_steps: 280, sleep_recovery: 160 };
+
+    for (let i = 0; i < 10; i++) {
+      // Collapse next_steps to 72px -> sleep_recovery must move UP to 84px (72 + 12)
+      const collapsed = resolveFreeReflow({
+        items,
+        measuredHeights: { next_steps: 72, sleep_recovery: 160 },
+        anchorHeights,
+        containerWidthPx: 1120,
+        gapPx: 12,
+      });
+      assert.equal(collapsed.sleep_recovery.y, 84);
+
+      // Re-expand next_steps to 280px -> sleep_recovery must return to exact 292px
+      const expanded = resolveFreeReflow({
+        items,
+        measuredHeights: { next_steps: 280, sleep_recovery: 160 },
+        anchorHeights,
+        containerWidthPx: 1120,
+        gapPx: 12,
+      });
+      assert.equal(expanded.sleep_recovery.y, 292);
     }
   });
 });
