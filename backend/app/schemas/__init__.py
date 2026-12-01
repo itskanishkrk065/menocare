@@ -519,6 +519,10 @@ class PersonalGoalResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentOrientation = Literal["horizontal", "vertical"]
+DashboardComponentView = Literal["chart", "summary"]
+
 
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
@@ -671,6 +675,10 @@ class JournalEntryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentOrientation = Literal["horizontal", "vertical"]
+DashboardComponentView = Literal["chart", "summary"]
+
 
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
@@ -817,6 +825,10 @@ class SavedInsightResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentOrientation = Literal["horizontal", "vertical"]
+DashboardComponentView = Literal["chart", "summary"]
 
 
 class DashboardLayoutItem(BaseModel):
@@ -1050,6 +1062,10 @@ class DoctorQuestionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+DashboardComponentSize = Literal["S", "M", "L"]
+DashboardComponentOrientation = Literal["horizontal", "vertical"]
+DashboardComponentView = Literal["chart", "summary"]
+
 
 class DashboardLayoutItem(BaseModel):
     instance_id: str = Field(min_length=1, max_length=64)
@@ -1199,10 +1215,6 @@ class ConsultationPrepResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Phase 7: Modular Dashboard Builder & Layout Persistence Schemas
 # ---------------------------------------------------------------------------
-
-DashboardComponentSize = Literal["S", "M", "L"]
-DashboardComponentOrientation = Literal["horizontal", "vertical"]
-DashboardComponentView = Literal["chart", "summary"]
 
 DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "greeting_today": {
