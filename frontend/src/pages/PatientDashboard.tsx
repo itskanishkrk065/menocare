@@ -43,7 +43,6 @@ import { MedicationAdherenceCard } from '../components/patient/MedicationAdheren
 import { MRSAssessmentModal } from '../components/patient/MRSAssessmentModal';
 import { CareTeamChatModal } from '../components/patient/CareTeamChatModal';
 import { BiomarkerGaugesCard } from '../components/patient/BiomarkerGaugesCard';
-import { AnalyticsBento } from '@/components/ui/analytics-bento';
 import { getPatientBentoData } from '@/lib/bento-adapters';
 import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawer';
 import { ReportPreviewModal } from '../components/patient/ReportPreviewModal';
@@ -210,6 +209,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     title: string;
     description: string;
   } | null>(null);
+  const [dismissedAlertSig, setDismissedAlertSig] = useState<string>('');
   const [unansweredQuestionsCount, setUnansweredQuestionsCount] = useState<number>(0);
 
   const storageUserId = String(user?.id || profile?.id || 'default');
@@ -722,6 +722,59 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             ) : overview ? (
               <div className="space-y-4">
+                {/* Top Health Pattern Checkup / Warning Notification */}
+                {(() => {
+                  const activeAlertSig = alerts
+                    .map((a) => `${a.id}:${a.condition_code || ''}:${a.severity || ''}`)
+                    .join('|');
+                  if (alerts.length === 0 || dismissedAlertSig === activeAlertSig) return null;
+                  const topAlert = alerts[0];
+                  const alertTitle =
+                    topAlert?.condition_name ||
+                    topAlert?.title ||
+                    'Health pattern checkup notice';
+                  const alertDetail =
+                    topAlert?.patient_message ||
+                    topAlert?.message ||
+                    topAlert?.description ||
+                    'A pattern in your recent logs may be worth reviewing with your care team.';
+                  return (
+                    <div
+                      role="alert"
+                      aria-live="polite"
+                      className="rounded-2xl px-4 py-3 bg-[var(--blush-fill)] border border-[#EBC2B7] flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <AlertCircle className="w-4 h-4 text-[#C25D48] shrink-0" aria-hidden="true" />
+                        <span className="text-[var(--text-primary)]">
+                          <strong>
+                            {alerts.length > 1
+                              ? `${alerts.length} health pattern warnings — ${alertTitle}:`
+                              : `Health pattern warning — ${alertTitle}:`}
+                          </strong>{' '}
+                          {alertDetail}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('insights')}
+                          className="text-xs font-semibold text-[#9E3F2C] hover:underline"
+                        >
+                          Review
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDismissedAlertSig(activeAlertSig)}
+                          className="text-xs font-semibold text-[var(--text-secondary)] hover:underline"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Subtle Milestone Acknowledgement (shown once per achieved milestone) */}
                 {milestoneNotice && (
                   <div
@@ -789,7 +842,19 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   } satisfies DashboardRuntimeContext}
                   onSaveLayout={async (next) => {
                     const saved = await api.saveDashboardLayout(next);
-                    setDashboardLayout(saved);
+                    const merged: DashboardLayout = {
+                      ...saved,
+                      layout_mode: saved?.layout_mode ?? next.layout_mode ?? 'grid',
+                      items: (saved?.items || next.items).map((it: any) => {
+                        const localItem = next.items.find((n) => n.instance_id === it.instance_id);
+                        return {
+                          ...it,
+                          x: typeof it.x === 'number' ? it.x : localItem?.x,
+                          y: typeof it.y === 'number' ? it.y : localItem?.y,
+                        };
+                      }),
+                    };
+                    setDashboardLayout(merged);
                   }}
                   onResetLayout={async () => {
                     const reset = await api.resetDashboardLayout();

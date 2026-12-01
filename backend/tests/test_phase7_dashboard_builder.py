@@ -104,11 +104,12 @@ async def test_phase7_layout_validation_persistence_and_reset():
         }
         assert (await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=dup_single)).status_code == 422
 
-        # 6. Allow adding second symptom_trends instance + switching view to summary
+        # 6. Allow adding second symptom_trends instance + switching view to summary + Free Move coordinates
         custom = {
             "version": 1,
+            "layout_mode": "free",
             "items": [
-                it if it["component_id"] != "sleep_recovery" else {**it, "view": "summary", "size": "M"}
+                it if it["component_id"] != "sleep_recovery" else {**it, "view": "summary", "size": "M", "x": 51.0, "y": 140}
                 for it in default_layout["items"]
             ]
             + [
@@ -118,20 +119,25 @@ async def test_phase7_layout_validation_persistence_and_reset():
                     "size": "M",
                     "view": "summary",
                     "config": {"symptom_code": "SL_SQ", "period": 7},
+                    "x": 0.0,
+                    "y": 420,
                 }
             ],
         }
         saved = await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=custom)
         assert saved.status_code == 200
 
-        # 7. Survives logout / login
+        # 7. Survives logout / login (including layout_mode='free' and x/y coordinates)
         relogin = await client.post("/api/v1/auth/login", json={"email": p1_email, "password": "Password123!"})
         fresh_h = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
         loaded = (await client.get("/api/v1/patients/dashboard-layout", headers=fresh_h)).json()
+        assert loaded["layout_mode"] == "free"
         assert any(i["instance_id"] == "symptom_trends_sleep" for i in loaded["items"])
         sleep_item = next(i for i in loaded["items"] if i["component_id"] == "sleep_recovery")
         assert sleep_item["view"] == "summary"
         assert sleep_item["size"] == "M"
+        assert sleep_item["x"] == 51.0
+        assert sleep_item["y"] == 140
 
         # 8. Reset restores default
         reset = await client.post("/api/v1/patients/dashboard-layout/reset", headers=fresh_h)
