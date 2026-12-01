@@ -20,6 +20,7 @@ interface RankedSymptomBreakdownProps {
   days: number;
   selectedSymptomCode?: string;
   onSelectSymptom?: (code: string) => void;
+  initialVisibleCount?: number;
   className?: string;
 }
 
@@ -43,11 +44,12 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
   days,
   selectedSymptomCode,
   onSelectSymptom,
+  initialVisibleCount = 5,
   className = '',
 }) => {
   const [showAll, setShowAll] = useState(false);
 
-  // Exclude symptoms with fewer than 3 assessed days from the top-5 ranking
+  // Exclude symptoms with fewer than 3 assessed days from the top ranking
   // (low-data items remain visible under "symptoms need more data")
   const eligibleItems = [...ranking]
     .filter((r) => r.assessed_days >= 3)
@@ -56,7 +58,7 @@ export const RankedSymptomBreakdown: React.FC<RankedSymptomBreakdownProps> = ({
         b.avg_intensity_across_assessed - a.avg_intensity_across_assessed ||
         b.reporting_frequency_pct - a.reporting_frequency_pct
     );
-  const visibleItems = showAll ? eligibleItems : eligibleItems.slice(0, 5);
+  const visibleItems = showAll ? eligibleItems : eligibleItems.slice(0, initialVisibleCount);
 
   return (
     <div
