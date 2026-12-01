@@ -1285,6 +1285,63 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
     },
+    # Wave 2 Signature Components
+    "my_week": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "good_days": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "quick_log": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "S",
+        "supported_views": ("chart",),
+        "default_view": "chart",
+    },
+    "my_wins": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "S",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "body_map": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "time_of_day": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
+    "what_helps": {
+        "required": False,
+        "multi_instance": False,
+        "supported_sizes": ("S", "M", "L"),
+        "default_size": "M",
+        "supported_views": ("chart", "summary"),
+        "default_view": "chart",
+    },
 }
 
 ALLOWED_CONFIG_KEYS = {

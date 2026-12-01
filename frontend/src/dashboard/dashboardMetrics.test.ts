@@ -8,6 +8,9 @@ import {
   getHotFlashMetrics,
   getCycleMetrics,
   getTrendMetrics,
+  getMyWeekMetrics,
+  getGoodDaysMetrics,
+  getMyWinsMetrics,
 } from './dashboardMetrics.ts';
 import { DASHBOARD_STRINGS } from './dashboardStrings.ts';
 import type { DashboardRuntimeContext } from './types.ts';
@@ -181,6 +184,16 @@ test('shared metric selectors produce identical deterministic numbers for Chart 
   const trend = getTrendMetrics(MOCK_CTX, { symptom_code: 'VM_HF' });
   assert.equal(trend.latestValue, 2);
   assert.equal(trend.maxScale, 4);
+
+  const week = getMyWeekMetrics(MOCK_CTX);
+  assert.equal(week.days.length, 7);
+  assert.equal(week.totalDays, 7);
+
+  const goodDays = getGoodDaysMetrics(MOCK_CTX);
+  assert.equal(goodDays.dots.length, 30);
+
+  const wins = getMyWinsMetrics(MOCK_CTX);
+  assert.equal(wins.wins.length, 0);
 });
 
 test('plain-language copy strings avoid banned jargon and stay within title word limits', () => {

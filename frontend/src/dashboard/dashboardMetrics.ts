@@ -207,3 +207,165 @@ export function getTrendMetrics(ctx: DashboardRuntimeContext, config: DashboardC
     direction: ctx.overview.overall_summary.direction,
   };
 }
+
+export interface WeekDayEntry {
+  date: string;
+  dayLabel: string;
+  dateNum: string;
+  status: 'complete' | 'incomplete' | 'missing' | 'future';
+  burden: number | null;
+  severityBand: 'mild' | 'moderate' | 'higher' | 'none';
+  severityLabel: string;
+  hasHotFlash: boolean;
+  hasSleep: boolean;
+  record: any | null;
+}
+
+function getBurdenBand(burden: number | null): { band: 'mild' | 'moderate' | 'higher' | 'none'; label: string } {
+  if (burden === null || burden === undefined) return { band: 'none', label: 'Not recorded' };
+  const ratio = burden / 24;
+  if (ratio <= 0.34) return { band: 'mild', label: 'Mild' };
+  if (ratio <= 0.67) return { band: 'moderate', label: 'Moderate' };
+  return { band: 'higher', label: 'Higher' };
+}
+
+export function getMyWeekMetrics(ctx: DashboardRuntimeContext) {
+  const endIso = ctx.overview.period.end_date;
+  const endDate = new Date(`${endIso}T00:00:00Z`);
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const burdenByDate = new Map(
+    (ctx.overview.burden_series || []).map((b) => [b.date, b])
+  );
+  const hfByDate = new Map(
+    (ctx.overview.time_series['VM_HF'] || []).map((p) => [p.date, p.intensity])
+  );
+  const slByDate = new Map(
+    (ctx.overview.time_series['SL_SQ'] || []).map((p) => [p.date, p.intensity])
+  );
+  const historyByDate = new Map(
+    (ctx.history || []).map((h) => [String(h?.date || h?.assessment_date || '').slice(0, 10), h])
+  );
+
+  const days: WeekDayEntry[] = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(endDate);
+    d.setUTCDate(endDate.getUTCDate() - offset);
+    const iso = d.toISOString().slice(0, 10);
+    const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const dateNum = String(d.getUTCDate());
+    const bPoint = burdenByDate.get(iso);
+    const rec = historyByDate.get(iso) || null;
+    const isFuture = iso > todayIso;
+
+    let status: WeekDayEntry['status'] = 'missing';
+    if (isFuture) {
+      status = 'future';
+    } else if (bPoint?.status === 'complete' || (bPoint && bPoint.burden !== null)) {
+      status = 'complete';
+    } else if (bPoint?.status === 'incomplete' || rec) {
+      status = 'incomplete';
+    }
+
+    const burden = bPoint?.burden ?? null;
+    const { band, label } = getBurdenBand(burden);
+    const hfVal = hfByDate.get(iso);
+    const slVal = slByDate.get(iso);
+
+    days.push({
+      date: iso,
+      dayLabel,
+      dateNum,
+      status,
+      burden,
+      severityBand: band,
+      severityLabel: label,
+      hasHotFlash: (typeof hfVal === 'number' && hfVal > 0) || (typeof rec?.hot_flashes === 'number' && rec.hot_flashes > 0),
+      hasSleep: typeof slVal === 'number' && slVal > 0,
+      record: rec,
+    });
+  }
+
+  const loggedDays = days.filter((d) => d.status === 'complete' || d.status === 'incomplete');
+  const bandCounts = { mild: 0, moderate: 0, higher: 0 };
+  for (const d of loggedDays) {
+    if (d.severityBand === 'mild') bandCounts.mild++;
+    else if (d.severityBand === 'moderate') bandCounts.moderate++;
+    else if (d.severityBand === 'higher') bandCounts.higher++;
+  }
+
+  let dominantLine: string | null = null;
+  if (loggedDays.length >= 2) {
+    const top = Object.entries(bandCounts).sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] > 0) {
+      dominantLine = `Your week was mostly ${top[0]}.`;
+    }
+  }
+
+  return {
+    days,
+    loggedCount: loggedDays.length,
+    totalDays: 7,
+    dominantLine,
+  };
+}
+
+export function getGoodDaysMetrics(ctx: DashboardRuntimeContext) {
+  const series = (ctx.overview.burden_series || []).slice(-30);
+  const historyByDate = new Map(
+    (ctx.history || []).map((h) => [String(h?.date || h?.assessment_date || '').slice(0, 10), h])
+  );
+
+  // Ensure exactly 30 calendar positions ending at period.end_date
+  const endDate = new Date(`${ctx.overview.period.end_date}T00:00:00Z`);
+  const byDate = new Map(series.map((s) => [s.date, s]));
+  const dots: Array<{
+    date: string;
+    burden: number | null;
+    band: 'mild' | 'moderate' | 'higher' | 'none';
+    label: string;
+    record: any | null;
+  }> = [];
+
+  for (let offset = 29; offset >= 0; offset--) {
+    const d = new Date(endDate);
+    d.setUTCDate(endDate.getUTCDate() - offset);
+    const iso = d.toISOString().slice(0, 10);
+    const pt = byDate.get(iso);
+    const burden = pt?.burden ?? null;
+    const { band, label } = getBurdenBand(burden);
+    dots.push({
+      date: iso,
+      burden,
+      band,
+      label,
+      record: historyByDate.get(iso) || null,
+    });
+  }
+
+  const loggedDots = dots.filter((d) => d.band !== 'none');
+  const mildCount = loggedDots.filter((d) => d.band === 'mild').length;
+  const moderateCount = loggedDots.filter((d) => d.band === 'moderate').length;
+  const higherCount = loggedDots.filter((d) => d.band === 'higher').length;
+
+  return {
+    dots,
+    loggedCount: loggedDots.length,
+    mildCount,
+    moderateCount,
+    higherCount,
+  };
+}
+
+export function getMyWinsMetrics(ctx: DashboardRuntimeContext) {
+  const improving = ctx.overview.trend_buckets?.improving || [];
+  const wins = improving.slice(0, 3).map((item) => {
+    const deltaAbs = Math.abs(Number(item.delta_avg_intensity || 0));
+    return {
+      code: item.code,
+      name: item.name,
+      delta: Number(deltaAbs.toFixed(1)),
+    };
+  });
+  return { wins };
+}

@@ -129,6 +129,54 @@ function LibraryThumbnail({ id }: { id: string }) {
       </div>
     );
   }
+  if (id === 'my_week') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-2 grid grid-cols-7 gap-1 items-center">
+        {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <span
+            key={i}
+            className={`h-7 rounded ${
+              i === 4 ? 'border border-dashed border-[var(--card-border)]' : 'bg-[#5E8F6B]/75'
+            }`}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (id === 'good_days') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-1.5 grid grid-cols-10 gap-1 items-center">
+        {Array.from({ length: 20 }).map((_, i) => (
+          <span
+            key={i}
+            className={`w-2 h-2 rounded-full ${
+              i % 5 === 0
+                ? 'border border-[var(--card-border)]'
+                : i % 4 === 0
+                ? 'bg-[#E0B04F]'
+                : 'bg-[#5E8F6B]'
+            }`}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (id === 'quick_log') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 grid grid-cols-2 gap-2 items-center">
+        <span className="h-7 rounded-lg bg-[var(--primary)]/85" />
+        <span className="h-7 rounded-lg bg-[var(--blush-fill)] border border-[#EBC2B7]" />
+      </div>
+    );
+  }
+  if (id === 'my_wins') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 flex items-center gap-2">
+        <span className="h-6 w-20 rounded-lg bg-[var(--sage-fill)]" />
+        <span className="h-6 w-16 rounded-lg bg-[var(--sage-fill)]" />
+      </div>
+    );
+  }
   return (
     <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 space-y-1.5">
       <span className="block h-2 w-1/2 rounded bg-[var(--primary)]/60" />

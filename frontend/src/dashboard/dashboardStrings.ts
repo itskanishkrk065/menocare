@@ -118,5 +118,40 @@ export const DASHBOARD_STRINGS = {
       description: 'Next visit status, saved insights, and doctor questions.',
       emptyState: 'No upcoming visits requested yet.',
     },
+    my_week: {
+      title: 'My Week',
+      description: 'Quick view of your last 7 calendar days.',
+      emptyState: 'No check-ins recorded in the last 7 days.',
+    },
+    good_days: {
+      title: 'Good Days',
+      description: 'Last 30 days shown by symptom level.',
+      emptyState: 'Log check-ins to see your 30-day view.',
+    },
+    quick_log: {
+      title: 'Quick Log',
+      description: 'Fast buttons for supported daily logs.',
+      emptyState: 'Ready to record.',
+    },
+    my_wins: {
+      title: 'My Wins',
+      description: 'Verified improvements compared with your prior period.',
+      emptyState: 'Your progress is still taking shape.',
+    },
+    body_map: {
+      title: 'Body Map',
+      description: 'Recorded physical discomfort by body region.',
+      emptyState: 'Structured body-region records are not collected.',
+    },
+    time_of_day: {
+      title: 'Time of Day',
+      description: 'When recorded symptom events occur.',
+      emptyState: 'Event timestamps are not recorded.',
+    },
+    what_helps: {
+      title: 'What Helps',
+      description: 'Compare symptom days with recorded lifestyle factors.',
+      emptyState: 'Not enough records yet.',
+    },
   },
 } as const;
