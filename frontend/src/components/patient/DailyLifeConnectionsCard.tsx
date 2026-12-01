@@ -42,7 +42,7 @@ const PatternDotStrip: React.FC<{
               key={`pad-${idx}`}
               title="No check-in"
               className="w-2.5 h-2.5 rounded-full"
-              style={{ backgroundColor: '#D8CFC2', opacity: 0.45 }}
+              style={{ backgroundColor: 'var(--card-border)', opacity: 0.45 }}
             />
           );
         }
@@ -55,7 +55,7 @@ const PatternDotStrip: React.FC<{
             className="w-2.5 h-2.5 rounded-full"
             style={
               isMissing
-                ? { backgroundColor: '#D8CFC2', opacity: 0.45 }
+                ? { backgroundColor: 'var(--card-border)', opacity: 0.45 }
                 : isAffected
                 ? { backgroundColor: strongColor }
                 : { border: `1px solid ${strongColor}`, backgroundColor: 'transparent' }
@@ -263,7 +263,7 @@ export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> =
             <span>Not affected</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#D8CFC2] opacity-60" />
+            <span className="w-2 h-2 rounded-full bg-[var(--card-border)] opacity-60" />
             <span>No check-in</span>
           </span>
           <span className="text-[var(--text-secondary)]">· 31-day view</span>

@@ -52,10 +52,10 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
       />
 
       {/* Drawer */}
-      <div className="relative w-full max-w-xs bg-cream h-full shadow-warm-lg flex flex-col z-10 border-l border-[#E2DBD0] animate-in slide-in-from-right duration-250">
+      <div className="relative w-full max-w-xs bg-cream h-full shadow-warm-lg flex flex-col z-10 border-l border-[var(--card-border)] animate-in slide-in-from-right duration-250">
         
         {/* Header */}
-        <div className="p-4 border-b border-[#E2DBD0] flex items-center justify-between">
+        <div className="p-4 border-b border-[var(--card-border)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center font-bold">
               <User className="w-4 h-4" />
@@ -181,7 +181,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
             <ChevronRight className="w-4 h-4 text-charcoal-light" />
           </button>
 
-          <div className="pt-3 pb-1 border-t border-[#E2DBD0]/70 mt-2">
+          <div className="pt-3 pb-1 border-t border-[var(--card-border)]/70 mt-2">
             <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted px-2 py-1">
               Methodology & Standards
             </p>
@@ -201,7 +201,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         </div>
 
         {/* Footer & Sign Out */}
-        <div className="p-4 border-t border-[#E2DBD0] bg-cream space-y-2">
+        <div className="p-4 border-t border-[var(--card-border)] bg-cream space-y-2">
           <div className="flex items-center gap-2 px-2 text-[11px] text-charcoal-muted">
             <ShieldCheck className="w-4 h-4 text-sage-dark" />
             <span>Private & Encrypted Health Vault</span>

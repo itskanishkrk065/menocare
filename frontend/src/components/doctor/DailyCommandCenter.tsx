@@ -808,9 +808,9 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               </defs>
 
               {/* Grid Lines */}
-              <line x1="0" y1="40" x2="700" y2="40" stroke="#E2DBD0" strokeDasharray="3 3" />
-              <line x1="0" y1="90" x2="700" y2="90" stroke="#E2DBD0" strokeDasharray="3 3" />
-              <line x1="0" y1="140" x2="700" y2="140" stroke="#E2DBD0" strokeDasharray="3 3" />
+              <line x1="0" y1="40" x2="700" y2="40" stroke="var(--card-border)" strokeDasharray="3 3" />
+              <line x1="0" y1="90" x2="700" y2="90" stroke="var(--card-border)" strokeDasharray="3 3" />
+              <line x1="0" y1="140" x2="700" y2="140" stroke="var(--card-border)" strokeDasharray="3 3" />
 
               {/* Vasomotor Area (Peach) - Drops significantly after Titration (Day 42 / x=350) */}
               <path
@@ -849,8 +849,8 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
               />
 
               {/* Day 42 Titration Marker (Vertical Line) */}
-              <line x1="350" y1="10" x2="350" y2="195" stroke="#2E2924" strokeWidth="1.5" strokeDasharray="4 4" />
-              <circle cx="350" cy="65" r="4" fill="#2E2924" />
+              <line x1="350" y1="10" x2="350" y2="195" stroke="var(--text-primary)" strokeWidth="1.5" strokeDasharray="4 4" />
+              <circle cx="350" cy="65" r="4" fill="var(--text-primary)" />
             </svg>
 
             {/* Titration Marker Label Popup */}

@@ -32,7 +32,7 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
   };
 
   return (
-    <div className="bg-cream rounded-2xl p-5 border border-[#E2DBD0] shadow-warm-sm">
+    <div className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm">
       <div className="flex items-center space-x-3 mb-3">
         <div className="w-9 h-9 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center">
           <Stethoscope className="w-5 h-5" />
@@ -64,12 +64,12 @@ export const DoctorLinkCard: React.FC<DoctorLinkCardProps> = ({ linkedDoctorName
               placeholder="e.g. DR-SHARMA-91A"
               value={practiceCode}
               onChange={(e) => setPracticeCode(e.target.value.toUpperCase())}
-              className="flex-1 bg-white border border-[#E2DBD0] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider focus:border-sage-dark focus:outline-none"
+              className="flex-1 bg-white border border-[var(--card-border)] rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase tracking-wider focus:border-sage-dark focus:outline-none"
             />
             <button
               type="submit"
               disabled={isLoading || !practiceCode}
-              className="px-4 py-2 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-50 flex items-center space-x-1"
+              className="px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors disabled:opacity-50 flex items-center space-x-1"
             >
               <span>{isLoading ? 'Connecting...' : 'Connect'}</span>
               <ArrowRight className="w-3.5 h-3.5" />

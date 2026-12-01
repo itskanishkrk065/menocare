@@ -84,10 +84,10 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
   };
 
   return (
-    <div className="bg-cream rounded-[26px] p-6 border border-[#E2DBD0] shadow-warm-sm space-y-6">
+    <div className="bg-cream rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm space-y-6">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2DBD0]/70 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--card-border)]/70 pb-4">
         <div>
           <div className="flex items-center space-x-2">
             <span className="p-2 rounded-xl bg-sage-soft text-sage-dark border border-sage/20 shadow-warm-sm">
@@ -123,7 +123,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
 
       {/* Add Form */}
       {isAdding && (
-        <form onSubmit={handleAddMedication} className="p-4 bg-ivory rounded-2xl border border-[#E2DBD0] space-y-3 shadow-warm-sm">
+        <form onSubmit={handleAddMedication} className="p-4 bg-ivory rounded-2xl border border-[var(--card-border)] space-y-3 shadow-warm-sm">
           <h4 className="text-xs font-bold uppercase tracking-wider text-charcoal">Log New Prescription Regimen</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
@@ -134,7 +134,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
                 value={newMedName}
                 onChange={(e) => setNewMedName(e.target.value)}
                 placeholder="e.g. Micronized Progesterone (Prometrium)"
-                className="w-full px-3 py-2 bg-white border border-[#E2DBD0] rounded-xl text-charcoal shadow-warm-sm"
+                className="w-full px-3 py-2 bg-white border border-[var(--card-border)] rounded-xl text-charcoal shadow-warm-sm"
               />
             </div>
             <div>
@@ -145,7 +145,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
                 value={newMedDosage}
                 onChange={(e) => setNewMedDosage(e.target.value)}
                 placeholder="e.g. 100mg Oral capsule nightly"
-                className="w-full px-3 py-2 bg-white border border-[#E2DBD0] rounded-xl text-charcoal shadow-warm-sm"
+                className="w-full px-3 py-2 bg-white border border-[var(--card-border)] rounded-xl text-charcoal shadow-warm-sm"
               />
             </div>
           </div>
@@ -156,7 +156,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
               <select
                 value={newMedFreq}
                 onChange={(e) => setNewMedFreq(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-[#E2DBD0] rounded-xl text-charcoal shadow-warm-sm"
+                className="w-full px-3 py-2 bg-white border border-[var(--card-border)] rounded-xl text-charcoal shadow-warm-sm"
               >
                 <option value="daily">Once Daily (Nightly)</option>
                 <option value="twice_daily">Twice Daily</option>
@@ -169,7 +169,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
               <select
                 value={newMedCategory}
                 onChange={(e) => setNewMedCategory(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-[#E2DBD0] rounded-xl text-charcoal shadow-warm-sm"
+                className="w-full px-3 py-2 bg-white border border-[var(--card-border)] rounded-xl text-charcoal shadow-warm-sm"
               >
                 <option value="hrt">Systemic / Local HRT</option>
                 <option value="non_hormonal">Non-Hormonal Vasomotor Modulator</option>
@@ -191,7 +191,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
       )}
 
       {/* Adherence Context Note */}
-      <div className="bg-ivory border border-[#E2DBD0] rounded-xl px-4 py-2.5 flex items-start gap-2.5 text-xs text-charcoal-muted">
+      <div className="bg-ivory border border-[var(--card-border)] rounded-xl px-4 py-2.5 flex items-start gap-2.5 text-xs text-charcoal-muted">
         <Clock className="w-4 h-4 text-sage-dark shrink-0 mt-0.5" />
         <p>
           <strong className="text-charcoal font-semibold">How adherence is calculated:</strong> Refers to doses logged as taken over the last 7 recorded days. Days without an entry are marked as <span className="underline decoration-dotted">unlogged</span>, not necessarily missed.
@@ -201,7 +201,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
       {/* Medication List */}
       <div className="space-y-3">
         {medications.length === 0 ? (
-          <div className="p-8 text-center bg-ivory rounded-2xl border border-[#E2DBD0] text-xs text-charcoal-muted">
+          <div className="p-8 text-center bg-ivory rounded-2xl border border-[var(--card-border)] text-xs text-charcoal-muted">
             <Pill className="w-8 h-8 text-charcoal-light mx-auto mb-2 opacity-50" />
             <p>No active prescriptions logged yet. Click "Add Medication" above.</p>
           </div>
@@ -211,14 +211,14 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
             return (
               <div
                 key={med.id}
-                className="p-4 bg-white rounded-2xl border border-[#E2DBD0] shadow-warm-sm hover:shadow-warm-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 bg-white rounded-2xl border border-[var(--card-border)] shadow-warm-sm hover:shadow-warm-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-3">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
                       isTakenToday
                         ? 'bg-sage-soft text-sage-dark border-sage/30'
-                        : 'bg-oat-light text-charcoal-muted border-[#E2DBD0]'
+                        : 'bg-oat-light text-charcoal-muted border-[var(--card-border)]'
                     }`}
                   >
                     <Pill className="w-5 h-5" />
@@ -249,7 +249,7 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all border flex items-center gap-1.5 shadow-warm-sm ${
                       isTakenToday
                         ? 'bg-sage-soft border-sage text-sage-dark'
-                        : 'bg-cream border-[#E2DBD0] text-charcoal hover:bg-sage-soft hover:border-sage'
+                        : 'bg-cream border-[var(--card-border)] text-charcoal hover:bg-sage-soft hover:border-sage'
                     }`}
                   >
                     <CheckCircle2 className={`w-3.5 h-3.5 ${isTakenToday ? 'text-sage-dark fill-current' : 'text-charcoal-light'}`} />

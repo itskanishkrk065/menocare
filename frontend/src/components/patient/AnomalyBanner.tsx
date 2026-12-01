@@ -375,7 +375,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
                   {isSubmitting ? 'Sending...' : 'Send Visit Request'}
                 </button>

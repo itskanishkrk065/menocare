@@ -24,7 +24,7 @@ export const DoctorBottomNav: React.FC<DoctorBottomNavProps> = ({
 }) => {
   return (
     <nav
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-cream/95 backdrop-blur-lg border-t border-[#E2DBD0] shadow-warm-lg pb-[env(safe-area-inset-bottom,0px)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-cream/95 backdrop-blur-lg border-t border-[var(--card-border)] shadow-warm-lg pb-[env(safe-area-inset-bottom,0px)]"
       aria-label="Doctor Mobile Navigation"
     >
       <div className="flex items-center justify-around h-16 px-1 max-w-lg mx-auto">

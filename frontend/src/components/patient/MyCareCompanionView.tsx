@@ -858,7 +858,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 type="button"
                 disabled={prepSaving}
                 onClick={handleSavePrep}
-                className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <FileCheck className="w-4 h-4" aria-hidden="true" />
                 <span>{prepSaving ? 'Saving...' : 'Save Preparation Report'}</span>

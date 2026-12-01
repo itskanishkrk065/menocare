@@ -101,87 +101,581 @@
     --color-muted: #2B302D;
   }
 
-  /* Ensure legacy Tailwind cream/ivory/charcoal utility classes adapt cleanly in Dark Mode */
-  html[data-theme="dark"] .bg-ivory,
-  html[data-theme="dark"] .bg-ivory\/85 {
-    background-color: #2B302D !important;
-  }
-  html[data-theme="dark"] .bg-cream,
-  html[data-theme="dark"] .bg-cream\/90,
-  html[data-theme="dark"] .bg-cream\/95 {
-    background-color: #232725 !important;
-  }
-  html[data-theme="dark"] .bg-oat-light,
-  html[data-theme="dark"] .hover\:bg-oat-light:hover {
-    background-color: #323834 !important;
-  }
+  /* Ensure legacy Tailwind & literal utility classes adapt cleanly to ALL palettes & Light/Dark */
   html[data-theme="dark"] .bg-white {
-    background-color: #232725 !important;
+    background-color: var(--card-bg) !important;
   }
-  html[data-theme="dark"] .text-charcoal {
-    color: #F1EFE9 !important;
+  .border-\[\#E2DBD0\] {
+    border-color: var(--card-border) !important;
   }
-  html[data-theme="dark"] .text-charcoal-muted,
-  html[data-theme="dark"] .text-charcoal-light {
-    color: #B8B7AF !important;
+  .bg-\[\#E4EFE6\] {
+    background-color: var(--accent-soft) !important;
   }
-  html[data-theme="dark"] .border-\[\#E2DBD0\] {
-    border-color: #383F3B !important;
+  .text-\[\#264A30\] {
+    color: var(--primary) !important;
   }
-  html[data-theme="dark"] .bg-sage-soft {
-    background-color: #243429 !important;
-  }
-  html[data-theme="dark"] .text-sage-dark {
-    color: #CBE4D1 !important;
-  }
-  html[data-theme="dark"] .bg-\[\#E4EFE6\] {
-    background-color: #243429 !important;
-  }
-  html[data-theme="dark"] .text-\[\#264A30\] {
-    color: #CBE4D1 !important;
-  }
-  html[data-theme="dark"] .border-\[\#C7DFCD\] {
-    border-color: #3E5B46 !important;
+  .border-\[\#C7DFCD\] {
+    border-color: var(--accent-border, var(--card-border)) !important;
   }
   html[data-theme="dark"] ::placeholder {
-    color: #9A9990 !important;
+    color: var(--text-muted) !important;
   }
 
-  /* Phase 5: Accessible Accent Palettes */
+  /* ===================================================================== */
+  /* 10 Complete Theme Combinations: 5 Official Palettes x Light / Dark    */
+  /* ===================================================================== */
+
+  /* 1. Sage & Botanical (Default) */
+  :root,
   html[data-accent="sage"] {
-    --primary: #4A5F43;
-    --ring: #5B6F54;
-  }
-  html[data-theme="dark"][data-accent="sage"] {
-    --primary: #78A684;
-    --ring: #78A684;
+    --page-bg: #FAF5ED;
+    --background: #FAF5ED;
+    --card-bg: #FFFDF9;
+    --card: #FFFDF9;
+    --surface-secondary: #F3ECE1;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #EFE8DB;
+    --surface-selected: #E4EFE6;
+    --popover: #FFFDF9;
+    --input: #FFFDF9;
+    --muted: #F1ECE2;
+
+    --text-primary: #302B27;
+    --foreground: #302B27;
+    --card-foreground: #302B27;
+    --popover-foreground: #302B27;
+    --text-secondary: #5A544E;
+    --muted-foreground: #5A544E;
+    --text-muted: #706A63;
+    --text-disabled: #9C968E;
+    --text-on-accent: #FFFFFF;
+
+    --primary: #4D6B53;
+    --primary-hover: #3F5944;
+    --primary-pressed: #334A38;
+    --accent-secondary: #75896B;
+    --accent-tertiary: #A7B99A;
+    --accent-soft: #E4EFE6;
+    --accent-border: #B8CEBD;
+    --ring: #4D6B53;
+
+    --card-border: #E5DED2;
+    --border: #E5DED2;
+    --border-subtle: #EDE7DC;
+    --border-strong: #C9BFAE;
+
+    --status-success: #3E6B4B;
+    --status-warning: #B37B24;
+    --status-error: #A64134;
+    --status-info: #3A6B82;
+
+    --chart-1: #4D6B53;
+    --chart-2: #75896B;
+    --chart-3: #5C8288;
+    --chart-4: #B88940;
+    --chart-5: #8A6F9E;
+    --chart-6: #B56B58;
+    --chart-grid: #E5DED2;
+    --chart-axis: #5A544E;
+    --chart-tooltip-bg: #302B27;
+    --chart-tooltip-text: #FAF5ED;
+    --trend-positive: #3E6B4B;
+    --trend-negative: #A64134;
+    --trend-neutral: #706A63;
   }
 
-  html[data-accent="lavender"] {
-    --primary: #5D4E82;
-    --ring: #6E5E96;
-  }
-  html[data-theme="dark"][data-accent="lavender"] {
-    --primary: #A89AD0;
-    --ring: #A89AD0;
+  html[data-theme="dark"][data-accent="sage"],
+  html[data-theme="dark"] {
+    --page-bg: #181C19;
+    --background: #181C19;
+    --card-bg: #212622;
+    --card: #212622;
+    --surface-secondary: #2A302B;
+    --surface-elevated: #2D342F;
+    --surface-hover: #323934;
+    --surface-selected: #25362A;
+    --popover: #242A25;
+    --input: #2A302B;
+    --muted: #2A302B;
+
+    --text-primary: #F2EFE9;
+    --foreground: #F2EFE9;
+    --card-foreground: #F2EFE9;
+    --popover-foreground: #F2EFE9;
+    --text-secondary: #C2BEB5;
+    --muted-foreground: #C2BEB5;
+    --text-muted: #9A968D;
+    --text-disabled: #6E6B64;
+    --text-on-accent: #131B15;
+
+    --primary: #86B38F;
+    --primary-hover: #9BC4A3;
+    --primary-pressed: #72A17B;
+    --accent-secondary: #A3BC97;
+    --accent-tertiary: #5C7760;
+    --accent-soft: #25362A;
+    --accent-border: #3E5A45;
+    --ring: #86B38F;
+
+    --card-border: #353D37;
+    --border: #353D37;
+    --border-subtle: #2B322D;
+    --border-strong: #4F5A52;
+
+    --status-success: #78B388;
+    --status-warning: #E0B25A;
+    --status-error: #E08A7B;
+    --status-info: #7CB0C9;
+
+    --chart-1: #86B38F;
+    --chart-2: #A3BC97;
+    --chart-3: #7BB0B6;
+    --chart-4: #DFB468;
+    --chart-5: #B69ED0;
+    --chart-6: #DE9482;
+    --chart-grid: #353D37;
+    --chart-axis: #C2BEB5;
+    --chart-tooltip-bg: #121513;
+    --chart-tooltip-text: #F2EFE9;
+    --trend-positive: #78B388;
+    --trend-negative: #E08A7B;
+    --trend-neutral: #9A968D;
   }
 
+  /* 2. Royal Blush & Burgundy */
+  html[data-accent="blush"] {
+    --page-bg: #FFF7F5;
+    --background: #FFF7F5;
+    --card-bg: #FFFFFF;
+    --card: #FFFFFF;
+    --surface-secondary: #F8ECEA;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #F3E2E0;
+    --surface-selected: #F7E5E8;
+    --popover: #FFFFFF;
+    --input: #FFFDFC;
+    --muted: #F5E9E7;
+
+    --text-primary: #392B31;
+    --foreground: #392B31;
+    --card-foreground: #392B31;
+    --popover-foreground: #392B31;
+    --text-secondary: #634F57;
+    --muted-foreground: #634F57;
+    --text-muted: #7C6770;
+    --text-disabled: #A8969E;
+    --text-on-accent: #FFFFFF;
+
+    --primary: #713747;
+    --primary-hover: #5E2C3A;
+    --primary-pressed: #4C232F;
+    --accent-secondary: #A65368;
+    --accent-tertiary: #D69AA5;
+    --accent-soft: #F7E5E8;
+    --accent-border: #DFBCC2;
+    --ring: #713747;
+
+    --card-border: #EAD9D7;
+    --border: #EAD9D7;
+    --border-subtle: #F2E6E4;
+    --border-strong: #CEB4B1;
+
+    --sage-fill: #F7E5E8;
+    --sage-text: #5E2C3A;
+    --greeting-bg: linear-gradient(135deg, rgba(214, 154, 165, 0.24) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(247, 229, 232, 0.55) 100%);
+    --status-improving-bg: linear-gradient(135deg, #F7E5E8 0%, #FFF7F5 100%);
+
+    --chart-1: #713747;
+    --chart-2: #A65368;
+    --chart-3: #5E7C6B;
+    --chart-4: #B8874A;
+    --chart-5: #6D6892;
+    --chart-6: #8F6C68;
+    --chart-grid: #EAD9D7;
+    --chart-axis: #634F57;
+    --chart-tooltip-bg: #392B31;
+    --chart-tooltip-text: #FFF7F5;
+  }
+
+  html[data-theme="dark"][data-accent="blush"] {
+    --page-bg: #1D1518;
+    --background: #1D1518;
+    --card-bg: #271D21;
+    --card: #271D21;
+    --surface-secondary: #32252A;
+    --surface-elevated: #36282E;
+    --surface-hover: #3B2D33;
+    --surface-selected: #442731;
+    --popover: #2C2125;
+    --input: #32252A;
+    --muted: #32252A;
+
+    --text-primary: #F7ECEE;
+    --foreground: #F7ECEE;
+    --card-foreground: #F7ECEE;
+    --popover-foreground: #F7ECEE;
+    --text-secondary: #CBB7BC;
+    --muted-foreground: #CBB7BC;
+    --text-muted: #A38E94;
+    --text-disabled: #756268;
+    --text-on-accent: #211015;
+
+    --primary: #D9889B;
+    --primary-hover: #E59EAE;
+    --primary-pressed: #C97488;
+    --accent-secondary: #E3A7B4;
+    --accent-tertiary: #8A4A5A;
+    --accent-soft: #3D222B;
+    --accent-border: #6E3D4B;
+    --ring: #D9889B;
+
+    --card-border: #423137;
+    --border: #423137;
+    --border-subtle: #35272C;
+    --border-strong: #5E474F;
+
+    --sage-fill: #3D222B;
+    --sage-text: #F2CBD3;
+    --greeting-bg: linear-gradient(135deg, rgba(113, 55, 71, 0.38) 0%, rgba(39, 29, 33, 0.98) 55%, rgba(61, 34, 43, 0.6) 100%);
+    --status-improving-bg: linear-gradient(135deg, #3D222B 0%, #271D21 100%);
+
+    --chart-1: #D9889B;
+    --chart-2: #E3A7B4;
+    --chart-3: #85B097;
+    --chart-4: #E0B473;
+    --chart-5: #A6A0CC;
+    --chart-6: #C9A29C;
+    --chart-grid: #423137;
+    --chart-axis: #CBB7BC;
+    --chart-tooltip-bg: #140E10;
+    --chart-tooltip-text: #F7ECEE;
+  }
+
+  /* 3. Coastal Teal */
   html[data-accent="teal"] {
-    --primary: #2D6673;
-    --ring: #387A88;
-  }
-  html[data-theme="dark"][data-accent="teal"] {
-    --primary: #6CB0BE;
-    --ring: #6CB0BE;
+    --page-bg: #F5F8F5;
+    --background: #F5F8F5;
+    --card-bg: #FFFFFF;
+    --card: #FFFFFF;
+    --surface-secondary: #E8F0ED;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #E1ECE8;
+    --surface-selected: #DFEEEC;
+    --popover: #FFFFFF;
+    --input: #FBFDFF;
+    --muted: #E8F0ED;
+
+    --text-primary: #293C3D;
+    --foreground: #293C3D;
+    --card-foreground: #293C3D;
+    --popover-foreground: #293C3D;
+    --text-secondary: #4E6466;
+    --muted-foreground: #4E6466;
+    --text-muted: #677D7F;
+    --text-disabled: #95A8AA;
+    --text-on-accent: #FFFFFF;
+
+    --primary: #326C70;
+    --primary-hover: #28595C;
+    --primary-pressed: #1F474A;
+    --accent-secondary: #548F91;
+    --accent-tertiary: #9CC3BE;
+    --accent-soft: #DFEEEC;
+    --accent-border: #B3D4D0;
+    --ring: #326C70;
+
+    --card-border: #DCE8E3;
+    --border: #DCE8E3;
+    --border-subtle: #E7F0EC;
+    --border-strong: #B6CBC3;
+
+    --sage-fill: #DFEEEC;
+    --sage-text: #224D50;
+    --greeting-bg: linear-gradient(135deg, rgba(156, 195, 190, 0.25) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(223, 238, 236, 0.55) 100%);
+    --status-improving-bg: linear-gradient(135deg, #DFEEEC 0%, #F5F8F5 100%);
+
+    --chart-1: #326C70;
+    --chart-2: #548F91;
+    --chart-3: #6B8E6E;
+    --chart-4: #C28A4B;
+    --chart-5: #736D99;
+    --chart-6: #B86E5C;
+    --chart-grid: #DCE8E3;
+    --chart-axis: #4E6466;
+    --chart-tooltip-bg: #293C3D;
+    --chart-tooltip-text: #F5F8F5;
   }
 
-  html[data-accent="terracotta"] {
-    --primary: #9C4F3B;
-    --ring: #B25E48;
+  html[data-theme="dark"][data-accent="teal"] {
+    --page-bg: #141C1D;
+    --background: #141C1D;
+    --card-bg: #1C2627;
+    --card: #1C2627;
+    --surface-secondary: #243132;
+    --surface-elevated: #283638;
+    --surface-hover: #2C3B3D;
+    --surface-selected: #1F393B;
+    --popover: #202C2E;
+    --input: #243132;
+    --muted: #243132;
+
+    --text-primary: #EBF2F1;
+    --foreground: #EBF2F1;
+    --card-foreground: #EBF2F1;
+    --popover-foreground: #EBF2F1;
+    --text-secondary: #B5C7C6;
+    --muted-foreground: #B5C7C6;
+    --text-muted: #8CA1A0;
+    --text-disabled: #607473;
+    --text-on-accent: #0F1D1E;
+
+    --primary: #6FB8BD;
+    --primary-hover: #87C7CC;
+    --primary-pressed: #5BA4A9;
+    --accent-secondary: #8BC2C4;
+    --accent-tertiary: #427073;
+    --accent-soft: #1F393B;
+    --accent-border: #376164;
+    --ring: #6FB8BD;
+
+    --card-border: #2F3E40;
+    --border: #2F3E40;
+    --border-subtle: #253234;
+    --border-strong: #475D60;
+
+    --sage-fill: #1F393B;
+    --sage-text: #C5E8EA;
+    --greeting-bg: linear-gradient(135deg, rgba(50, 108, 112, 0.35) 0%, rgba(28, 38, 39, 0.98) 55%, rgba(31, 57, 59, 0.6) 100%);
+    --status-improving-bg: linear-gradient(135deg, #1F393B 0%, #1C2627 100%);
+
+    --chart-1: #6FB8BD;
+    --chart-2: #8BC2C4;
+    --chart-3: #93BA96;
+    --chart-4: #E0B272;
+    --chart-5: #ABA5D1;
+    --chart-6: #DE9684;
+    --chart-grid: #2F3E40;
+    --chart-axis: #B5C7C6;
+    --chart-tooltip-bg: #0D1314;
+    --chart-tooltip-text: #EBF2F1;
   }
+
+  /* 4. Lavender & Plum */
+  html[data-accent="lavender"] {
+    --page-bg: #FAF7FC;
+    --background: #FAF7FC;
+    --card-bg: #FFFFFF;
+    --card: #FFFFFF;
+    --surface-secondary: #F1EBF6;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #EAE1F2;
+    --surface-selected: #ECE5F4;
+    --popover: #FFFFFF;
+    --input: #FDFBFE;
+    --muted: #F1EBF6;
+
+    --text-primary: #342D3D;
+    --foreground: #342D3D;
+    --card-foreground: #342D3D;
+    --popover-foreground: #342D3D;
+    --text-secondary: #5B5168;
+    --muted-foreground: #5B5168;
+    --text-muted: #746982;
+    --text-disabled: #A095AE;
+    --text-on-accent: #FFFFFF;
+
+    --primary: #66517D;
+    --primary-hover: #544268;
+    --primary-pressed: #443555;
+    --accent-secondary: #8973A4;
+    --accent-tertiary: #B8A9CF;
+    --accent-soft: #ECE5F4;
+    --accent-border: #CEBEDF;
+    --ring: #66517D;
+
+    --card-border: #E8E0EF;
+    --border: #E8E0EF;
+    --border-subtle: #F0EAF5;
+    --border-strong: #C9BBD8;
+
+    --sage-fill: #ECE5F4;
+    --sage-text: #4D3B61;
+    --greeting-bg: linear-gradient(135deg, rgba(184, 169, 207, 0.25) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(236, 229, 244, 0.55) 100%);
+    --status-improving-bg: linear-gradient(135deg, #ECE5F4 0%, #FAF7FC 100%);
+
+    --chart-1: #66517D;
+    --chart-2: #8973A4;
+    --chart-3: #5A8577;
+    --chart-4: #C28D49;
+    --chart-5: #A86B7E;
+    --chart-6: #5D7FA3;
+    --chart-grid: #E8E0EF;
+    --chart-axis: #5B5168;
+    --chart-tooltip-bg: #342D3D;
+    --chart-tooltip-text: #FAF7FC;
+  }
+
+  html[data-theme="dark"][data-accent="lavender"] {
+    --page-bg: #18151E;
+    --background: #18151E;
+    --card-bg: #221E2A;
+    --card: #221E2A;
+    --surface-secondary: #2C2736;
+    --surface-elevated: #312B3C;
+    --surface-hover: #352F42;
+    --surface-selected: #332945;
+    --popover: #272230;
+    --input: #2C2736;
+    --muted: #2C2736;
+
+    --text-primary: #F2EEF7;
+    --foreground: #F2EEF7;
+    --card-foreground: #F2EEF7;
+    --popover-foreground: #F2EEF7;
+    --text-secondary: #C3B9D1;
+    --muted-foreground: #C3B9D1;
+    --text-muted: #9B90AB;
+    --text-disabled: #6F647E;
+    --text-on-accent: #181221;
+
+    --primary: #B49ED1;
+    --primary-hover: #C5B2DE;
+    --primary-pressed: #A089C0;
+    --accent-secondary: #C8B8E0;
+    --accent-tertiary: #6C5888;
+    --accent-soft: #332945;
+    --accent-border: #554570;
+    --ring: #B49ED1;
+
+    --card-border: #3A3347;
+    --border: #3A3347;
+    --border-subtle: #2F293A;
+    --border-strong: #544A66;
+
+    --sage-fill: #332945;
+    --sage-text: #E2D6F2;
+    --greeting-bg: linear-gradient(135deg, rgba(102, 81, 125, 0.38) 0%, rgba(34, 30, 42, 0.98) 55%, rgba(51, 41, 69, 0.6) 100%);
+    --status-improving-bg: linear-gradient(135deg, #332945 0%, #221E2A 100%);
+
+    --chart-1: #B49ED1;
+    --chart-2: #C8B8E0;
+    --chart-3: #82B5A5;
+    --chart-4: #E0B370;
+    --chart-5: #D999AD;
+    --chart-6: #8BB0D4;
+    --chart-grid: #3A3347;
+    --chart-axis: #C3B9D1;
+    --chart-tooltip-bg: #110E16;
+    --chart-tooltip-text: #F2EEF7;
+  }
+
+  /* 5. Terracotta & Olive */
+  html[data-accent="terracotta"] {
+    --page-bg: #FBF5ED;
+    --background: #FBF5ED;
+    --card-bg: #FFFDF9;
+    --card: #FFFDF9;
+    --surface-secondary: #F3E8DB;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #EDE0D0;
+    --surface-selected: #F7E5DF;
+    --popover: #FFFDF9;
+    --input: #FFFDF9;
+    --muted: #F3E8DB;
+
+    --text-primary: #3B302B;
+    --foreground: #3B302B;
+    --card-foreground: #3B302B;
+    --popover-foreground: #3B302B;
+    --text-secondary: #64554E;
+    --muted-foreground: #64554E;
+    --text-muted: #7C6C64;
+    --text-disabled: #A89A92;
+    --text-on-accent: #FFFFFF;
+
+    --primary: #A6533F;
+    --primary-hover: #8E4433;
+    --primary-pressed: #763729;
+    --accent-secondary: #C47A60;
+    --accent-tertiary: #87906A;
+    --accent-soft: #F7E5DF;
+    --accent-border: #DFBEB3;
+    --ring: #A6533F;
+
+    --card-border: #E9D9C9;
+    --border: #E9D9C9;
+    --border-subtle: #F1E5D8;
+    --border-strong: #CEB8A3;
+
+    --sage-fill: #F7E5DF;
+    --sage-text: #7D3B2B;
+    --greeting-bg: linear-gradient(135deg, rgba(196, 122, 96, 0.24) 0%, rgba(255, 253, 249, 0.96) 55%, rgba(247, 229, 223, 0.55) 100%);
+    --status-improving-bg: linear-gradient(135deg, #F7E5DF 0%, #FBF5ED 100%);
+
+    --chart-1: #A6533F;
+    --chart-2: #C47A60;
+    --chart-3: #6E855C;
+    --chart-4: #C49545;
+    --chart-5: #687C8A;
+    --chart-6: #8B6882;
+    --chart-grid: #E9D9C9;
+    --chart-axis: #64554E;
+    --chart-tooltip-bg: #3B302B;
+    --chart-tooltip-text: #FBF5ED;
+  }
+
   html[data-theme="dark"][data-accent="terracotta"] {
+    --page-bg: #1C1614;
+    --background: #1C1614;
+    --card-bg: #261F1C;
+    --card: #261F1C;
+    --surface-secondary: #312824;
+    --surface-elevated: #362C27;
+    --surface-hover: #3B302B;
+    --surface-selected: #422923;
+    --popover: #2B2320;
+    --input: #312824;
+    --muted: #312824;
+
+    --text-primary: #F5EDE6;
+    --foreground: #F5EDE6;
+    --card-foreground: #F5EDE6;
+    --popover-foreground: #F5EDE6;
+    --text-secondary: #CABCB2;
+    --muted-foreground: #CABCB2;
+    --text-muted: #A19288;
+    --text-disabled: #73665E;
+    --text-on-accent: #1F120E;
+
     --primary: #E08F79;
+    --primary-hover: #EAA490;
+    --primary-pressed: #D07B64;
+    --accent-secondary: #E6A891;
+    --accent-tertiary: #87906A;
+    --accent-soft: #422923;
+    --accent-border: #70453A;
     --ring: #E08F79;
+
+    --card-border: #40342F;
+    --border: #40342F;
+    --border-subtle: #332925;
+    --border-strong: #5C4C45;
+
+    --sage-fill: #422923;
+    --sage-text: #F5CFC5;
+    --greeting-bg: linear-gradient(135deg, rgba(166, 83, 63, 0.36) 0%, rgba(38, 31, 28, 0.98) 55%, rgba(66, 41, 35, 0.6) 100%);
+    --status-improving-bg: linear-gradient(135deg, #422923 0%, #261F1C 100%);
+
+    --chart-1: #E08F79;
+    --chart-2: #E6A891;
+    --chart-3: #9FB88C;
+    --chart-4: #E2B86A;
+    --chart-5: #93AAB8;
+    --chart-6: #BA96B0;
+    --chart-grid: #40342F;
+    --chart-axis: #CABCB2;
+    --chart-tooltip-bg: #140F0E;
+    --chart-tooltip-text: #F5EDE6;
   }
 
   /* Phase 5: Controlled Typography Scaling */

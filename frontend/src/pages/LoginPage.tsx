@@ -155,7 +155,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       {/* Header / Brand Nav */}
-      <header className="relative z-10 w-full px-6 py-4 lg:px-12 flex items-center justify-between border-b border-[#E2DBD0]/70 bg-ivory/80 backdrop-blur-md">
+      <header className="relative z-10 w-full px-6 py-4 lg:px-12 flex items-center justify-between border-b border-[var(--card-border)]/70 bg-ivory/80 backdrop-blur-md">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sage to-teal flex items-center justify-center text-cream shadow-warm-sm">
             <HeartPulse className="w-5 h-5 text-cream" />
@@ -176,13 +176,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <button
               type="button"
               onClick={onBackToHome}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E2DBD0] text-xs font-semibold text-charcoal hover:bg-oat-light transition-all shadow-warm-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[var(--card-border)] text-xs font-semibold text-charcoal hover:bg-oat-light transition-all shadow-warm-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Overview</span>
             </button>
           )}
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[#E2DBD0] text-xs font-medium">
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[var(--card-border)] text-xs font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-sage-dark" />
             Private & Doctor-Reviewed
           </span>
@@ -245,7 +245,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           {/* Right Column: Interactive Portal Card */}
           <div className="lg:col-span-7">
-            <div className="bg-cream/95 backdrop-blur-md rounded-[26px] border border-[#E2DBD0] shadow-warm-lg p-6 sm:p-8 space-y-6">
+            <div className="bg-cream/95 backdrop-blur-md rounded-[26px] border border-[var(--card-border)] shadow-warm-lg p-6 sm:p-8 space-y-6">
               
               {/* Role Toggle Selector */}
               <div className="grid grid-cols-2 gap-1.5 p-1 bg-oat-light rounded-xl">
@@ -283,7 +283,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               {/* Instant 1-Click Demo Profiles (Clean unnested section) */}
               {!isRegister && (
-                <div className="pt-2 border-t border-[#E2DBD0]/70 space-y-2.5">
+                <div className="pt-2 border-t border-[var(--card-border)]/70 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-sage-dark" />
@@ -298,7 +298,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           type="button"
                           disabled={isLoading}
                           onClick={() => handleQuickDemoLogin('patient1@menocare.com', 'patient')}
-                          className="p-3 bg-cream hover:bg-sage-soft text-charcoal rounded-xl font-medium border border-[#E2DBD0] transition-colors text-left flex items-center justify-between hover:border-sage-dark"
+                          className="p-3 bg-cream hover:bg-sage-soft text-charcoal rounded-xl font-medium border border-[var(--card-border)] transition-colors text-left flex items-center justify-between hover:border-sage-dark"
                         >
                           <div>
                             <p className="font-semibold text-xs text-charcoal">Sarah Jenkins (Age 48)</p>
@@ -310,7 +310,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           type="button"
                           disabled={isLoading}
                           onClick={() => handleQuickDemoLogin('patient2@menocare.com', 'patient')}
-                          className="p-3 bg-cream hover:bg-sage-soft text-charcoal rounded-xl font-medium border border-[#E2DBD0] transition-colors text-left flex items-center justify-between hover:border-sage-dark"
+                          className="p-3 bg-cream hover:bg-sage-soft text-charcoal rounded-xl font-medium border border-[var(--card-border)] transition-colors text-left flex items-center justify-between hover:border-sage-dark"
                         >
                           <div>
                             <p className="font-semibold text-xs text-charcoal">Maria Rodriguez (Age 52)</p>
@@ -325,7 +325,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           type="button"
                           disabled={isLoading}
                           onClick={() => handleQuickDemoLogin('dr.sharma@apollo.com', 'doctor')}
-                          className="p-3 bg-cream hover:bg-teal-soft text-charcoal rounded-xl font-medium border border-[#E2DBD0] transition-colors text-left flex items-center justify-between hover:border-teal"
+                          className="p-3 bg-cream hover:bg-teal-soft text-charcoal rounded-xl font-medium border border-[var(--card-border)] transition-colors text-left flex items-center justify-between hover:border-teal"
                         >
                           <div>
                             <p className="font-semibold text-xs text-charcoal">Dr. Ananya Sharma, MD</p>
@@ -337,7 +337,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           type="button"
                           disabled={isLoading}
                           onClick={() => handleQuickDemoLogin('doctor@menocare.com', 'doctor')}
-                          className="p-3 bg-cream hover:bg-teal-soft text-charcoal rounded-xl font-medium border border-[#E2DBD0] transition-colors text-left flex items-center justify-between hover:border-teal"
+                          className="p-3 bg-cream hover:bg-teal-soft text-charcoal rounded-xl font-medium border border-[var(--card-border)] transition-colors text-left flex items-center justify-between hover:border-teal"
                         >
                           <div>
                             <p className="font-semibold text-xs text-charcoal">Dr. Elena Vance, MD</p>
@@ -352,7 +352,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               )}
 
               {/* Mode Toggle (Sign In vs Register) */}
-              <div className="flex items-center justify-between border-b border-[#E2DBD0]/70 pb-3">
+              <div className="flex items-center justify-between border-b border-[var(--card-border)]/70 pb-3">
                 <h2 className="font-serif text-xl font-semibold text-charcoal">
                   {isRegister ? `Create ${role === 'doctor' ? 'Clinician' : 'Patient'} Account` : 'Sign In with Credentials'}
                 </h2>
@@ -431,7 +431,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder={role === 'doctor' ? 'Dr. Jane Smith, MD' : 'Jane Doe'}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+                          className="w-full px-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
                         />
                       </div>
                     )}
@@ -448,7 +448,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="name@example.com"
-                          className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+                          className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
                         />
                       </div>
                     </div>
@@ -465,7 +465,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="••••••••••••"
-                          className="w-full pl-10 pr-10 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+                          className="w-full pl-10 pr-10 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-charcoal text-xs placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
                         />
                         <button
                           type="button"
@@ -486,7 +486,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                             value={clinicName}
                             onChange={(e) => setClinicName(e.target.value)}
                             placeholder="Metropolitan Women's Health"
-                            className="w-full px-3.5 py-2 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal shadow-warm-sm"
+                            className="w-full px-3.5 py-2 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal shadow-warm-sm"
                           />
                         </div>
                         <div>
@@ -496,7 +496,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                             value={licenseNumber}
                             onChange={(e) => setLicenseNumber(e.target.value)}
                             placeholder="MD-849201"
-                            className="w-full px-3.5 py-2 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal shadow-warm-sm"
+                            className="w-full px-3.5 py-2 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal shadow-warm-sm"
                           />
                         </div>
                       </div>
@@ -517,7 +517,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         max="2005"
                         value={birthYear}
                         onChange={(e) => setBirthYear(Number(e.target.value))}
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-charcoal text-xs shadow-warm-sm"
+                        className="w-full px-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-charcoal text-xs shadow-warm-sm"
                       />
                     </div>
 
@@ -530,7 +530,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         value={doctorPracticeCode}
                         onChange={(e) => setDoctorPracticeCode(e.target.value.toUpperCase())}
                         placeholder="e.g. DR-SHARMA-91A"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-charcoal text-xs font-mono tracking-wider shadow-warm-sm"
+                        className="w-full px-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-charcoal text-xs font-mono tracking-wider shadow-warm-sm"
                       />
                       <p className="text-[11px] text-charcoal-light mt-1">
                         If provided, links your health profile directly to your physician's clinical command portal.
@@ -574,7 +574,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
                             strawStage === item.id
                               ? 'bg-sage-soft border-sage-dark text-charcoal font-semibold shadow-warm-sm'
-                              : 'bg-white border-[#E2DBD0] text-charcoal-muted hover:border-sage'
+                              : 'bg-white border-[var(--card-border)] text-charcoal-muted hover:border-sage'
                           }`}
                         >
                           <p className="font-semibold text-charcoal">{item.title}</p>
@@ -624,13 +624,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                             className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
                               isSelected
                                 ? 'bg-sage-soft border-sage-dark text-charcoal font-semibold shadow-warm-sm'
-                                : 'bg-white border-[#E2DBD0] text-charcoal-muted hover:border-sage'
+                                : 'bg-white border-[var(--card-border)] text-charcoal-muted hover:border-sage'
                             }`}
                           >
                             <span className="text-[11px]">{condition}</span>
                             <div
                               className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                                isSelected ? 'bg-sage-dark border-sage-dark text-cream' : 'border-[#E2DBD0]'
+                                isSelected ? 'bg-sage-dark border-sage-dark text-cream' : 'border-[var(--card-border)]'
                               }`}
                             >
                               {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -648,7 +648,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setCurrentStep(currentStep - 1)}
-                      className="px-4 py-2.5 rounded-xl border border-[#E2DBD0] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      className="px-4 py-2.5 rounded-xl border border-[var(--card-border)] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-semibold flex items-center gap-1.5 transition-colors"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Back
@@ -668,7 +668,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <button
                       type="submit"
                       disabled={isLoading}
-                      className="w-full py-3 px-5 rounded-xl bg-sage-dark hover:bg-[#3E5437] text-white text-sm font-medium shadow-warm-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                      className="w-full py-3 px-5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-sm font-medium shadow-warm-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                     >
                       {isLoading ? (
                         <>
@@ -692,7 +692,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 w-full px-6 py-4 border-t border-[#E2DBD0]/60 text-center text-xs text-charcoal-light bg-ivory/60">
+      <footer className="relative z-10 w-full px-6 py-4 border-t border-[var(--card-border)]/60 text-center text-xs text-charcoal-light bg-ivory/60">
         <p>© 2026 MenoCare Clinical Health. Validated Menopause Rating Scale (MRS) & STRAW+10 Deterministic Architecture.</p>
       </footer>
     </div>

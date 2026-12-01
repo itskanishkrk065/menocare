@@ -47,16 +47,16 @@ export const PatientTelehealthModal: React.FC<PatientTelehealthModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg p-5 sm:p-8 space-y-5 relative max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg p-5 sm:p-8 space-y-5 relative max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Grab Handle */}
         <div className="sm:hidden w-full -mt-2 pb-2 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[#E2DBD0] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[var(--card-border)] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -91,7 +91,7 @@ export const PatientTelehealthModal: React.FC<PatientTelehealthModalProps> = ({
                 required
                 value={requestedDate}
                 onChange={(e) => setRequestedDate(e.target.value)}
-                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               />
             </div>
           </div>
@@ -101,7 +101,7 @@ export const PatientTelehealthModal: React.FC<PatientTelehealthModalProps> = ({
             <select
               value={reasonCategory}
               onChange={(e) => setReasonCategory(e.target.value)}
-              className="w-full px-3 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+              className="w-full px-3 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
             >
               <option value="symptom_flare">Frequent Hot Flashes, Night Sweats or Sleep Changes</option>
               <option value="hrt_review">Hormone Therapy (HRT) Review & Discussion</option>
@@ -117,7 +117,7 @@ export const PatientTelehealthModal: React.FC<PatientTelehealthModalProps> = ({
               placeholder="Tell your doctor what you would like to discuss..."
               value={details}
               onChange={(e) => setDetails(e.target.value)}
-              className="w-full p-3 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+              className="w-full p-3 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const PatientTelehealthModal: React.FC<PatientTelehealthModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[#3E5437] rounded-xl shadow-warm-sm transition-colors disabled:opacity-50"
+              className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[var(--primary-hover)] rounded-xl shadow-warm-sm transition-colors disabled:opacity-50"
             >
               {isSubmitting ? 'Submitting...' : 'Request Appointment'}
             </button>

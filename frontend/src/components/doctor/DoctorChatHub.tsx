@@ -68,17 +68,17 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   const selectedPatient = validPatients.find((p) => (p.patient_id || p.id) === selectedPatientId);
 
   return (
-    <div className="bg-cream rounded-2xl border border-[#E2DBD0] shadow-warm-sm grid grid-cols-1 md:grid-cols-12 overflow-hidden h-[600px]">
+    <div className="bg-cream rounded-2xl border border-[var(--card-border)] shadow-warm-sm grid grid-cols-1 md:grid-cols-12 overflow-hidden h-[600px]">
       {/* Left Column: Patient Selector List (4 cols, full width on mobile when no patient selected) */}
-      <div className={`md:col-span-4 border-r border-[#E2DBD0] bg-ivory/50 flex flex-col ${selectedPatientId ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-4 border-b border-[#E2DBD0]">
+      <div className={`md:col-span-4 border-r border-[var(--card-border)] bg-ivory/50 flex flex-col ${selectedPatientId ? 'hidden md:flex' : 'flex'}`}>
+        <div className="p-4 border-b border-[var(--card-border)]">
           <h4 className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
             <MessageSquare className="w-4 h-4 text-sage-dark" />
             <span>Patient Threads ({validPatients.length})</span>
           </h4>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-[#E2DBD0]/60">
+        <div className="flex-1 overflow-y-auto divide-y divide-[var(--card-border)]/60">
           {validPatients.map((p) => {
             const pid = p.patient_id || p.id;
             return (
@@ -113,12 +113,12 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
         {selectedPatient ? (
           <>
             {/* Conversation Header */}
-            <div className="p-4 border-b border-[#E2DBD0] bg-ivory flex items-center justify-between">
+            <div className="p-4 border-b border-[var(--card-border)] bg-ivory flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <button
                   type="button"
                   onClick={() => setSelectedPatientId('')}
-                  className="md:hidden p-2 rounded-xl bg-cream hover:bg-oat-light text-charcoal border border-[#E2DBD0] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                  className="md:hidden p-2 rounded-xl bg-cream hover:bg-oat-light text-charcoal border border-[var(--card-border)] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
                   aria-label="Back to threads"
                 >
                   <ArrowLeft className="w-4 h-4" />
@@ -161,7 +161,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                         className={`max-w-[78%] p-3.5 rounded-2xl text-xs leading-relaxed ${
                           isDoctor
                             ? 'bg-sage-dark text-white rounded-tr-xs shadow-warm-sm'
-                            : 'bg-white border border-[#E2DBD0] text-charcoal rounded-tl-xs shadow-warm-sm'
+                            : 'bg-white border border-[var(--card-border)] text-charcoal rounded-tl-xs shadow-warm-sm'
                         }`}
                       >
                         <p className="text-pretty">{m.message_text}</p>
@@ -179,18 +179,18 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
             </div>
 
             {/* Input Bar */}
-            <form onSubmit={handleSend} className="p-3.5 border-t border-[#E2DBD0] bg-cream flex items-center gap-2">
+            <form onSubmit={handleSend} className="p-3.5 border-t border-[var(--card-border)] bg-cream flex items-center gap-2">
               <input
                 type="text"
                 placeholder={`Message ${selectedPatient.full_name}...`}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                className="flex-1 bg-white border border-[#E2DBD0] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="flex-1 bg-white border border-[var(--card-border)] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={isSending || !inputText.trim()}
-                className="p-2.5 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center"
+                className="p-2.5 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center"
               >
                 <Send className="w-4 h-4" />
               </button>

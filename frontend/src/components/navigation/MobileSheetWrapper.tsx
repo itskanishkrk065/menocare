@@ -44,16 +44,16 @@ export const MobileSheetWrapper: React.FC<MobileSheetWrapperProps> = ({
 
       {/* Modal / Sheet Container */}
       <div
-        className={`relative w-full ${maxWidth} bg-cream border-t md:border border-[#E2DBD0] rounded-t-[28px] md:rounded-3xl shadow-warm-lg max-h-[92vh] md:max-h-[88vh] flex flex-col z-10 overflow-hidden transition-all duration-300 ease-out`}
+        className={`relative w-full ${maxWidth} bg-cream border-t md:border border-[var(--card-border)] rounded-t-[28px] md:rounded-3xl shadow-warm-lg max-h-[92vh] md:max-h-[88vh] flex flex-col z-10 overflow-hidden transition-all duration-300 ease-out`}
       >
         {/* Mobile Swipe / Grab Handle */}
         <div className="md:hidden w-full pt-3 pb-1 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
         <div
-          className={`px-5 py-3.5 border-b border-[#E2DBD0]/70 flex items-center justify-between shrink-0 ${
+          className={`px-5 py-3.5 border-b border-[var(--card-border)]/70 flex items-center justify-between shrink-0 ${
             hideHeaderOnDesktop ? 'md:hidden' : ''
           }`}
         >

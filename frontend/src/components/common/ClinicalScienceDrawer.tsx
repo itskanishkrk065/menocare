@@ -61,10 +61,10 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-2xl bg-cream border-l border-[#E2DBD0] shadow-warm-xl flex flex-col">
+        <div className="w-screen max-w-2xl bg-cream border-l border-[var(--card-border)] shadow-warm-xl flex flex-col">
           
           {/* Header */}
-          <div className="p-6 bg-ivory border-b border-[#E2DBD0] flex items-start justify-between shrink-0">
+          <div className="p-6 bg-ivory border-b border-[var(--card-border)] flex items-start justify-between shrink-0">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="p-1.5 rounded-lg bg-sage-soft text-sage-dark border border-sage/20">
@@ -85,7 +85,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-cream hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal transition-colors focus-visible:ring-2 focus-visible:ring-sage-dark"
+              className="p-2 rounded-xl bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal transition-colors focus-visible:ring-2 focus-visible:ring-sage-dark"
               aria-label="Close science drawer"
             >
               <X className="w-5 h-5" />
@@ -93,7 +93,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
           </div>
 
           {/* Subnav Toggle */}
-          <div className="px-6 py-3 bg-white/70 border-b border-[#E2DBD0] flex items-center justify-between gap-3 shrink-0">
+          <div className="px-6 py-3 bg-white/70 border-b border-[var(--card-border)] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -139,7 +139,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                   {CLINICAL_STANDARDS.map((std) => (
                     <div
                       key={std.code}
-                      className="p-5 rounded-2xl bg-white border border-[#E2DBD0] shadow-warm-sm space-y-3"
+                      className="p-5 rounded-2xl bg-white border border-[var(--card-border)] shadow-warm-sm space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -161,7 +161,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                         {std.summary}
                       </p>
 
-                      <div className="p-3 bg-ivory rounded-xl border border-[#E2DBD0]/70 text-[11px] space-y-1">
+                      <div className="p-3 bg-ivory rounded-xl border border-[var(--card-border)]/70 text-[11px] space-y-1">
                         <span className="font-semibold text-sage-dark block">
                           Why It Matters For You:
                         </span>
@@ -187,7 +187,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Search symptom or medical term..."
-                    className="w-full pl-10 pr-4 py-2 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+                    className="w-full pl-10 pr-4 py-2 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
                   />
                 </div>
 
@@ -199,7 +199,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                   {filteredGlossary.map((item) => (
                     <div
                       key={item.id}
-                      className="p-4 rounded-xl bg-white border border-[#E2DBD0] shadow-warm-sm space-y-2 hover:border-sage/40 transition-colors"
+                      className="p-4 rounded-xl bg-white border border-[var(--card-border)] shadow-warm-sm space-y-2 hover:border-sage/40 transition-colors"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                         <span className="font-serif text-base font-semibold text-charcoal">
@@ -215,7 +215,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
                       </p>
 
                       {item.clinicalContext && (
-                        <div className="text-[11px] text-charcoal-light border-t border-[#E2DBD0]/60 pt-2 flex items-start gap-1.5">
+                        <div className="text-[11px] text-charcoal-light border-t border-[var(--card-border)]/60 pt-2 flex items-start gap-1.5">
                           <Info className="w-3.5 h-3.5 text-teal shrink-0 mt-0.5" />
                           <span><strong>Clinical Context:</strong> {item.clinicalContext}</span>
                         </div>
@@ -229,7 +229,7 @@ export const ClinicalScienceDrawer: React.FC<ClinicalScienceDrawerProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="p-4 bg-ivory border-t border-[#E2DBD0] text-center text-xs text-charcoal-muted shrink-0">
+          <div className="p-4 bg-ivory border-t border-[var(--card-border)] text-center text-xs text-charcoal-muted shrink-0">
             MenoCare Architecture: Validated Clinical Scoring (MRS) • STRAW+10 Staging • NAMS Protocol Guidelines
           </div>
 

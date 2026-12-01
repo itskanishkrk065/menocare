@@ -78,17 +78,17 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-md w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg p-5 sm:p-8 text-center space-y-5 relative max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-md w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg p-5 sm:p-8 text-center space-y-5 relative max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Grab Handle */}
         <div className="sm:hidden w-full -mt-2 pb-2 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[#E2DBD0] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+          className="absolute top-4 right-4 w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[var(--card-border)] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
         >
           <X className="w-4 h-4" />
         </button>
@@ -120,7 +120,7 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
         </div>
 
         {/* Instructions */}
-        <div className="bg-white p-4 rounded-xl border border-[#E2DBD0] text-xs text-charcoal space-y-1">
+        <div className="bg-white p-4 rounded-xl border border-[var(--card-border)] text-xs text-charcoal space-y-1">
           <p className="font-medium text-charcoal text-pretty">{meta.instruction}</p>
           <div className="text-xs text-charcoal-muted pt-1">
             Cycles Completed: <strong className="text-sage-dark">{cyclesCompleted}</strong> (4 cycles recommended)
@@ -132,14 +132,14 @@ export const BreathingReliefModal: React.FC<BreathingReliefModalProps> = ({
           <button
             type="button"
             onClick={() => setIsActive(!isActive)}
-            className="px-4 py-2.5 min-h-[44px] bg-ivory hover:bg-oat-light text-charcoal rounded-xl text-xs font-medium border border-[#E2DBD0] transition-colors flex-1 sm:flex-none"
+            className="px-4 py-2.5 min-h-[44px] bg-ivory hover:bg-oat-light text-charcoal rounded-xl text-xs font-medium border border-[var(--card-border)] transition-colors flex-1 sm:flex-none"
           >
             {isActive ? 'Pause' : 'Resume'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 min-h-[44px] bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors flex-1 sm:flex-none shadow-warm-sm"
+            className="px-5 py-2.5 min-h-[44px] bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors flex-1 sm:flex-none shadow-warm-sm"
           >
             Done
           </button>

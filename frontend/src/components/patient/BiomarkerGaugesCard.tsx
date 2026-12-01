@@ -50,8 +50,8 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
   ];
 
   return (
-    <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-5">
-      <div className="flex items-center justify-between border-b border-[#E2DBD0]/70 pb-4">
+    <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-5">
+      <div className="flex items-center justify-between border-b border-[var(--card-border)]/70 pb-4">
         <div className="flex items-center space-x-2.5">
           <div className="w-9 h-9 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center">
             <FlaskConical className="w-5 h-5" />
@@ -69,7 +69,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {markers.map((m) => (
-          <div key={m.name} className="p-4 rounded-xl border border-[#E2DBD0] bg-white space-y-3">
+          <div key={m.name} className="p-4 rounded-xl border border-[var(--card-border)] bg-white space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="font-semibold text-xs text-charcoal">{m.name}</span>
@@ -94,7 +94,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
               <div className="text-xs text-charcoal-muted font-medium">{m.normalRange}</div>
             </div>
 
-            <p className="text-xs text-charcoal-muted leading-relaxed pt-2 border-t border-[#E2DBD0]/60 text-pretty">
+            <p className="text-xs text-charcoal-muted leading-relaxed pt-2 border-t border-[var(--card-border)]/60 text-pretty">
               {m.desc}
             </p>
           </div>
@@ -102,7 +102,7 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({ labDat
       </div>
 
       {/* Differential Science Note */}
-      <div className="p-4 rounded-xl bg-ivory border border-[#E2DBD0] text-xs space-y-1.5">
+      <div className="p-4 rounded-xl bg-ivory border border-[var(--card-border)] text-xs space-y-1.5">
         <div className="flex items-center gap-1.5 font-semibold text-sage-dark">
           <Info className="w-4 h-4 text-teal" />
           <span>Why Doctors Evaluate These Biomarkers Together (Differential Analysis)</span>

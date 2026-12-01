@@ -605,9 +605,9 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                     </defs>
 
                     {/* Reference Lines */}
-                    <line x1="0" y1="30" x2="500" y2="30" stroke="#E2DBD0" strokeDasharray="3 3" />
-                    <line x1="0" y1="65" x2="500" y2="65" stroke="#E2DBD0" strokeDasharray="3 3" />
-                    <line x1="0" y1="95" x2="500" y2="95" stroke="#E2DBD0" strokeDasharray="3 3" />
+                    <line x1="0" y1="30" x2="500" y2="30" stroke="var(--card-border)" strokeDasharray="3 3" />
+                    <line x1="0" y1="65" x2="500" y2="65" stroke="var(--card-border)" strokeDasharray="3 3" />
+                    <line x1="0" y1="95" x2="500" y2="95" stroke="var(--card-border)" strokeDasharray="3 3" />
 
                     {/* Area Polygon */}
                     <path

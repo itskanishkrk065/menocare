@@ -56,15 +56,15 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg flex flex-col h-[92vh] sm:h-[82vh] overflow-hidden animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg flex flex-col h-[92vh] sm:h-[82vh] overflow-hidden animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Handle */}
         <div className="sm:hidden w-full pt-3 pb-1 flex justify-center bg-ivory">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-ivory border-b border-[#E2DBD0] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 bg-ivory border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center font-bold text-sm">
               AS
@@ -85,7 +85,7 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[#E2DBD0] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light text-charcoal-muted hover:text-charcoal border border-[var(--card-border)] flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -112,7 +112,7 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
                   <div
                     className={`max-w-[82%] p-3.5 rounded-2xl text-xs leading-relaxed ${
                       isDoctor
-                        ? 'bg-white border border-[#E2DBD0] text-charcoal shadow-warm-sm rounded-tl-xs'
+                        ? 'bg-white border border-[var(--card-border)] text-charcoal shadow-warm-sm rounded-tl-xs'
                         : 'bg-sage-dark text-white shadow-warm-sm rounded-tr-xs'
                     }`}
                   >
@@ -129,18 +129,18 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
         </div>
 
         {/* Input Footer */}
-        <form onSubmit={handleSend} className="p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-cream border-t border-[#E2DBD0] flex items-center gap-2 shrink-0">
+        <form onSubmit={handleSend} className="p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] bg-cream border-t border-[var(--card-border)] flex items-center gap-2 shrink-0">
           <input
             type="text"
             placeholder="Type your message to your doctor..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            className="flex-1 bg-white border border-[#E2DBD0] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none min-h-[44px]"
+            className="flex-1 bg-white border border-[var(--card-border)] rounded-xl px-4 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none min-h-[44px]"
           />
           <button
             type="submit"
             disabled={isSending || !inputText.trim()}
-            className="p-2.5 min-w-[44px] min-h-[44px] bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center shrink-0"
+            className="p-2.5 min-w-[44px] min-h-[44px] bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl transition-colors disabled:opacity-40 shadow-warm-sm flex items-center justify-center shrink-0"
           >
             <Send className="w-4 h-4" />
           </button>

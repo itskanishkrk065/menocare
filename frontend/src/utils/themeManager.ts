@@ -6,6 +6,12 @@ import type {
   MotionPreference,
   ExperienceSettings,
 } from '../types/personalisation';
+import { PALETTE_MAP } from '../theme/palettes';
+
+export function getActiveChartSeries(palette: AccentPalette, mode: AppearanceMode): [string, string, string, string, string, string] {
+  const def = PALETTE_MAP[palette] || PALETTE_MAP.sage;
+  return resolveEffectiveTheme(mode) === 'dark' ? def.darkChartSeries : def.chartSeries;
+}
 
 export interface VisualPreferences {
   appearance_mode: AppearanceMode;

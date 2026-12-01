@@ -101,7 +101,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
       </section>
 
       {/* 2. Primary Action Widget: Today's Check-In Card (Stitch Exact Layout) */}
-      <section className="relative overflow-hidden rounded-[22px] bg-cream p-5 border border-[#E2DBD0] shadow-warm-md">
+      <section className="relative overflow-hidden rounded-[22px] bg-cream p-5 border border-[var(--card-border)] shadow-warm-md">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1 flex-1 min-w-0">
             <div className="flex items-center gap-2">
@@ -117,7 +117,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Streak Counter Pill */}
-          <div className="flex flex-col items-center justify-center min-w-[54px] p-2.5 rounded-2xl bg-white border border-[#E2DBD0] shadow-warm-sm shrink-0">
+          <div className="flex flex-col items-center justify-center min-w-[54px] p-2.5 rounded-2xl bg-white border border-[var(--card-border)] shadow-warm-sm shrink-0">
             <div className="flex items-center gap-1 text-peach font-bold">
               <Flame className="w-4 h-4 fill-peach" />
               <span className="text-base font-bold leading-none">{streakDays}</span>
@@ -152,7 +152,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           {/* Shortcut 1: +1 Hot Flash */}
           <button
             onClick={onQuickFlash}
-            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[#E2DBD0] transition-colors text-left shadow-warm-sm active:scale-98"
+            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[var(--card-border)] transition-colors text-left shadow-warm-sm active:scale-98"
             type="button"
           >
             <div className="w-10 h-10 rounded-xl bg-peach-soft text-peach flex items-center justify-center shrink-0">
@@ -167,7 +167,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           {/* Shortcut 2: 4-7-8 Breathing */}
           <button
             onClick={onOpenBreathing}
-            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[#E2DBD0] transition-colors text-left shadow-warm-sm active:scale-98"
+            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[var(--card-border)] transition-colors text-left shadow-warm-sm active:scale-98"
             type="button"
           >
             <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center shrink-0">
@@ -182,7 +182,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           {/* Shortcut 3: Care Team Messages */}
           <button
             onClick={onOpenChat}
-            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[#E2DBD0] transition-colors text-left shadow-warm-sm active:scale-98"
+            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[var(--card-border)] transition-colors text-left shadow-warm-sm active:scale-98"
             type="button"
           >
             <div className="w-10 h-10 rounded-xl bg-teal-soft text-teal flex items-center justify-center shrink-0">
@@ -197,7 +197,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           {/* Shortcut 4: Clinical Summary */}
           <button
             onClick={onOpenReport}
-            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[#E2DBD0] transition-colors text-left shadow-warm-sm active:scale-98"
+            className="flex items-center gap-3 p-3.5 rounded-[18px] bg-white hover:bg-cream border border-[var(--card-border)] transition-colors text-left shadow-warm-sm active:scale-98"
             type="button"
           >
             <div className="w-10 h-10 rounded-xl bg-oat-light text-charcoal flex items-center justify-center shrink-0">
@@ -222,7 +222,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           <button
             onClick={onOpenMrs}
             type="button"
-            className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[#E2DBD0] shadow-warm-sm text-left hover:border-sage transition-colors"
+            className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[var(--card-border)] shadow-warm-sm text-left hover:border-sage transition-colors"
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-charcoal-muted font-medium">Symptom Score</span>
@@ -238,7 +238,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </button>
 
           {/* Card 2: Sleep Rest Average */}
-          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[#E2DBD0] shadow-warm-sm">
+          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[var(--card-border)] shadow-warm-sm">
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-charcoal-muted font-medium">Rest & Sleep</span>
               <Moon className="w-4 h-4 text-teal" />
@@ -255,7 +255,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Card 3: Hot Flashes Logged Today */}
-          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[#E2DBD0] shadow-warm-sm">
+          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[var(--card-border)] shadow-warm-sm">
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-charcoal-muted font-medium">Hot Flashes</span>
               <Flame className="w-4 h-4 text-peach" />
@@ -270,7 +270,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Card 4: Medication Adherence */}
-          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[#E2DBD0] shadow-warm-sm">
+          <div className="flex flex-col justify-between p-4 rounded-[20px] bg-white border border-[var(--card-border)] shadow-warm-sm">
             <div className="flex items-center justify-between">
               <span className="text-[11px] text-charcoal-muted font-medium">HRT Adherence</span>
               <ShieldCheck className="w-4 h-4 text-sage-dark" />
@@ -296,7 +296,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           {/* Domain 1: Vasomotor */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-peach">
               <Flame className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-peach" />
@@ -309,7 +309,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 2: Sleep Quality */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-teal">
               <Moon className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-teal" />
@@ -322,7 +322,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 3: Mood & Emotion */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-sage-dark">
               <Smile className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-sage-dark" />
@@ -333,7 +333,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 4: Mental Clarity */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-sage-dark">
               <Brain className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-sage-dark" />
@@ -344,7 +344,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 5: Joint & Muscular */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-charcoal-muted">
               <Activity className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-oat-dark" />
@@ -355,7 +355,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 6: GSM / Pelvic */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-peach">
               <Heart className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-sage-dark" />
@@ -366,7 +366,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 7: Menstrual Rhythm */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-sage-dark">
               <Calendar className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-sage-dark" />
@@ -377,7 +377,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
           </div>
 
           {/* Domain 8: Triggers */}
-          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[#E2DBD0] shadow-warm-sm gap-1">
+          <div className="flex flex-col p-3.5 rounded-[18px] bg-white border border-[var(--card-border)] shadow-warm-sm gap-1">
             <div className="flex items-center justify-between text-peach">
               <Coffee className="w-4 h-4" />
               <span className="w-2 h-2 rounded-full bg-peach" />
@@ -390,7 +390,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
       </section>
 
       {/* 6. Care Team Lead Card (Stitch Exact Pattern) */}
-      <section className="flex flex-col p-5 rounded-[22px] bg-cream border border-[#E2DBD0] shadow-warm-md gap-4">
+      <section className="flex flex-col p-5 rounded-[22px] bg-cream border border-[var(--card-border)] shadow-warm-md gap-4">
         <div className="flex items-center gap-3.5">
           <div className="relative w-14 h-14 rounded-full overflow-hidden shrink-0 bg-white border-2 border-sage/30 shadow-warm-sm">
             <img
@@ -412,7 +412,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
         </div>
 
         {/* Telehealth Appointment Status */}
-        <div className="flex flex-col p-3.5 rounded-2xl bg-white border border-[#E2DBD0] gap-1">
+        <div className="flex flex-col p-3.5 rounded-2xl bg-white border border-[var(--card-border)] gap-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-sage-dark">
               <Video className="w-4 h-4" />
@@ -434,7 +434,7 @@ export const PatientMobileStitchView: React.FC<PatientMobileStitchViewProps> = (
         <div className="grid grid-cols-2 gap-2.5 pt-0.5">
           <button
             onClick={onOpenTelehealth}
-            className="h-11 rounded-[14px] bg-white hover:bg-cream border border-[#E2DBD0] text-charcoal text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform shadow-warm-sm"
+            className="h-11 rounded-[14px] bg-white hover:bg-cream border border-[var(--card-border)] text-charcoal text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform shadow-warm-sm"
             type="button"
           >
             <Calendar className="w-4 h-4 text-sage-dark" />

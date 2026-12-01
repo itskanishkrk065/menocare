@@ -24,6 +24,7 @@ import { PrivacyAndLearningPanel } from './ExperiencePrivacyAndLearning';
 import { OnboardingPersonalisationWizard } from './OnboardingPersonalisationWizard';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
+import { OFFICIAL_PALETTES } from '../../theme/palettes';
 import {
   applyVisualPreferences,
   DEFAULT_VISUAL_PREFERENCES,
@@ -515,7 +516,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={savingName}
-              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {savingName ? 'Saving...' : 'Save Name'}
             </button>
@@ -736,7 +737,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={isCreatingGoal || !newGoalTitle.trim()}
-              className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isCreatingGoal ? 'Adding...' : 'Add Goal'}</span>
@@ -1103,7 +1104,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={savingPrefs}
-              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {savingPrefs ? 'Saving...' : 'Save Preferences'}
             </button>
@@ -1250,48 +1251,59 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             </div>
           </div>
 
-          {/* Accent colour */}
-          <div className="space-y-2">
+          {/* 5 Official Colour Palettes */}
+          <div className="md:col-span-2 lg:col-span-3 space-y-2.5">
             <span className="block text-xs font-semibold text-[var(--text-primary)]">
-              Accent colour
+              Colour Palette (5 Official Themes · Light &amp; Dark)
             </span>
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { value: 'sage', label: 'Sage Green', swatch: '#4A5F43' },
-                  { value: 'lavender', label: 'Muted Lavender', swatch: '#5D4E82' },
-                  { value: 'teal', label: 'Soft Teal', swatch: '#2D6673' },
-                  { value: 'terracotta', label: 'Warm Terracotta', swatch: '#9C4F3B' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={accentPalette === opt.value}
-                  onClick={() => {
-                    setAccentPalette(opt.value);
-                    applyVisualPreferences({
-                      appearance_mode: appearanceMode,
-                      accent_palette: opt.value,
-                      text_scale: textScale,
-                      display_density: displayDensity,
-                      motion_preference: motionPref,
-                    });
-                  }}
-                  className={`h-11 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
-                    accentPalette === opt.value
-                      ? 'border-[var(--primary)] bg-[#E4EFE6]/60 text-[var(--text-primary)]'
-                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
-                  }`}
-                >
-                  <span
-                    className="w-3.5 h-3.5 rounded-full shrink-0"
-                    style={{ backgroundColor: opt.swatch }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {OFFICIAL_PALETTES.map((pal) => {
+                const selected = accentPalette === pal.id;
+                return (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setAccentPalette(pal.id);
+                      applyVisualPreferences({
+                        appearance_mode: appearanceMode,
+                        accent_palette: pal.id,
+                        text_scale: textScale,
+                        display_density: displayDensity,
+                        motion_preference: motionPref,
+                        experience_settings: expSettings,
+                      });
+                    }}
+                    className={`p-3 rounded-xl border text-left transition-all space-y-2 ${
+                      selected
+                        ? 'border-[var(--primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:border-[var(--primary)]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        {pal.name}
+                      </span>
+                      {selected && (
+                        <Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1" aria-label={`${pal.name} swatches`}>
+                      {pal.swatches.map((hex, i) => (
+                        <span
+                          key={i}
+                          className="w-4 h-4 rounded-full border border-black/10 shrink-0"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                      {pal.description}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1413,35 +1425,102 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
 
         {/* Immediate Live Theme Preview */}
         <div className="p-4 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-              Live Theme Preview
+              Live Theme Preview ({OFFICIAL_PALETTES.find((p) => p.id === accentPalette)?.name || 'Sage'})
             </span>
-            <span className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-[var(--primary)]">
-              Active Nav Pill
-            </span>
-          </div>
-          <div className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="font-serif text-base font-semibold text-[var(--text-primary)]">
-                Sample Dashboard Card
-              </div>
-              <p className="text-sm text-[var(--text-secondary)]">
-                Supporting text remains clear and readable at your chosen scale.
-              </p>
-              <button
-                type="button"
-                className="h-9 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold mt-1"
-              >
-                Sample Action
-              </button>
+            <div className="flex items-center gap-2">
+              {(['light', 'dark'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setAppearanceMode(m);
+                    applyVisualPreferences({
+                      appearance_mode: m,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                      experience_settings: expSettings,
+                    });
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize border ${
+                    appearanceMode === m
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
+                      : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+              {profile && (accentPalette !== profile.accent_palette || appearanceMode !== profile.appearance_mode) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccentPalette(profile.accent_palette);
+                    setAppearanceMode(profile.appearance_mode);
+                    applyVisualPreferences({
+                      appearance_mode: profile.appearance_mode,
+                      accent_palette: profile.accent_palette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                      experience_settings: expSettings,
+                    });
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]"
+                >
+                  Cancel Preview
+                </button>
+              )}
             </div>
-            <div className="flex items-end gap-1.5 h-12 shrink-0" aria-label="Sample mini chart">
-              {[40, 65, 50, 80, 55].map((h, i) => (
+          </div>
+
+          <div className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <div className="md:col-span-7 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)]">
+                  Overview
+                </span>
+                <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium text-[var(--text-secondary)]">
+                  Insights
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--surface-secondary)] text-[var(--text-primary)]">
+                  1 Notice
+                </span>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-serif text-xl font-semibold text-[var(--text-primary)] tabular-nums">
+                  6.8 / 24
+                </span>
+                <span className="text-xs font-semibold text-[var(--status-success)]">Mild · Easing</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value="Sample note input"
+                  aria-label="Sample input preview"
+                  className="h-8 px-2.5 rounded-lg bg-[var(--input)] border border-[var(--card-border)] text-xs text-[var(--text-primary)] w-40"
+                />
+                <button
+                  type="button"
+                  className="h-8 px-3.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold"
+                >
+                  Sample Action
+                </button>
+              </div>
+            </div>
+            <div className="md:col-span-5 flex items-end justify-end gap-2 h-16 shrink-0" aria-label="Sample palette chart">
+              {[42, 68, 52, 84, 60, 74].map((h, i) => (
                 <span
                   key={i}
-                  className="w-3 rounded-t-md bg-[var(--primary)]"
-                  style={{ height: `${h}%`, opacity: 0.65 + i * 0.08 }}
+                  className="w-4 rounded-t-md"
+                  style={{
+                    height: `${h}%`,
+                    backgroundColor: `var(--chart-${i + 1})`,
+                  }}
                 />
               ))}
             </div>

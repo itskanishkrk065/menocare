@@ -92,7 +92,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
           type="button"
           onClick={handleEvaluate}
           disabled={isLoading}
-          className="px-4 py-2 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50 flex items-center gap-1.5 self-start sm:self-auto"
+          className="px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50 flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Sparkles className="w-4 h-4" />
           <span>{isLoading ? 'Evaluating...' : 'Run Clinical Safety Check'}</span>

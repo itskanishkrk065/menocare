@@ -67,10 +67,10 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
   }
 
   return (
-    <div className="bg-cream rounded-[26px] p-6 border border-[#E2DBD0] shadow-warm-sm space-y-6">
+    <div className="bg-cream rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm space-y-6">
       
       {/* Top Banner & Cycle KPIs */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E2DBD0]/70 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--card-border)]/70 pb-5">
         <div>
           <div className="flex items-center space-x-2.5">
             <span className="p-2 rounded-xl bg-peach-soft text-peach border border-peach/30 shadow-warm-sm">
@@ -117,21 +117,21 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[#E2DBD0] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setCurrentMonthDate(new Date())}
-            className="px-3 py-1 text-xs font-semibold text-charcoal bg-ivory hover:bg-oat-light border border-[#E2DBD0] rounded-xl shadow-warm-sm"
+            className="px-3 py-1 text-xs font-semibold text-charcoal bg-ivory hover:bg-oat-light border border-[var(--card-border)] rounded-xl shadow-warm-sm"
           >
             Today
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[#E2DBD0] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -162,7 +162,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           const isSelected = selectedDayRecord?.date === dateStr;
 
           // Flow color mapping in Warm Health palette
-          let bgClass = 'bg-white border-[#E2DBD0] text-charcoal hover:border-sage';
+          let bgClass = 'bg-white border-[var(--card-border)] text-charcoal hover:border-sage';
           if (isBleeding) {
             if (bleeding.status === 'spotting') {
               bgClass = 'bg-peach-soft border-peach text-charcoal font-semibold';
@@ -211,7 +211,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
 
       {/* Selected Day Telemetry Details Panel */}
       {selectedDayRecord && (
-        <div className="p-5 rounded-2xl bg-ivory border border-[#E2DBD0] shadow-warm-sm space-y-3">
+        <div className="p-5 rounded-2xl bg-ivory border border-[var(--card-border)] shadow-warm-sm space-y-3">
           <div className="flex items-center justify-between">
             <h5 className="font-serif text-base font-semibold text-charcoal">
               Telemetry Record for {selectedDayRecord.date}
@@ -225,19 +225,19 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-3 bg-white rounded-xl border border-[#E2DBD0]">
+            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
               <span className="text-charcoal-muted block">Flow Status:</span>
               <strong className="text-charcoal capitalize mt-0.5 block">
                 {selectedDayRecord.bleeding?.status || 'No bleeding recorded'}
               </strong>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-[#E2DBD0]">
+            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
               <span className="text-charcoal-muted block">Pelvic Pain / Cramps:</span>
               <strong className="text-charcoal mt-0.5 block">
                 {selectedDayRecord.pelvic_pain_intensity ?? 'None reported'}
               </strong>
             </div>
-            <div className="p-3 bg-white rounded-xl border border-[#E2DBD0]">
+            <div className="p-3 bg-white rounded-xl border border-[var(--card-border)]">
               <span className="text-charcoal-muted block">Sentinel Hot Flashes:</span>
               <strong className="text-charcoal mt-0.5 block">
                 {selectedDayRecord.hot_flashes ?? 0} episodes
@@ -248,7 +248,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
       )}
 
       {/* Color Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-xs text-charcoal-muted pt-2 border-t border-[#E2DBD0]/60">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-charcoal-muted pt-2 border-t border-[var(--card-border)]/60">
         <span className="font-semibold text-charcoal">Flow Guide:</span>
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-full bg-peach-soft border border-peach" />

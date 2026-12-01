@@ -649,7 +649,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         return (
           <>
             {navLayout === 'horizontal' && (
-              <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[#E2DBD0] sticky top-16 z-30">
+              <div className="hidden md:block bg-cream/90 backdrop-blur-md border-b border-[var(--card-border)] sticky top-16 z-30">
                 <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
                   <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
                     <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
@@ -690,7 +690,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       <button
                         type="button"
                         onClick={() => setIsReportPreviewOpen(true)}
-                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[#E2DBD0] transition-all"
+                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-ivory text-charcoal hover:bg-oat-light border border-[var(--card-border)] transition-all"
                       >
                         <FileText className="w-3.5 h-3.5 text-sage-dark" aria-hidden="true" />
                         <span>Clinician Report</span>
@@ -783,7 +783,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               >
         {/* Mobile Header for Non-Overview Tabs */}
         {activeTab !== 'overview' && (
-          <div className="md:hidden flex items-center justify-between pb-3 border-b border-[#E2DBD0]">
+          <div className="md:hidden flex items-center justify-between pb-3 border-b border-[var(--card-border)]">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
@@ -1097,7 +1097,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* Tab 2 & 3: Calendar & Medications (Unified with Segmented Switcher) */}
         {(activeTab === 'calendar' || activeTab === 'medications') && (
           <div className="space-y-4">
-            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-lg font-semibold text-charcoal">
                   Calendar &amp; Medications
@@ -1106,7 +1106,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   Track your cycle calendar alongside daily medications and supplements.
                 </p>
               </div>
-              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto">
+              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -1139,11 +1139,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             </div>
 
             {activeTab === 'medications' || careSubTab === 'medications' ? (
-              <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
+              <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
                 <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
               </div>
             ) : (
-              <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm">
+              <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
                 <CycleCalendarView
                   history={history}
                   strawStage={profile?.straw_stage || 'early_transition'}
@@ -1156,7 +1156,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* Tab 5 & 6: Care & Visits (Unified: Visits, Prepare & Questions, Labs) */}
         {(activeTab === 'labs' || activeTab === 'telehealth' || activeTab === 'care_companion') && (
           <div className="space-y-6">
-            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-lg font-semibold text-charcoal">
                   Care Team, Visit Prep &amp; Labs
@@ -1165,7 +1165,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   Manage appointments, prepare questions for your doctor, message your team, and review lab reports.
                 </p>
               </div>
-              <div className="inline-flex flex-wrap items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto gap-0.5">
+              <div className="inline-flex flex-wrap items-center bg-ivory p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto gap-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1238,7 +1238,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <button
                     type="button"
                     onClick={() => setIsLabUploadOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
+                    className="px-4 py-2 rounded-xl bg-sage-dark hover:bg-[var(--accent-dark)] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>+ Upload Lab Report (PDF)</span>
@@ -1248,14 +1248,14 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
+                <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
                   <h3 className="font-serif text-xl font-semibold text-charcoal">
                     Your Upcoming Appointments
                   </h3>
                   <p className="text-xs text-charcoal-muted">
                     Secure, private video room for scheduled appointments with your doctor.
                   </p>
-                  <div className="p-8 rounded-xl bg-ivory border border-[#E2DBD0] text-center space-y-3">
+                  <div className="p-8 rounded-xl bg-ivory border border-[var(--card-border)] text-center space-y-3">
                     <Video className="w-10 h-10 text-teal mx-auto" />
                     <h4 className="font-serif text-lg font-semibold text-charcoal">
                       Virtual Consultation Ready
@@ -1268,14 +1268,14 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <button
                       type="button"
                       onClick={() => setIsTelehealthOpen(true)}
-                      className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-medium shadow-warm-sm"
+                      className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
                     >
                       Open Telehealth Hub
                     </button>
                   </div>
                 </div>
 
-                <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
+                <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
                   <h3 className="font-serif text-xl font-semibold text-charcoal">
                     Messages With Your Care Team
                   </h3>

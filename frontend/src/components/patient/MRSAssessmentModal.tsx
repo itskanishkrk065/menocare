@@ -198,15 +198,15 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-3xl w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-3xl w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe / Grab Handle */}
         <div className="sm:hidden w-full pt-3 pb-1 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
-        <div className="p-4 sm:p-6 bg-ivory border-b border-[#E2DBD0] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-6 bg-ivory border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center shrink-0">
               <HeartPulse className="w-5 h-5" />
@@ -222,14 +222,14 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Step Navigation Ribbon */}
-        <div className="px-6 py-3 bg-oat-light/60 border-b border-[#E2DBD0] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-6 py-3 bg-oat-light/60 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
             {[
               { step: 1, label: 'Physical' },
@@ -246,7 +246,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
                     ? 'bg-sage-dark text-white font-medium'
                     : currentStep > s.step
                     ? 'bg-sage-soft text-sage-dark font-medium'
-                    : 'text-charcoal-muted bg-cream border border-[#E2DBD0]'
+                    : 'text-charcoal-muted bg-cream border border-[var(--card-border)]'
                 }`}
               >
                 <span>{s.step}.</span>
@@ -264,7 +264,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
           {currentStep <= 3 ? (
             <div className="space-y-5">
-              <div className="border-b border-[#E2DBD0]/70 pb-3">
+              <div className="border-b border-[var(--card-border)]/70 pb-3">
                 <h3 className="font-serif text-lg font-semibold text-charcoal">
                   {currentStep === 1
                     ? 'Part 1: Physical Symptoms & Discomfort'
@@ -284,7 +284,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
                   return (
                     <div
                       key={q.code}
-                      className="p-4 bg-white rounded-xl border border-[#E2DBD0] space-y-3"
+                      className="p-4 bg-white rounded-xl border border-[var(--card-border)] space-y-3"
                     >
                       <div>
                         <h4 className="text-sm font-semibold text-charcoal">{q.title}</h4>
@@ -303,7 +303,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
                               className={`p-2.5 rounded-lg text-center border transition-colors ${
                                 isSelected
                                   ? 'bg-sage-soft border-sage-dark text-sage-dark font-semibold'
-                                  : 'bg-ivory border-[#E2DBD0] text-charcoal-muted hover:border-sage'
+                                  : 'bg-ivory border-[var(--card-border)] text-charcoal-muted hover:border-sage'
                               }`}
                             >
                               <span className="block text-xs font-medium">{s.label}</span>
@@ -337,22 +337,22 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
 
               {/* Domain Breakdown Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg mx-auto text-left">
-                <div className="p-3.5 bg-white rounded-xl border border-[#E2DBD0]">
+                <div className="p-3.5 bg-white rounded-xl border border-[var(--card-border)]">
                   <span className="text-xs font-medium text-charcoal-muted">Physical Symptoms</span>
                   <p className="font-serif text-2xl font-semibold text-sage-dark mt-1">{somaticScore} / 16</p>
                 </div>
-                <div className="p-3.5 bg-white rounded-xl border border-[#E2DBD0]">
+                <div className="p-3.5 bg-white rounded-xl border border-[var(--card-border)]">
                   <span className="text-xs font-medium text-charcoal-muted">Emotional Wellbeing</span>
                   <p className="font-serif text-2xl font-semibold text-teal mt-1">{psychScore} / 16</p>
                 </div>
-                <div className="p-3.5 bg-white rounded-xl border border-[#E2DBD0]">
+                <div className="p-3.5 bg-white rounded-xl border border-[var(--card-border)]">
                   <span className="text-xs font-medium text-charcoal-muted">Intimate Health</span>
                   <p className="font-serif text-2xl font-semibold text-peach mt-1">{uroScore} / 12</p>
                 </div>
               </div>
 
               {/* Composite Severity Badge */}
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#E2DBD0] bg-white text-xs font-medium">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[var(--card-border)] bg-white text-xs font-medium">
                 <span className="w-2.5 h-2.5 rounded-full bg-sage-dark" />
                 <span>Overall Symptom Score: <strong>{totalScore} / 44</strong> ({getSeverityBadge(totalScore).label})</span>
               </div>
@@ -361,12 +361,12 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
         </div>
 
         {/* Footer Navigation */}
-        <div className="p-4 sm:p-5 bg-ivory border-t border-[#E2DBD0] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 bg-ivory border-t border-[var(--card-border)] flex items-center justify-between shrink-0">
           {currentStep > 1 && currentStep <= 3 ? (
             <button
               type="button"
               onClick={() => setCurrentStep(currentStep - 1)}
-              className="px-4 py-2 rounded-xl border border-[#E2DBD0] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-4 py-2 rounded-xl border border-[var(--card-border)] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Previous Section
@@ -379,7 +379,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
             <button
               type="button"
               onClick={() => setCurrentStep(currentStep + 1)}
-              className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[#3E5437] text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
               Next Section
               <ArrowRight className="w-3.5 h-3.5" />
@@ -389,7 +389,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
               type="button"
               disabled={isSubmitting}
               onClick={handleSubmit}
-              className="px-6 py-2.5 rounded-xl bg-sage-dark hover:bg-[#3E5437] text-white text-xs font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-xs font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
             >
               {isSubmitting ? (
                 <span>Saving Assessment...</span>
@@ -404,7 +404,7 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 rounded-xl bg-sage-dark hover:bg-[#3E5437] text-white text-xs font-medium transition-colors"
+              className="px-6 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-xs font-medium transition-colors"
             >
               Return to Dashboard
             </button>

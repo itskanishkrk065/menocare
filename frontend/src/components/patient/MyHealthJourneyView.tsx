@@ -519,7 +519,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               )}
               <button
                 type="submit"
-                className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[#2F4836] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Save Note</span>

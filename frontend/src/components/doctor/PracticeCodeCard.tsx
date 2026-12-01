@@ -19,7 +19,7 @@ export const PracticeCodeCard: React.FC<PracticeCodeCardProps> = ({ practiceCode
   };
 
   return (
-    <div className="bg-cream rounded-[26px] p-6 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="bg-cream rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1.5">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-2xl bg-teal-soft text-teal-dark border border-teal/20 flex items-center justify-center font-bold shadow-warm-sm">
@@ -43,7 +43,7 @@ export const PracticeCodeCard: React.FC<PracticeCodeCardProps> = ({ practiceCode
         </p>
       </div>
 
-      <div className="bg-ivory border border-[#E2DBD0] rounded-xl px-4 py-2.5 flex items-center space-x-3.5 shrink-0 self-start sm:self-auto shadow-warm-sm">
+      <div className="bg-ivory border border-[var(--card-border)] rounded-xl px-4 py-2.5 flex items-center space-x-3.5 shrink-0 self-start sm:self-auto shadow-warm-sm">
         <div className="text-right">
           <span className="text-xs text-charcoal-muted font-medium block">Pairing Code</span>
           <span className="text-base font-mono font-bold tracking-widest text-teal-dark">
@@ -53,7 +53,7 @@ export const PracticeCodeCard: React.FC<PracticeCodeCardProps> = ({ practiceCode
 
         <button
           onClick={handleCopy}
-          className="flex items-center space-x-1.5 px-3 py-2 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm"
+          className="flex items-center space-x-1.5 px-3 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm"
         >
           {copied ? <Check className="w-4 h-4 text-cream" /> : <Copy className="w-4 h-4" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>

@@ -9,7 +9,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
   return (
-    <header className="bg-ivory/85 backdrop-blur-md border-b border-[#E2DBD0] sticky top-0 z-40 transition-colors">
+    <header className="bg-ivory/85 backdrop-blur-md border-b border-[var(--card-border)] sticky top-0 z-40 transition-colors">
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         
         {/* Brand & Mode */}
@@ -41,13 +41,13 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
         {/* Live sync badge (Doctor Workspace) & User card */}
         <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
           {user.role === 'doctor' && (
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[#E2DBD0] text-[11px] text-charcoal-muted">
+            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[var(--card-border)] text-[11px] text-charcoal-muted">
               <span className="w-2 h-2 rounded-full bg-sage-dark" />
               <span className="font-medium">Secure &amp; Connected</span>
             </div>
           )}
 
-          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs text-charcoal bg-cream border border-[#E2DBD0] py-1.5 px-2 sm:px-3 rounded-xl font-medium shadow-warm-sm shrink-0">
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs text-charcoal bg-cream border border-[var(--card-border)] py-1.5 px-2 sm:px-3 rounded-xl font-medium shadow-warm-sm shrink-0">
             {user.role === 'doctor' ? (
               <Stethoscope className="w-3.5 h-3.5 text-teal shrink-0" />
             ) : (
@@ -61,7 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
               clearAuthToken();
               onLogout();
             }}
-            className="flex items-center space-x-1 text-xs text-charcoal-muted hover:text-error transition-colors p-2 rounded-xl hover:bg-cream border border-transparent hover:border-[#E2DBD0] min-h-[36px] min-w-[36px] justify-center shrink-0"
+            className="flex items-center space-x-1 text-xs text-charcoal-muted hover:text-error transition-colors p-2 rounded-xl hover:bg-cream border border-transparent hover:border-[var(--card-border)] min-h-[36px] min-w-[36px] justify-center shrink-0"
             title="Sign out"
           >
             <LogOut className="w-3.5 h-3.5" />

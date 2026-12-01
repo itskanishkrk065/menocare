@@ -273,7 +273,7 @@ export function renderSleepRecovery(
                     className="w-2.5 h-2.5 rounded-full"
                     style={
                       missing
-                        ? { backgroundColor: '#D8CFC2', opacity: 0.45 }
+                        ? { backgroundColor: 'var(--card-border)', opacity: 0.45 }
                         : affected
                         ? { backgroundColor: OVERVIEW_COLORS.lavenderStrong }
                         : { border: `1px solid ${OVERVIEW_COLORS.lavenderStrong}` }

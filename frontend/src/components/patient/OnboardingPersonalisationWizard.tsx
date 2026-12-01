@@ -333,10 +333,11 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(
                   [
-                    { id: 'sage', label: 'Sage' },
-                    { id: 'lavender', label: 'Muted Lavender' },
-                    { id: 'teal', label: 'Soft Teal' },
-                    { id: 'terracotta', label: 'Warm Terracotta' },
+                    { id: 'sage', label: 'Sage & Botanical' },
+                    { id: 'blush', label: 'Royal Blush' },
+                    { id: 'teal', label: 'Coastal Teal' },
+                    { id: 'lavender', label: 'Lavender & Plum' },
+                    { id: 'terracotta', label: 'Terracotta & Olive' },
                   ] as const
                 ).map((a) => (
                   <button

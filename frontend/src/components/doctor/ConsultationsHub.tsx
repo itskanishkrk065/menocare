@@ -40,8 +40,8 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
 
   return (
     <div className="space-y-6">
-      <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2DBD0]/70 pb-4">
+      <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--card-border)]/70 pb-4">
           <div>
             <div className="flex items-center space-x-2">
               <Video className="w-5 h-5 text-teal" />
@@ -54,7 +54,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
 
           <button
             onClick={() => onOpenScheduleModal()}
-            className="flex items-center space-x-1.5 px-4 py-2 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium shadow-warm-sm transition-colors"
+            className="flex items-center space-x-1.5 px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium shadow-warm-sm transition-colors"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Schedule New Consultation</span>
@@ -75,7 +75,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
               className={`px-3 py-1.5 rounded-xl font-medium transition-colors ${
                 filter === tab.id
                   ? 'bg-sage-dark text-white font-semibold'
-                  : 'bg-ivory text-charcoal-muted hover:text-charcoal border border-[#E2DBD0]'
+                  : 'bg-ivory text-charcoal-muted hover:text-charcoal border border-[var(--card-border)]'
               }`}
             >
               {tab.label}
@@ -89,14 +89,14 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
         {isLoading ? (
           <div className="p-12 text-center text-xs text-charcoal-muted">Loading consultations...</div>
         ) : filtered.length === 0 ? (
-          <div className="bg-cream rounded-2xl p-12 text-center text-xs text-charcoal-muted border border-[#E2DBD0] shadow-warm-sm">
+          <div className="bg-cream rounded-2xl p-12 text-center text-xs text-charcoal-muted border border-[var(--card-border)] shadow-warm-sm">
             No consultations found in this category.
           </div>
         ) : (
           filtered.map((appt) => (
             <div
               key={appt.id}
-              className="bg-cream rounded-2xl p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
+              className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
             >
               <div className="space-y-1">
                 <div className="flex items-center space-x-2">
@@ -108,7 +108,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
                       appt.status === 'confirmed'
                         ? 'bg-sage-soft text-sage-dark border-sage/30'
                         : appt.status === 'completed'
-                        ? 'bg-oat text-charcoal-muted border-[#E2DBD0]'
+                        ? 'bg-oat text-charcoal-muted border-[var(--card-border)]'
                         : 'bg-peach-soft text-peach border-peach/30'
                     }`}
                   >
@@ -129,7 +129,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
                 {appt.status === 'pending' && (
                   <button
                     onClick={() => handleUpdateStatus(appt.id, 'confirmed')}
-                    className="px-3.5 py-1.5 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors"
+                    className="px-3.5 py-1.5 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors"
                   >
                     Confirm Session
                   </button>
@@ -137,7 +137,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({ onOpenSchedu
                 {appt.status === 'confirmed' && (
                   <button
                     onClick={() => handleUpdateStatus(appt.id, 'completed')}
-                    className="px-3.5 py-1.5 bg-ivory hover:bg-oat text-charcoal border border-[#E2DBD0] rounded-xl text-xs font-medium transition-colors"
+                    className="px-3.5 py-1.5 bg-ivory hover:bg-oat text-charcoal border border-[var(--card-border)] rounded-xl text-xs font-medium transition-colors"
                   >
                     Mark Completed
                   </button>

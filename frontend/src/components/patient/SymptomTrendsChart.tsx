@@ -136,7 +136,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
 
   if (!overview && (!chartsData || !chartsData.time_series_data)) {
     return (
-      <div className="bg-cream rounded-2xl p-5 border border-[#E2DBD0] text-center text-xs text-charcoal-muted">
+      <div className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] text-center text-xs text-charcoal-muted">
         No symptom data recorded yet.
       </div>
     );
@@ -155,7 +155,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
     : `${activeItem.assessed_days} day(s) recorded.`;
 
   return (
-    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm space-y-3 h-full">
+    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-3 h-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="font-serif text-base font-semibold text-charcoal">
@@ -167,7 +167,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
         </div>
 
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-ivory p-0.5 rounded-lg border border-[#E2DBD0] self-start">
+          <div className="flex items-center space-x-1 bg-ivory p-0.5 rounded-lg border border-[var(--card-border)] self-start">
             {[30, 90, 180].map((d) => (
               <button
                 key={d}
@@ -198,7 +198,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors ${
                 isSelected
                   ? 'bg-sage-dark text-white border-sage-dark font-semibold'
-                  : 'bg-ivory text-charcoal-muted border-[#E2DBD0] hover:text-charcoal'
+                  : 'bg-ivory text-charcoal-muted border-[var(--card-border)] hover:text-charcoal'
               }`}
             >
               {s.name}
@@ -210,18 +210,18 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       {/* Chart Canvas */}
       <div className="h-52 sm:h-56 w-full">
         {!hasAnyRecorded ? (
-          <div className="h-full flex items-center justify-center rounded-xl bg-ivory border border-dashed border-[#E2DBD0] p-4 text-center text-xs text-charcoal-muted">
+          <div className="h-full flex items-center justify-center rounded-xl bg-ivory border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-charcoal-muted">
             No observations recorded for {activeItem?.name || 'this symptom'} in the last {days} days.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={series} margin={{ top: 10, right: 14, left: 4, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2DBD0" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 10, fill: '#544E45' }}
+                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
                 tickLine={false}
-                axisLine={{ stroke: '#E2DBD0' }}
+                axisLine={{ stroke: 'var(--chart-grid)' }}
                 minTickGap={48}
                 interval="preserveStartEnd"
                 tickFormatter={formatShortDate}
@@ -229,7 +229,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               <YAxis
                 domain={[0, 4]}
                 ticks={SEVERITY_TICKS}
-                tick={{ fontSize: 10, fill: '#544E45' }}
+                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
                 tickLine={false}
                 axisLine={false}
                 width={68}
@@ -243,8 +243,9 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                   return [`${value} / 4${lvl ? ` (${lvl})` : ''}`, name];
                 }}
                 contentStyle={{
-                  backgroundColor: '#FFFDF9',
-                  borderColor: '#E2DBD0',
+                  backgroundColor: 'var(--chart-tooltip-bg)',
+                  color: 'var(--chart-tooltip-text)',
+                  borderColor: 'var(--chart-grid)',
                   borderRadius: '10px',
                   fontSize: '11px',
                 }}
@@ -253,7 +254,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                 activeItem?.prev_avg_intensity_across_assessed !== undefined && (
                   <ReferenceLine
                     y={activeItem.prev_avg_intensity_across_assessed}
-                    stroke="#C96A4B"
+                    stroke="var(--chart-6)"
                     strokeDasharray="4 4"
                     strokeOpacity={0.75}
                   />
@@ -262,9 +263,9 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                 type="linear"
                 dataKey="intensity"
                 name="Daily symptom level"
-                stroke="#4D6B53"
+                stroke="var(--chart-1)"
                 strokeWidth={1.5}
-                dot={{ r: 3, fill: '#2F4836', stroke: '#FFFDF9', strokeWidth: 1 }}
+                dot={{ r: 3, fill: 'var(--chart-1)', stroke: 'var(--card-bg)', strokeWidth: 1 }}
                 activeDot={{ r: 5 }}
                 connectNulls={false}
                 isAnimationActive={false}
@@ -273,10 +274,10 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                 type="monotone"
                 dataKey="sma_7"
                 name="7-day average"
-                stroke="#527772"
+                stroke="var(--chart-2)"
                 strokeWidth={2}
                 strokeDasharray="4 3"
-                dot={{ r: 2, fill: '#527772', strokeWidth: 0 }}
+                dot={{ r: 2, fill: 'var(--chart-2)', strokeWidth: 0 }}
                 activeDot={{ r: 4 }}
                 connectNulls={false}
                 isAnimationActive={false}
@@ -289,16 +290,16 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       {/* Compact Legend */}
       <div className="flex flex-wrap items-center gap-4 text-[11px] text-charcoal-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[#2F4836]" />
+          <span className="w-2 h-2 rounded-full bg-[var(--chart-1)]" />
           <span>Daily symptom level</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[#527772]" />
+          <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
           <span>7-day average</span>
         </span>
         {activeItem?.prev_avg_intensity_across_assessed !== null && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[#C96A4B]" />
+            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-6)]" />
             <span>Previous period average ({activeItem?.prev_avg_intensity_across_assessed}/4)</span>
           </span>
         )}

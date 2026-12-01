@@ -34,7 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-ivory flex items-center justify-center p-4">
-          <div className="bg-cream rounded-2xl border border-[#E2DBD0] shadow-warm-lg p-8 max-w-md w-full text-center space-y-4">
+          <div className="bg-cream rounded-2xl border border-[var(--card-border)] shadow-warm-lg p-8 max-w-md w-full text-center space-y-4">
             <div className="w-12 h-12 bg-peach-soft text-peach rounded-full flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6 text-[#A64134]" />
             </div>
@@ -43,20 +43,20 @@ export class ErrorBoundary extends Component<Props, State> {
               We encountered an issue displaying this page. Reloading will safely refresh your view without losing saved information.
             </p>
             {this.state.error?.message && (
-              <div className="bg-white/80 rounded-xl p-3 text-xs font-mono text-charcoal-muted text-left overflow-auto max-h-32 border border-[#E2DBD0]">
+              <div className="bg-white/80 rounded-xl p-3 text-xs font-mono text-charcoal-muted text-left overflow-auto max-h-32 border border-[var(--card-border)]">
                 {this.state.error.message}
               </div>
             )}
             <div className="flex gap-3 justify-center pt-2">
               <button
                 onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-oat-light hover:bg-oat text-charcoal rounded-xl text-xs font-medium border border-[#E2DBD0] transition-colors"
+                className="px-4 py-2 bg-oat-light hover:bg-oat text-charcoal rounded-xl text-xs font-medium border border-[var(--card-border)] transition-colors"
               >
                 Reload Page
               </button>
               <button
                 onClick={this.handleReset}
-                className="px-4 py-2 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors"
+                className="px-4 py-2 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Reset Session

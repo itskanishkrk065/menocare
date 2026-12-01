@@ -77,15 +77,15 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-3xl w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300 overflow-hidden">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-3xl w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300 overflow-hidden">
         
         {/* Mobile Swipe Grab Handle */}
         <div className="sm:hidden w-full pt-3 pb-1 flex justify-center bg-ivory">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
-        <div className="bg-ivory border-b border-[#E2DBD0] px-4 sm:px-6 py-4 flex items-center justify-between shrink-0">
+        <div className="bg-ivory border-b border-[var(--card-border)] px-4 sm:px-6 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
@@ -98,7 +98,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0">
+          <button onClick={onClose} className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -114,7 +114,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
           {!reportData ? (
             /* Upload Dropzone */
             <div className="space-y-4">
-              <div className="border-2 border-dashed border-[#E2DBD0] hover:border-sage-dark rounded-2xl p-8 text-center transition-colors bg-white">
+              <div className="border-2 border-dashed border-[var(--card-border)] hover:border-sage-dark rounded-2xl p-8 text-center transition-colors bg-white">
                 <input
                   type="file"
                   id="labFileInput"
@@ -148,7 +148,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                     type="button"
                     disabled={isProcessing}
                     onClick={handleUploadAndOCR}
-                    className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[#3E5437] rounded-xl shadow-warm-sm disabled:opacity-50 flex items-center space-x-2 transition-colors"
+                    className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[var(--primary-hover)] rounded-xl shadow-warm-sm disabled:opacity-50 flex items-center space-x-2 transition-colors"
                   >
                     {isProcessing ? <span>Reading document...</span> : <span>Extract Lab Values</span>}
                   </button>
@@ -168,8 +168,8 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                 <span className="font-semibold text-charcoal">{reportData.file_name}</span>
               </div>
 
-              <div className="border border-[#E2DBD0] rounded-xl overflow-hidden bg-white shadow-warm-sm">
-                <table className="min-w-full divide-y divide-[#E2DBD0] text-xs">
+              <div className="border border-[var(--card-border)] rounded-xl overflow-hidden bg-white shadow-warm-sm">
+                <table className="min-w-full divide-y divide-[var(--card-border)] text-xs">
                   <thead className="bg-ivory font-semibold text-charcoal">
                     <tr>
                       <th className="px-3.5 py-2.5 text-left">Test Name</th>
@@ -179,7 +179,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                       <th className="px-3.5 py-2.5 text-left">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2DBD0]">
+                  <tbody className="divide-y divide-[var(--card-border)]">
                     {analytes.map((item, idx) => (
                       <tr key={idx} className="hover:bg-ivory/50">
                         <td className="px-3.5 py-2.5 font-semibold text-charcoal">
@@ -191,7 +191,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                             step="0.01"
                             value={item.numeric_value}
                             onChange={(e) => handleAnalyteChange(idx, 'numeric_value', e.target.value)}
-                            className="w-24 bg-ivory border border-[#E2DBD0] rounded-lg px-2.5 py-1 font-semibold text-charcoal text-xs focus:border-sage-dark focus:outline-none"
+                            className="w-24 bg-ivory border border-[var(--card-border)] rounded-lg px-2.5 py-1 font-semibold text-charcoal text-xs focus:border-sage-dark focus:outline-none"
                           />
                         </td>
                         <td className="px-3.5 py-2.5 text-charcoal-muted">
@@ -199,7 +199,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                             type="text"
                             value={item.unit}
                             onChange={(e) => handleAnalyteChange(idx, 'unit', e.target.value)}
-                            className="w-20 bg-ivory border border-[#E2DBD0] rounded-lg px-2 py-1 text-xs focus:border-sage-dark focus:outline-none"
+                            className="w-20 bg-ivory border border-[var(--card-border)] rounded-lg px-2 py-1 text-xs focus:border-sage-dark focus:outline-none"
                           />
                         </td>
                         <td className="px-3.5 py-2.5 text-charcoal-muted">
@@ -228,7 +228,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                 </table>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-[#E2DBD0]">
+              <div className="flex items-center justify-between pt-2 border-t border-[var(--card-border)]">
                 <button
                   type="button"
                   onClick={() => {
@@ -243,7 +243,7 @@ export const LabUploadModal: React.FC<LabUploadModalProps> = ({ isOpen, onClose,
                   type="button"
                   disabled={isSaving}
                   onClick={handleConfirmVerification}
-                  className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[#3E5437] rounded-xl shadow-warm-sm disabled:opacity-50 flex items-center space-x-2 transition-colors"
+                  className="px-5 py-2 text-xs font-medium text-white bg-sage-dark hover:bg-[var(--primary-hover)] rounded-xl shadow-warm-sm disabled:opacity-50 flex items-center space-x-2 transition-colors"
                 >
                   {isSaving ? <span>Saving...</span> : <span>Save to Health Record</span>}
                 </button>

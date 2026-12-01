@@ -245,9 +245,9 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
   };
 
   return (
-    <div className={`p-4 bg-white rounded-2xl border border-[#E2DBD0] shadow-warm-sm space-y-4 ${className}`}>
+    <div className={`p-4 bg-white rounded-2xl border border-[var(--card-border)] shadow-warm-sm space-y-4 ${className}`}>
       {/* Header & Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2DBD0]/60 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)]/60 pb-3">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
             <Sparkles className="w-4 h-4" />
@@ -263,7 +263,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
         </div>
 
         {/* Input Mode Toggle */}
-        <div className="flex items-center bg-ivory p-1 rounded-xl border border-[#E2DBD0] text-xs">
+        <div className="flex items-center bg-ivory p-1 rounded-xl border border-[var(--card-border)] text-xs">
           <button
             type="button"
             onClick={() => setInputMode('text')}
@@ -293,7 +293,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
 
       {/* Voice Recording Control Bar (When Voice mode is active) */}
       {inputMode === 'voice' && (
-        <div className="p-3.5 bg-ivory rounded-xl border border-[#E2DBD0] flex items-center justify-between gap-3">
+        <div className="p-3.5 bg-ivory rounded-xl border border-[var(--card-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -365,7 +365,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
               ? 'Spoken words will appear here. You can edit any transcription typos before analyzing...'
               : 'e.g., I have been waking up soaked in night sweats, feeling anxious in the morning, but no daytime hot flashes.'
           }
-          className="w-full p-3 bg-ivory border border-[#E2DBD0] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
+          className="w-full p-3 bg-ivory border border-[var(--card-border)] rounded-xl text-xs text-charcoal placeholder:text-charcoal-light focus:outline-none focus:border-sage-dark focus:ring-2 focus:ring-sage/20 transition-all shadow-warm-sm"
         />
       </div>
 
@@ -404,7 +404,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                 Suggested Symptoms (Please Confirm or Adjust)
               </h4>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-charcoal-muted border border-[#E2DBD0]">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-charcoal-muted border border-[var(--card-border)]">
               {extractionResult.model_version}
             </span>
           </div>
@@ -431,7 +431,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                     className={`flex items-start justify-between p-3 rounded-xl border transition-all cursor-pointer ${
                       isChecked
                         ? 'bg-white border-sage shadow-warm-sm'
-                        : 'bg-cream/40 border-[#E2DBD0] opacity-75'
+                        : 'bg-cream/40 border-[var(--card-border)] opacity-75'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -444,7 +444,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold text-charcoal">{c.category_name}</span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-oat-light text-charcoal-muted border border-[#E2DBD0]">
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-oat-light text-charcoal-muted border border-[var(--card-border)]">
                             {c.domain}
                           </span>
                           {c.is_negated && (
@@ -528,13 +528,13 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
             </button>
 
             {showTaxonomyPicker && (
-              <div className="absolute z-20 mt-2 w-full max-h-60 overflow-y-auto p-2 bg-white rounded-xl border border-[#E2DBD0] shadow-warm-lg space-y-2">
+              <div className="absolute z-20 mt-2 w-full max-h-60 overflow-y-auto p-2 bg-white rounded-xl border border-[var(--card-border)] shadow-warm-lg space-y-2">
                 <input
                   type="text"
                   value={searchTaxonomy}
                   onChange={(e) => setSearchTaxonomy(e.target.value)}
                   placeholder="Search taxonomy categories..."
-                  className="w-full px-2.5 py-1.5 bg-ivory border border-[#E2DBD0] rounded-lg text-xs"
+                  className="w-full px-2.5 py-1.5 bg-ivory border border-[var(--card-border)] rounded-lg text-xs"
                 />
                 <div className="space-y-1">
                   {allTaxonomy
@@ -561,7 +561,7 @@ export const SymptomVoiceTextInput: React.FC<SymptomVoiceTextInputProps> = ({
           </div>
 
           {/* Final Explicit Confirmation Action */}
-          <div className="pt-2 flex items-center justify-between border-t border-[#E2DBD0]/60">
+          <div className="pt-2 flex items-center justify-between border-t border-[var(--card-border)]/60">
             <span className="text-[11px] text-charcoal-muted">
               {selectedCodes.size} category{selectedCodes.size === 1 ? '' : 's'} selected for structured clinical record.
             </span>

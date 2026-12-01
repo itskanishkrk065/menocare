@@ -54,14 +54,14 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full p-5 sm:p-7 shadow-warm-lg border-t sm:border border-[#E2DBD0] max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-2xl max-w-lg w-full p-5 sm:p-7 shadow-warm-lg border-t sm:border border-[var(--card-border)] max-h-[92vh] sm:max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Grab Handle */}
         <div className="sm:hidden w-full -mt-2 pb-2 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
-        <div className="flex items-center justify-between border-b border-[#E2DBD0] pb-4 mb-5">
+        <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-4 mb-5">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-teal-soft text-teal-dark flex items-center justify-center shrink-0">
               <Video className="w-5 h-5" />
@@ -73,7 +73,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-ivory hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -92,7 +92,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               <select
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
-                className="w-full bg-white border border-[#E2DBD0] rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="w-full bg-white border border-[var(--card-border)] rounded-xl px-3.5 py-2.5 text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               >
                 {patients.map((p) => {
                   const pid = p.patient_id || p.id;
@@ -114,7 +114,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                   required
                   value={dateStr}
                   onChange={(e) => setDateStr(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-2.5 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
                 />
               </div>
             </div>
@@ -126,7 +126,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                 required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full p-3 bg-white border border-[#E2DBD0] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
+                className="w-full p-3 bg-white border border-[var(--card-border)] rounded-xl text-xs text-charcoal focus:border-sage-dark focus:outline-none"
               />
             </div>
 
@@ -137,11 +137,11 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                 required
                 value={meetingLink}
                 onChange={(e) => setMeetingLink(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-ivory border border-[#E2DBD0] rounded-xl text-xs text-charcoal font-mono"
+                className="w-full px-3.5 py-2.5 bg-ivory border border-[var(--card-border)] rounded-xl text-xs text-charcoal font-mono"
               />
             </div>
 
-            <div className="flex items-center justify-end space-x-3 pt-3 border-t border-[#E2DBD0]">
+            <div className="flex items-center justify-end space-x-3 pt-3 border-t border-[var(--card-border)]">
               <button
                 type="button"
                 onClick={onClose}
@@ -152,7 +152,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2.5 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50"
+                className="px-5 py-2.5 bg-sage-dark hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50"
               >
                 {isSubmitting ? 'Scheduling...' : 'Confirm Appointment'}
               </button>

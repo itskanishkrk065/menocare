@@ -51,15 +51,15 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-[26px] max-w-3xl w-full border-t sm:border border-[#E2DBD0] shadow-warm-xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-[26px] max-w-3xl w-full border-t sm:border border-[var(--card-border)] shadow-warm-xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
         
         {/* Mobile Swipe Grab Handle */}
         <div className="sm:hidden w-full pt-3 pb-1 flex justify-center bg-ivory">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
+          <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
         </div>
 
         {/* Header */}
-        <div className="p-4 sm:p-6 bg-ivory border-b border-[#E2DBD0] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-6 bg-ivory border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
@@ -82,7 +82,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[var(--card-border)] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-colors min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -91,10 +91,10 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
         {/* Document Preview Sheet */}
         <div className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-6 bg-white/60">
           
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#E2DBD0] shadow-warm-sm space-y-6 max-w-2xl mx-auto">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[var(--card-border)] shadow-warm-sm space-y-6 max-w-2xl mx-auto">
             
             {/* Paper Header */}
-            <div className="flex items-start justify-between border-b border-[#E2DBD0] pb-4">
+            <div className="flex items-start justify-between border-b border-[var(--card-border)] pb-4">
               <div>
                 <h3 className="font-serif text-xl font-bold text-charcoal">
                   MENOCARE CLINICAL HEALTH DOSSIER
@@ -114,7 +114,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             </div>
 
             {/* Patient & Clinic Meta Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-ivory rounded-xl border border-[#E2DBD0]/70 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-ivory rounded-xl border border-[var(--card-border)]/70 text-xs">
               <div>
                 <span className="text-charcoal-muted block text-[10px] uppercase font-bold tracking-wider">
                   Transition Stage
@@ -158,14 +158,14 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 <Activity className="w-3.5 h-3.5 text-sage-dark" />
                 Symptom Trajectory & Clinical Observations
               </h4>
-              <p className="text-xs text-charcoal leading-relaxed p-4 bg-cream rounded-xl border border-[#E2DBD0]">
+              <p className="text-xs text-charcoal leading-relaxed p-4 bg-cream rounded-xl border border-[var(--card-border)]">
                 Patient presents with moderate vasomotor fluctuations characterized by episodic hot flashes and nocturnal sweating. Sleep architecture shows fragmented mid-sleep awakenings correlated with nocturnal temperature spikes. Reproductive cycle history indicates anovulatory cycles consistent with early-to-mid menopausal transition.
               </p>
             </div>
 
             {/* 3 Domain Breakdown */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl border border-[#E2DBD0] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Physical (Somatovegetative)
                 </span>
@@ -177,7 +177,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-[#E2DBD0] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Emotional Wellbeing
                 </span>
@@ -189,7 +189,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-[#E2DBD0] bg-ivory space-y-1">
+              <div className="p-3.5 rounded-xl border border-[var(--card-border)] bg-ivory space-y-1">
                 <span className="text-[11px] font-semibold text-charcoal-muted block">
                   Intimate & Bladder Health
                 </span>
@@ -218,7 +218,7 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 sm:p-5 bg-ivory border-t border-[#E2DBD0] flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 bg-ivory border-t border-[var(--card-border)] flex items-center justify-between shrink-0">
           <span className="text-xs text-charcoal-muted hidden sm:inline">
             You can print this document or download it as a PDF anytime.
           </span>
@@ -227,14 +227,14 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-[#E2DBD0] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-semibold transition-colors"
+              className="px-4 py-2 rounded-xl border border-[var(--card-border)] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-semibold transition-colors"
             >
               Close Preview
             </button>
             <button
               type="button"
               onClick={handleDownload}
-              className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[#3E5437] text-white text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-[var(--primary-hover)] text-white text-xs font-semibold shadow-warm-sm flex items-center gap-2 transition-colors"
             >
               <Download className="w-4 h-4" />
               <span>Download Official PDF</span>
