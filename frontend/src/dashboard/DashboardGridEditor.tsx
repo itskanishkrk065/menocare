@@ -214,6 +214,8 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const handleFreePointerDown = (e: React.PointerEvent, item: DashboardLayoutItem) => {
     if (!effectiveEditMode || layoutMode !== 'free') return;
     if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea')) return;
     const containerW = canvasRef.current?.offsetWidth || canvasWidthPx || 1120;
     const startClientX = e.clientX;
     const startClientY = e.clientY;

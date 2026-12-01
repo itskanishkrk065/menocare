@@ -123,7 +123,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [activeTab, setActiveTab] = useState<
     | 'overview'
     | 'symptoms_factors'
-    | 'analytics'
     | 'calendar'
     | 'medications'
     | 'labs'
@@ -610,7 +609,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               {[
                 { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
                 { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
-                { id: 'analytics', label: 'Your Health Details', icon: TrendingUp, activeWhen: ['analytics'], badgeCount: 0 },
                 { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
                 { id: 'telehealth', label: 'Care & Visits', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: 0 },
                 { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
@@ -676,9 +674,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               <span>← Back to Overview</span>
             </button>
             <span className="text-xs font-serif font-bold text-charcoal capitalize">
-              {activeTab === 'analytics'
-                ? 'Your Health Details'
-                : activeTab === 'medications' || activeTab === 'calendar'
+              {activeTab === 'medications' || activeTab === 'calendar'
                 ? 'Calendar & Meds'
                 : activeTab === 'symptoms_factors'
                 ? 'Symptoms & Factors'
@@ -814,7 +810,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   history={history}
                   onDrillDownTrend={handleDrillDownTrend}
                   onOpenCalendar={() => setActiveTab('calendar')}
-                  onOpenAnalytics={() => setActiveTab('analytics')}
+                  onOpenAnalytics={() => setActiveTab('symptoms_factors')}
                   onOpenMyMenoCare={() => setActiveTab('my_menocare')}
                 />
 
@@ -867,14 +863,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
                         <span>How We Calculate Your Results</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('analytics')}
-                        className="px-4 py-2 rounded-xl bg-[var(--page-bg)] hover:bg-oat-light text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
-                      >
-                        <span>Your Health Details</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
 
@@ -891,14 +879,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         >
                           <BookOpen className="w-3.5 h-3.5 text-[var(--primary)]" />
                           <span>How We Calculate Your Results</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('analytics')}
-                          className="px-4 py-2 rounded-xl bg-[var(--page-bg)] text-[var(--primary)] border border-[#C7DFCD] text-xs font-semibold inline-flex items-center gap-1.5"
-                        >
-                          <span>Your Health Details</span>
-                          <ChevronRight className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
@@ -949,97 +929,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               onOpenCheckIn={() => setIsCheckInOpen(true)}
               onSelectSymptomForTrend={(code) => {
                 setSelectedSymptomCode(code);
-                setActiveTab('analytics');
+                setActiveTab('overview');
               }}
             />
-          </div>
-        )}
-
-        {/* ============================================================ */}
-        {/* LEVEL 2: DETAILED HEALTH ANALYTICS                           */}
-        {/* ============================================================ */}
-        {activeTab === 'analytics' && (
-          <div className="space-y-6">
-            <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-xl font-semibold text-charcoal">
-                  Your Health Details
-                </h2>
-                <p className="text-xs text-charcoal-muted">
-                  Longitudinal domain breakdowns, 7-day moving averages, body regions, lifestyle factors, and full symptom history.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('overview')}
-                  className="px-3.5 py-2 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-semibold"
-                >
-                  ← Back to Summary
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsReportPreviewOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Preview Doctor Dossier</span>
-                </button>
-              </div>
-            </div>
-
-            {overview && (
-              <SymptomTrendsChart
-                overview={overview}
-                selectedSymptomCode={selectedSymptomCode}
-                onSelectSymptomCode={setSelectedSymptomCode}
-              />
-            )}
-
-            <div className="bg-cream rounded-2xl p-4 sm:p-6 border border-[#E2DBD0] shadow-warm-sm overflow-hidden">
-              <AnalyticsBento
-                revenue={bentoData.revenue}
-                sessions={bentoData.sessions}
-                categories={bentoData.categories}
-                seasonality={bentoData.seasonality}
-                colors={{
-                  revenue: ['#4A5F43', '#71846A'],
-                  desktop: ['#4A5F43', '#71846A'],
-                  mobile: ['#527772', '#E8F1EF'],
-                  radar: '#4A5F43',
-                }}
-                credit={false}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm flex flex-col justify-between gap-4">
-                <div>
-                  <h3 className="font-serif text-lg font-semibold text-charcoal">
-                    Body Regions &amp; Lifestyle Factors
-                  </h3>
-                  <p className="text-xs text-charcoal-muted mt-1 leading-relaxed">
-                    Review your logged symptom history by body region and manage the daily lifestyle factors you are tracking in the dedicated Symptoms &amp; Factors workspace.
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('symptoms_factors')}
-                    className="h-9 px-4 rounded-xl bg-sage-dark hover:bg-[#2F4836] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-warm-sm"
-                  >
-                    <span>Manage Symptoms &amp; Factors</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-              <div className="lg:col-span-5">
-                <DoctorLinkCard
-                  linkedDoctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
-                  onLinked={() => loadAllData(selectedDays)}
-                />
-              </div>
-            </div>
           </div>
         )}
 
