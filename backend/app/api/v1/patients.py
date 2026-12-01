@@ -1,6 +1,7 @@
 """Patient profile management and doctor pairing endpoints."""
 
 from datetime import datetime, timezone
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
