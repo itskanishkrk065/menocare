@@ -63,6 +63,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [goals, setGoals] = useState<PersonalGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [activeSettingsTab, setActiveSettingsTab] = useState<
+    'profile' | 'goals' | 'preferences' | 'appearance'
+  >('profile');
 
   // Form states
   const [displayNameInput, setDisplayNameInput] = useState('');
@@ -354,6 +357,44 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
       )}
 
+      {/* Organized Settings Sub-navigation */}
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="My MenoCare sections"
+      >
+        {(
+          [
+            { id: 'profile', label: 'Profile & Priorities', icon: User },
+            { id: 'goals', label: `My Goals (${activeGoals.length})`, icon: Target },
+            { id: 'preferences', label: 'Reading & Dashboard', icon: SlidersHorizontal },
+            { id: 'appearance', label: 'Appearance & Accessibility', icon: Palette },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeSettingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveSettingsTab(tab.id)}
+              className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
+                active
+                  ? 'bg-sage-dark text-white border-sage-dark'
+                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-oat-light'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeSettingsTab === 'profile' && (
+        <>
       {/* 1. My Profile */}
       <section
         aria-label="My Profile"
@@ -527,8 +568,10 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           })}
         </div>
       </section>
+        </>
+      )}
 
-      {/* 3. My Goals */}
+      {activeSettingsTab === 'goals' && (
       <section
         aria-label="My Goals"
         className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
@@ -801,8 +844,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
         )}
       </section>
+      )}
 
-      {/* 4. My Preferences */}
+      {activeSettingsTab === 'preferences' && (
       <section
         aria-label="My Preferences"
         className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
@@ -1013,8 +1057,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
         </form>
       </section>
+      )}
 
-      {/* 5. Phase 5: Appearance & Accessibility */}
+      {activeSettingsTab === 'appearance' && (
       <section
         aria-label="Appearance and Accessibility"
         className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
@@ -1334,6 +1379,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           )}
         </div>
       </section>
+      )}
     </div>
   );
 };

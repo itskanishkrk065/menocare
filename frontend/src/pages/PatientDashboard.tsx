@@ -134,7 +134,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     | 'care_companion'
   >('overview');
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
-  const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'labs'>('visits');
+  const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'prepare' | 'labs'>('visits');
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
   const [preferredDisplayName, setPreferredDisplayName] = useState<string | null>(null);
@@ -612,10 +612,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
                 { id: 'analytics', label: 'Your Health Details', icon: TrendingUp, activeWhen: ['analytics'], badgeCount: 0 },
                 { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
-                { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'], badgeCount: 0 },
+                { id: 'telehealth', label: 'Care & Visits', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: 0 },
                 { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
                 { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
-                { id: 'care_companion', label: 'Care Companion', icon: ClipboardList, activeWhen: ['care_companion'], badgeCount: 0 },
                 { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -1103,19 +1102,19 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           </div>
         )}
 
-        {/* Tab 5 & 6: Care & Labs (Unified with Segmented Switcher) */}
-        {(activeTab === 'labs' || activeTab === 'telehealth') && (
+        {/* Tab 5 & 6: Care & Visits (Unified: Visits, Prepare & Questions, Labs) */}
+        {(activeTab === 'labs' || activeTab === 'telehealth' || activeTab === 'care_companion') && (
           <div className="space-y-6">
             <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-lg font-semibold text-charcoal">
-                  Care Team &amp; Lab Results
+                  Care Team, Visit Prep &amp; Labs
                 </h2>
                 <p className="text-xs text-charcoal-muted">
-                  Manage appointments, care-team messages, and uploaded lab reports.
+                  Manage appointments, prepare questions for your doctor, message your team, and review lab reports.
                 </p>
               </div>
-              <div className="inline-flex items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto">
+              <div className="inline-flex flex-wrap items-center bg-ivory p-0.5 rounded-xl border border-[#E2DBD0] self-start sm:self-auto gap-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1128,7 +1127,21 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
-                  Doctor Visits &amp; Chat
+                  Visits &amp; Chat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareTeamSubTab('prepare');
+                    setActiveTab('care_companion');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'care_companion' || careTeamSubTab === 'prepare'
+                      ? 'bg-sage-dark text-white'
+                      : 'text-charcoal-muted hover:text-charcoal'
+                  }`}
+                >
+                  Prepare &amp; Questions
                 </button>
                 <button
                   type="button"
@@ -1147,7 +1160,20 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             </div>
 
-            {activeTab === 'labs' || careTeamSubTab === 'labs' ? (
+            {activeTab === 'care_companion' || careTeamSubTab === 'prepare' ? (
+              <MyCareCompanionView
+                personalisation={personalisationProfile}
+                onPersonalisationUpdated={applyPersonalisation}
+                onOpenCareTeam={() => {
+                  setCareTeamSubTab('visits');
+                  setActiveTab('telehealth');
+                }}
+                onOpenMedications={() => {
+                  setCareSubTab('medications');
+                  setActiveTab('medications');
+                }}
+              />
+            ) : activeTab === 'labs' || careTeamSubTab === 'labs' ? (
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1270,24 +1296,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             onToggleReflections={(enabled) => {
               setWeeklyReflectionsEnabled(enabled);
               api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
-            }}
-          />
-        )}
-
-        {/* ============================================================ */}
-        {/* LEVEL 9: MY CARE COMPANION (PHASE 4)                         */}
-        {/* ============================================================ */}
-        {activeTab === 'care_companion' && (
-          <MyCareCompanionView
-            personalisation={personalisationProfile}
-            onPersonalisationUpdated={applyPersonalisation}
-            onOpenCareTeam={() => {
-              setCareTeamSubTab('visits');
-              setActiveTab('telehealth');
-            }}
-            onOpenMedications={() => {
-              setCareSubTab('medications');
-              setActiveTab('medications');
             }}
           />
         )}

@@ -342,7 +342,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           items={activeLayout.items.map((i) => i.instance_id)}
           strategy={rectSortingStrategy}
         >
-          <div className="grid grid-cols-12 gap-4 items-start">
+          <div className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
             {activeLayout.items.map((item) => {
               const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
               if (!entry) return null;
