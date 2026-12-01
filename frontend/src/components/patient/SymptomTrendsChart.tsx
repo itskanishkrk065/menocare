@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -7,302 +7,300 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
-  Legend,
+  ReferenceLine,
 } from 'recharts';
-import { TrendingUp, TrendingDown, Minus, Activity, Layers, Info } from 'lucide-react';
-import { translateSymptom, formatSymptomNarrative } from '../../utils/terminology';
+import type {
+  PatientOverviewResponse,
+  SymptomRankingItem,
+  TimeSeriesPoint,
+} from '../../types/patientOverview';
 
-interface SymptomTrendsChartProps {
-  chartsData: any;
+export interface SymptomTrendsChartProps {
+  overview?: PatientOverviewResponse;
+  selectedSymptomCode?: string;
+  onSelectSymptomCode?: (code: string) => void;
+  // Backward-compatible props for Doctor Portal consumers
+  chartsData?: any;
   windowDays?: number;
-  onWindowChange?: (days: number) => void;
+  onWindowChange?: (days: number) => void | Promise<void>;
+}
+
+const SEVERITY_TICKS = [0, 1, 2, 3, 4];
+const SEVERITY_LABELS: Record<number, string> = {
+  0: 'None',
+  1: 'Mild',
+  2: 'Moderate',
+  3: 'Severe',
+  4: 'Very severe',
+};
+
+const LEGACY_SYMPTOM_LIST = [
+  { code: 'VM_HF', name: 'Hot Flashes' },
+  { code: 'VM_NS', name: 'Night Sweats' },
+  { code: 'SL_SQ', name: 'Sleep Disruption' },
+  { code: 'PS_MD', name: 'Mood Changes' },
+  { code: 'PS_AX', name: 'Anxiety & Tension' },
+  { code: 'PH_FT', name: 'Fatigue & Low Energy' },
+];
+
+function formatShortDate(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const m = months[Number(parts[1]) - 1] || parts[1];
+  return `${m} ${Number(parts[2])}`;
 }
 
 export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
+  overview,
+  selectedSymptomCode,
+  onSelectSymptomCode,
   chartsData,
   windowDays = 30,
   onWindowChange,
 }) => {
-  const [selectedSymptom, setSelectedSymptom] = useState<string>('VM_HF');
-  const [compareSymptom, setCompareSymptom] = useState<string | null>(null);
+  const [internalCode, setInternalCode] = useState<string>(selectedSymptomCode || 'VM_HF');
+  const activeSelection = selectedSymptomCode || internalCode;
+  const handleSelect = onSelectSymptomCode || setInternalCode;
 
-  const symptomsList = [
-    { code: 'VM_HF', label: 'Hot Flashes & Sweating', domain: 'Somato-vegetative' },
-    { code: 'VM_NS', label: 'Night Sweats', domain: 'Somato-vegetative' },
-    { code: 'SL_SQ', label: 'Sleep Problems', domain: 'Somato-vegetative' },
-    { code: 'PS_MD', label: 'Changes in Mood', domain: 'Psychological' },
-    { code: 'PS_AX', label: 'Anxiety & Tension', domain: 'Psychological' },
-    { code: 'PH_FT', label: 'Fatigue & Low Energy', domain: 'Physical Asthenia' },
-  ];
-
-  const primarySeries = chartsData?.time_series_data?.[selectedSymptom] || [];
-  const secondarySeries = compareSymptom ? chartsData?.time_series_data?.[compareSymptom] || [] : [];
-  const summary = chartsData?.symptom_summary?.[selectedSymptom] || {};
-
-  // Merge primary and secondary series for multi-symptom overlay
-  const mergedData = useMemo(() => {
-    if (!compareSymptom || secondarySeries.length === 0) {
-      return primarySeries;
-    }
-    const secMap = new Map<string, any>();
-    secondarySeries.forEach((item: any) => secMap.set(item.date, item));
-
-    return primarySeries.map((pItem: any) => {
-      const sItem = secMap.get(pItem.date);
+  const ranking: SymptomRankingItem[] = useMemo(() => {
+    if (overview) return overview.symptom_ranking;
+    if (!chartsData?.symptom_summary) return [];
+    return LEGACY_SYMPTOM_LIST.map((s) => {
+      const sum = chartsData.symptom_summary[s.code] || {};
+      const pts = chartsData.time_series_data?.[s.code] || [];
       return {
-        ...pItem,
-        compare_intensity: sItem ? sItem.intensity : null,
-        compare_sma_7: sItem ? sItem.sma_7 : null,
+        code: s.code,
+        name: sum.name || s.name,
+        group: 'Vasomotor',
+        domain: 'vasomotor',
+        assessed_days: pts.length,
+        reported_days: pts.filter((p: any) => (p.intensity ?? 0) > 0).length,
+        reporting_frequency_pct: sum.presence_rate_pct ?? 0,
+        avg_severity_when_reported: sum.mean_intensity ?? 0,
+        avg_intensity_across_assessed: sum.mean_intensity ?? 0,
+        severity_label: 'Recorded',
+        prev_avg_intensity_across_assessed: null,
+        prev_reporting_frequency_pct: null,
+        direction:
+          sum.trend === 'decreasing'
+            ? 'improving'
+            : sum.trend === 'increasing'
+            ? 'worsening'
+            : pts.length >= 4
+            ? 'stable'
+            : 'insufficient_data',
+        delta_avg_intensity: 0,
+        delta_frequency_pct: 0,
+        current_obs_count: pts.length,
+        previous_obs_count: 0,
+        current_period: '',
+        previous_period: '',
+        classification_reason: `${pts.length} days recorded.`,
+        total_intensity_points: 0,
       };
     });
-  }, [primarySeries, secondarySeries, compareSymptom]);
+  }, [overview, chartsData]);
 
-  const primaryLabel = symptomsList.find((s) => s.code === selectedSymptom)?.label || 'Primary';
-  const compareLabel = compareSymptom ? symptomsList.find((s) => s.code === compareSymptom)?.label : null;
+  const activeItem: SymptomRankingItem | undefined = useMemo(() => {
+    return ranking.find((s) => s.code === activeSelection) || ranking[0];
+  }, [ranking, activeSelection]);
 
-  const trend = summary?.trend || 'stable';
-  const isIncreasing = trend === 'increasing';
-  const isDecreasing = trend === 'decreasing';
+  const activeCode = activeItem?.code || 'VM_HF';
+  const days = overview ? overview.period.days : windowDays;
 
-  const narrative = useMemo(() => {
-    const count = primarySeries.length;
-    return formatSymptomNarrative(primaryLabel, trend, {
-      recentAvg: summary?.current_sma_30,
-      baselineAvg: summary?.mean_intensity,
-      daysCount: count,
-    });
-  }, [primaryLabel, trend, summary, primarySeries]);
+  // Ensure chronological order, deduplicate dates, and preserve null gaps
+  const series: TimeSeriesPoint[] = useMemo(() => {
+    const raw: TimeSeriesPoint[] = overview
+      ? overview.time_series[activeCode] || []
+      : (chartsData?.time_series_data?.[activeCode] || []).map((p: any) => ({
+          date: p.date,
+          intensity: p.intensity ?? null,
+          sma_7: p.sma_7 ?? null,
+        }));
 
-  if (!chartsData || !chartsData.time_series_data) {
+    const byDate = new Map<string, TimeSeriesPoint>();
+    for (const pt of raw) {
+      if (pt?.date) {
+        byDate.set(pt.date, {
+          date: pt.date,
+          intensity: pt.intensity === undefined ? null : pt.intensity,
+          sma_7: pt.sma_7 === undefined ? null : pt.sma_7,
+        });
+      }
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  }, [overview, chartsData, activeCode]);
+
+  const hasAnyRecorded = series.some((pt) => pt.intensity !== null);
+
+  if (!overview && (!chartsData || !chartsData.time_series_data)) {
     return (
-      <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] text-center text-xs text-charcoal-muted">
-        No symptom data logged yet. Complete a daily check-in to see your trends.
+      <div className="bg-cream rounded-2xl p-5 border border-[#E2DBD0] text-center text-xs text-charcoal-muted">
+        No symptom data recorded yet.
       </div>
     );
   }
 
+  const shortInterpretation = !activeItem
+    ? ''
+    : activeItem.direction === 'improving'
+    ? `${activeItem.name} improved vs. the previous ${days} days.`
+    : activeItem.direction === 'worsening'
+    ? `${activeItem.name} increased vs. the previous ${days} days.`
+    : activeItem.direction === 'stable'
+    ? `${activeItem.name} stayed relatively steady.`
+    : activeItem.direction === 'newly_reported'
+    ? `${activeItem.name} is new this period.`
+    : `${activeItem.assessed_days} day(s) recorded.`;
+
   return (
-    <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] space-y-4">
-      {/* Plain-Language Narrative Interpretation Banner */}
-      <div className="p-4 bg-ivory rounded-xl border border-sage/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-warm-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h4 className="text-xs font-bold text-charcoal">{narrative.headline}</h4>
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${narrative.badgeColor}`}>
-              {narrative.badge}
-            </span>
-          </div>
-          <p className="text-xs text-charcoal-muted">{narrative.detail}</p>
-        </div>
-
-        <div className="text-[11px] text-charcoal-muted shrink-0 bg-white/70 px-3 py-1.5 rounded-lg border border-[#E2DBD0]">
-          <span>Logged: <strong>{primarySeries.length} entries</strong></span>
-        </div>
-      </div>
-
-      {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#E2DBD0]/70 pb-4">
+    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[#E2DBD0] shadow-warm-sm space-y-3 h-full">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <div className="flex items-center space-x-2">
-            <Activity className="w-5 h-5 text-sage-dark" />
-            <h3 className="text-base font-serif font-semibold text-charcoal">Symptom Patterns Over Time</h3>
-          </div>
-          <p className="text-xs text-charcoal-muted mt-0.5">
-            Shows your daily ratings alongside 7-day trend averages to highlight patterns over time.
-          </p>
+          <h3 className="font-serif text-base font-semibold text-charcoal">
+            Symptom trend
+          </h3>
+          {shortInterpretation && (
+            <p className="text-xs text-charcoal-muted">{shortInterpretation}</p>
+          )}
         </div>
 
-        {/* Time Horizon Window Toggle */}
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-ivory p-1 rounded-xl border border-[#E2DBD0] self-start">
-            {[
-              { days: 30, label: '30 Days' },
-              { days: 90, label: '90 Days' },
-              { days: 180, label: '6 Months' },
-            ].map((w) => (
+          <div className="flex items-center space-x-1 bg-ivory p-0.5 rounded-lg border border-[#E2DBD0] self-start">
+            {[30, 90, 180].map((d) => (
               <button
-                key={w.days}
-                onClick={() => onWindowChange(w.days)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                  windowDays === w.days
-                    ? 'bg-sage-dark text-white font-semibold'
-                    : 'text-charcoal-muted hover:text-charcoal'
+                key={d}
+                type="button"
+                onClick={() => onWindowChange(d)}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
+                  windowDays === d ? 'bg-sage-dark text-white' : 'text-charcoal-muted'
                 }`}
               >
-                {w.label}
+                {d}d
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Primary Symptom Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {symptomsList.map((s) => {
-            const count = chartsData.time_series_data[s.code]?.length || 0;
-            const isSelected = selectedSymptom === s.code;
-            return (
-              <button
-                key={s.code}
-                onClick={() => {
-                  setSelectedSymptom(s.code);
-                  if (compareSymptom === s.code) setCompareSymptom(null);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-xl border transition-colors flex items-center space-x-1.5 ${
-                  isSelected
-                    ? 'bg-sage-dark text-white border-sage-dark font-semibold shadow-warm-sm'
-                    : 'bg-ivory text-charcoal-muted border-[#E2DBD0] hover:text-charcoal hover:border-sage/40'
-                }`}
-              >
-                <span>{s.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    isSelected
-                      ? 'bg-white/20 text-white'
-                      : 'bg-oat text-charcoal-muted'
-                  }`}
-                >
-                  {count}d
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Multi-Symptom Comparison Dropdown */}
-        <div className="flex items-center space-x-1.5 text-xs shrink-0 bg-white border border-[#E2DBD0] px-3 py-1.5 rounded-xl">
-          <Layers className="w-3.5 h-3.5 text-teal" />
-          <span className="text-charcoal-muted font-medium">Compare with:</span>
-          <select
-            value={compareSymptom || ''}
-            onChange={(e) => setCompareSymptom(e.target.value || null)}
-            className="bg-transparent text-xs font-semibold text-charcoal focus:outline-none"
-          >
-            <option value="">None</option>
-            {symptomsList
-              .filter((s) => s.code !== selectedSymptom)
-              .map((s) => (
-                <option key={s.code} value={s.code}>
-                  + {s.label}
-                </option>
-              ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Summary Stat Badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-[#E2DBD0]">
-          <span className="text-xs text-charcoal-muted font-medium">Trend Direction</span>
-          <div className="flex items-center space-x-1.5 mt-1">
-            {isIncreasing ? (
-              <TrendingUp className="w-4 h-4 text-peach" />
-            ) : isDecreasing ? (
-              <TrendingDown className="w-4 h-4 text-sage-dark" />
-            ) : (
-              <Minus className="w-4 h-4 text-charcoal-muted" />
-            )}
-            <span
-              className={`text-xs font-semibold ${
-                isIncreasing ? 'text-peach' : isDecreasing ? 'text-sage-dark' : 'text-charcoal'
+      {/* Selectable Symptom Pills */}
+      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Select symptom">
+        {ranking.slice(0, 8).map((s) => {
+          const isSelected = s.code === activeCode;
+          return (
+            <button
+              key={s.code}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => handleSelect(s.code)}
+              className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors ${
+                isSelected
+                  ? 'bg-sage-dark text-white border-sage-dark font-semibold'
+                  : 'bg-ivory text-charcoal-muted border-[#E2DBD0] hover:text-charcoal'
               }`}
             >
-              {isDecreasing ? 'Improving' : isIncreasing ? 'More Frequent' : 'Stable'}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-xl border border-[#E2DBD0]">
-          <span className="text-xs text-charcoal-muted font-medium">How often it happened</span>
-          <p className="text-sm font-semibold text-charcoal mt-1">
-            {summary.presence_rate_pct ?? 0}% <span className="text-xs text-charcoal-muted font-normal">of logged days</span>
-          </p>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-xl border border-[#E2DBD0]">
-          <span className="text-xs text-charcoal-muted font-medium">Average strength</span>
-          <p className="text-sm font-semibold text-charcoal mt-1">
-            {summary.mean_intensity ?? 0} <span className="text-xs text-charcoal-muted font-normal">/ 4.0</span>
-          </p>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-xl border border-[#E2DBD0]">
-          <span className="text-xs text-charcoal-muted font-medium">Recent 7-day pattern</span>
-          <p className="text-sm font-semibold text-sage-dark mt-1">
-            {summary.current_sma_30 ?? 0} <span className="text-xs text-charcoal-muted font-normal">/ 4.0</span>
-          </p>
-        </div>
+              {s.name}
+            </button>
+          );
+        })}
       </div>
 
       {/* Chart Canvas */}
-      <div className="h-72 w-full pt-2">
-        {mergedData.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-charcoal-muted">
-            No check-ins recorded for this symptom yet.
+      <div className="h-52 sm:h-56 w-full">
+        {!hasAnyRecorded ? (
+          <div className="h-full flex items-center justify-center rounded-xl bg-ivory border border-dashed border-[#E2DBD0] p-4 text-center text-xs text-charcoal-muted">
+            No observations recorded for {activeItem?.name || 'this symptom'} in the last {days} days.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={mergedData} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2DBD0" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#544E45' }} tickLine={false} />
-              <YAxis domain={[0, 4]} ticks={[0, 1, 2, 3, 4]} tick={{ fontSize: 11, fill: '#544E45' }} tickLine={false} />
+            <ComposedChart data={series} margin={{ top: 10, right: 14, left: 4, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2DBD0" vertical={false} />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10, fill: '#544E45' }}
+                tickLine={false}
+                axisLine={{ stroke: '#E2DBD0' }}
+                minTickGap={48}
+                interval="preserveStartEnd"
+                tickFormatter={formatShortDate}
+              />
+              <YAxis
+                domain={[0, 4]}
+                ticks={SEVERITY_TICKS}
+                tick={{ fontSize: 10, fill: '#544E45' }}
+                tickLine={false}
+                axisLine={false}
+                width={68}
+                tickFormatter={(v: number) => SEVERITY_LABELS[v] ?? String(v)}
+              />
               <Tooltip
+                labelFormatter={(label: string) => `${activeItem?.name || 'Symptom'} · ${label}`}
+                formatter={(value: any, name: string) => {
+                  if (value === null || value === undefined) return ['Not recorded', name];
+                  const lvl = SEVERITY_LABELS[Math.round(Number(value))];
+                  return [`${value} / 4${lvl ? ` (${lvl})` : ''}`, name];
+                }}
                 contentStyle={{
-                  backgroundColor: '#FAF8F3',
-                  borderRadius: '12px',
-                  border: '1px solid #E2DBD0',
-                  boxShadow: '0 4px 12px rgba(46, 41, 36, 0.08)',
-                  fontSize: '12px',
-                  color: '#2E2924',
+                  backgroundColor: '#FFFDF9',
+                  borderColor: '#E2DBD0',
+                  borderRadius: '10px',
+                  fontSize: '11px',
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-
-              {/* Primary Daily Scatter Points */}
+              {activeItem?.prev_avg_intensity_across_assessed !== null &&
+                activeItem?.prev_avg_intensity_across_assessed !== undefined && (
+                  <ReferenceLine
+                    y={activeItem.prev_avg_intensity_across_assessed}
+                    stroke="#C96A4B"
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.75}
+                  />
+                )}
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="intensity"
-                name={`${primaryLabel} (Daily)`}
-                stroke="#A69F93"
-                strokeWidth={1}
-                dot={{ r: 2.5, fill: '#544E45' }}
+                name="Daily symptom level"
+                stroke="#4D6B53"
+                strokeWidth={1.5}
+                dot={{ r: 3, fill: '#2F4836', stroke: '#FFFDF9', strokeWidth: 1 }}
+                activeDot={{ r: 5 }}
+                connectNulls={false}
+                isAnimationActive={false}
               />
-
-              {/* Primary SMA-7 Wave */}
               <Line
                 type="monotone"
                 dataKey="sma_7"
-                name={`${primaryLabel} (7d Trend)`}
-                stroke="#4A5F43"
-                strokeWidth={2.5}
-                dot={false}
-              />
-
-              {/* Primary SMA-30 Baseline */}
-              <Line
-                type="monotone"
-                dataKey="sma_30"
-                name={`${primaryLabel} (30d Baseline)`}
+                name="7-day average"
                 stroke="#527772"
                 strokeWidth={2}
-                strokeDasharray="4 4"
-                dot={false}
+                strokeDasharray="4 3"
+                dot={{ r: 2, fill: '#527772', strokeWidth: 0 }}
+                activeDot={{ r: 4 }}
+                connectNulls={false}
+                isAnimationActive={false}
               />
-
-              {/* Secondary Comparison Line if enabled */}
-              {compareSymptom && (
-                <Line
-                  type="monotone"
-                  dataKey="compare_sma_7"
-                  name={`${compareLabel} (7d Trend)`}
-                  stroke="#C97F63"
-                  strokeWidth={2.5}
-                  dot={false}
-                />
-              )}
             </ComposedChart>
           </ResponsiveContainer>
+        )}
+      </div>
+
+      {/* Compact Legend */}
+      <div className="flex flex-wrap items-center gap-4 text-[11px] text-charcoal-muted">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-[#2F4836]" />
+          <span>Daily symptom level</span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[#527772]" />
+          <span>7-day average</span>
+        </span>
+        {activeItem?.prev_avg_intensity_across_assessed !== null && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[#C96A4B]" />
+            <span>Previous period average ({activeItem?.prev_avg_intensity_across_assessed}/4)</span>
+          </span>
         )}
       </div>
     </div>

@@ -10,11 +10,25 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-export const TriggerCorrelatorCard: React.FC = () => {
-  const [selectedTriggers, setSelectedTriggers] = useState<string[]>([
-    'caffeine_late',
-    'stress_high',
-  ]);
+interface TriggerCorrelatorCardProps {
+  userId?: string;
+}
+
+export const TriggerCorrelatorCard: React.FC<TriggerCorrelatorCardProps> = ({ userId }) => {
+  const storageKey = `menocare_tracked_factors_${userId || 'default'}`;
+
+  const [selectedTriggers, setSelectedTriggers] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return ['caffeine_late', 'stress_high'];
+  });
   const [isSaved, setIsSaved] = useState(false);
 
   const TRIGGERS = [
@@ -34,6 +48,11 @@ export const TriggerCorrelatorCard: React.FC = () => {
   };
 
   const handleSave = () => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(selectedTriggers));
+    } catch {
+      // ignore storage errors
+    }
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
   };

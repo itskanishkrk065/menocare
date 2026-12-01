@@ -1,20 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
-  Sparkles,
-  Flame,
-  Moon,
-  CloudLightning,
-  Heart,
-  Droplet,
-  Plus,
-  Minus,
   CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Save,
+  Sparkles,
   Calendar,
-  AlertTriangle,
-  Info,
-  Clock,
-  Activity,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { SymptomVoiceTextInput } from './SymptomVoiceTextInput';
@@ -25,75 +17,33 @@ interface InteractiveCheckInModalProps {
   onSuccess: (newAlerts?: any[]) => void;
 }
 
-const SYMPTOMS_CONFIG = [
-  {
-    code: 'VM_HF',
-    name: 'Hot Flashes',
-    medicalTerm: 'Vasomotor Symptoms (VMS)',
-    category: 'Temperature',
-    icon: Flame,
-    color: 'text-amber-700 bg-peach-soft border-peach/30',
-    description: 'Sudden waves of heat across your face, neck, or chest, often followed by chills.',
-    whyWeMeasure: 'Tracks hypothalamic thermoregulatory instability caused by fluctuating estrogen.',
-  },
-  {
-    code: 'VM_NS',
-    name: 'Night Sweats',
-    medicalTerm: 'Nocturnal Diaphoresis',
-    category: 'Sleep & Night',
-    icon: Moon,
-    color: 'text-teal-dark bg-teal-soft border-teal/20',
-    description: 'Waking up hot and sweaty, or needing to change clothing or bedding during the night.',
-    whyWeMeasure: 'Differentiates daytime flushes from severe nocturnal vasomotor surges that disrupt REM sleep.',
-  },
-  {
-    code: 'SL_SQ',
-    name: 'Sleep Quality',
-    medicalTerm: 'Sleep Architecture Index',
-    category: 'Sleep & Rest',
-    icon: Moon,
-    color: 'text-charcoal bg-lavender-soft border-lavender/30',
-    description: 'Trouble falling asleep, waking up frequently during the night, or waking up exhausted.',
-    whyWeMeasure: 'Evaluates sleep continuity, sleep-onset latency, and unrefreshing morning sleep.',
-  },
-  {
-    code: 'MD_MS',
-    name: 'Mood & Emotional Changes',
-    medicalTerm: 'Affective Reactivity',
-    category: 'Emotional Health',
-    icon: CloudLightning,
-    color: 'text-charcoal bg-oat-light border-[#E2DBD0]',
-    description: 'Feeling unusually irritable, down, tearful, impatient, or emotionally sensitive.',
-    whyWeMeasure: 'Monitors neuroendocrine mood shifts associated with rapid progesterone and estrogen fluctuations.',
-  },
-  {
-    code: 'MD_AN',
-    name: 'Anxiety & Tension',
-    medicalTerm: 'Psychomotor Agitation',
-    category: 'Emotional Health',
-    icon: Heart,
-    color: 'text-peach bg-peach-soft border-peach/30',
-    description: 'Feeling restless, nervous, tense, heart fluttering, or having sudden waves of worry.',
-    whyWeMeasure: 'Tracks sympathetic nervous activation and sudden somatic panic sensations.',
-  },
-  {
-    code: 'SO_FT',
-    name: 'Fatigue & Energy Deficit',
-    medicalTerm: 'Physical & Mental Asthenia',
-    category: 'Physical Energy',
-    icon: Sparkles,
-    color: 'text-sage-dark bg-sage-soft border-sage/30',
-    description: 'Feeling physically drained, heavy, sluggish, or experiencing brain fog and low stamina.',
-    whyWeMeasure: 'Helps differentiate menopausal hormonal fatigue from thyroid dysfunction or anemia.',
-  },
+interface AdaptiveQuestion {
+  code: string;
+  category: 'core' | 'rotating' | 'adaptive';
+  domain?: string;
+  name: string;
+  prompt_text: string;
+  input_type: 'likert_0_4' | 'categorical_bleeding' | 'text' | 'single_choice' | 'boolean';
+  requires_frequency?: boolean;
+  frequency_label?: string;
+  options?: string[];
+  is_required?: boolean;
+}
+
+const LIKERT_OPTIONS = [
+  { level: 0, label: 'None' },
+  { level: 1, label: 'Mild' },
+  { level: 2, label: 'Moderate' },
+  { level: 3, label: 'Severe' },
+  { level: 4, label: 'Very Severe' },
 ];
 
-const INTENSITY_LEVELS = [
-  { level: 0, label: 'None', desc: 'No symptoms today' },
-  { level: 1, label: 'Mild', desc: 'Noticeable, but did not slow me down' },
-  { level: 2, label: 'Moderate', desc: 'Bothersome, interrupted daily tasks' },
-  { level: 3, label: 'Severe', desc: 'Hard to manage, stopped normal activities' },
-  { level: 4, label: 'Very Severe', desc: 'Overwhelming, needed to stop and rest' },
+const BLEEDING_OPTIONS: { value: 'none' | 'spotting' | 'light' | 'normal' | 'heavy'; label: string }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'spotting', label: 'Spotting' },
+  { value: 'light', label: 'Light' },
+  { value: 'normal', label: 'Moderate' },
+  { value: 'heavy', label: 'Heavy' },
 ];
 
 export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = ({
@@ -101,348 +51,531 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   onClose,
   onSuccess,
 }) => {
-  const todayStr = new Date().toISOString().split('T')[0];
-  const [assessmentDate, setAssessmentDate] = useState(todayStr);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [assessmentDate, setAssessmentDate] = useState<string>('');
+  const [questions, setQuestions] = useState<AdaptiveQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [isCompletedSession, setIsCompletedSession] = useState<boolean>(false);
 
-  // Intensities (0 to 4)
-  const [intensities, setIntensities] = useState<Record<string, number>>({
-    VM_HF: 1,
-    VM_NS: 0,
-    SL_SQ: 1,
-    MD_MS: 0,
-    MD_AN: 0,
-    SO_FT: 1,
-  });
-
-  // Frequencies
-  const [frequencies, setFrequencies] = useState<Record<string, number>>({
-    VM_HF: 2,
-    VM_NS: 0,
-    SL_SQ: 0,
-    MD_MS: 0,
-    MD_AN: 0,
-    SO_FT: 0,
-  });
-
-  // Bleeding details
-  const [bleedingStatus, setBleedingStatus] = useState<
-    'none' | 'spotting' | 'light' | 'normal' | 'heavy'
-  >('none');
-  const [durationDays, setDurationDays] = useState<number>(0);
-  const [hasClots, setHasClots] = useState<boolean>(false);
-  const [pelvicPain, setPelvicPain] = useState<number>(0);
-  const [notes, setNotes] = useState<string>('');
-  const [expandedWhy, setExpandedWhy] = useState<string | null>(null);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<string | null>(null);
+  const [additionalNotes, setAdditionalNotes] = useState<string>('');
 
-  if (!isOpen) return null;
+  const openedAtRef = useRef<number>(Date.now());
 
-  const handleIntensityChange = (code: string, val: number) => {
-    setIntensities((prev) => ({ ...prev, [code]: val }));
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    openedAtRef.current = Date.now();
+    setError(null);
+    setDraftStatus(null);
+    setIsLoading(true);
+
+    api
+      .getDailyAdaptiveSession()
+      .then((res) => {
+        if (cancelled) return;
+        setSessionId(res.session_id);
+        setAssessmentDate(res.assessment_date);
+        setQuestions(res.questions || []);
+        setAnswers(res.answers || {});
+        setIsCompletedSession(Boolean(res.is_completed));
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setError(err?.message || 'Unable to load today’s 13-question check-in.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const coreQuestions = useMemo(
+    () => questions.filter((q) => q.category === 'core'),
+    [questions]
+  );
+  const rotatingQuestions = useMemo(
+    () => questions.filter((q) => q.category === 'rotating'),
+    [questions]
+  );
+  const adaptiveQuestions = useMemo(
+    () => questions.filter((q) => q.category === 'adaptive'),
+    [questions]
+  );
+
+  const baseQuestions = useMemo(
+    () => [...coreQuestions, ...rotatingQuestions],
+    [coreQuestions, rotatingQuestions]
+  );
+
+  const answeredBaseCount = useMemo(() => {
+    return baseQuestions.filter((q) => {
+      const a = answers[q.code];
+      if (a === undefined || a === null) return false;
+      if (q.input_type === 'categorical_bleeding') {
+        return typeof a === 'object' && Boolean(a.bleeding_status);
+      }
+      return typeof a === 'object' ? a.intensity !== undefined && a.intensity !== null : true;
+    }).length;
+  }, [baseQuestions, answers]);
+
+  const totalBaseCount = baseQuestions.length || 13;
+  const allBaseAnswered = baseQuestions.length === 13 && answeredBaseCount === 13;
+
+  const updateAnswer = async (code: string, value: any, syncDraft: boolean = true) => {
+    if (isCompletedSession) return;
+    const nextAnswers = { ...answers, [code]: value };
+    setAnswers(nextAnswers);
+    setError(null);
+
+    if (syncDraft && sessionId) {
+      try {
+        const res = await api.saveSessionDraft(sessionId, nextAnswers);
+        if (res?.questions) {
+          setQuestions(res.questions);
+        }
+      } catch {
+        // Non-blocking background draft sync
+      }
+    }
   };
 
-  const handleFrequencyChange = (code: string, delta: number) => {
-    setFrequencies((prev) => ({
-      ...prev,
-      [code]: Math.max(0, (prev[code] || 0) + delta),
-    }));
+  const handleSaveDraftAndClose = async () => {
+    if (!sessionId || isCompletedSession) {
+      onClose();
+      return;
+    }
+    setIsSavingDraft(true);
+    try {
+      await api.saveSessionDraft(sessionId, answers);
+      setDraftStatus('Progress saved. You can resume anytime today.');
+      setTimeout(() => onClose(), 500);
+    } catch (err: any) {
+      setError(err?.message || 'Could not save draft.');
+    } finally {
+      setIsSavingDraft(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!sessionId) return;
+
+    if (!allBaseAnswered) {
+      setError(
+        `Please answer all 13 base questions before submitting (${answeredBaseCount} of ${totalBaseCount} completed).`
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
-
-    const responses = Object.entries(intensities).map(([code, val]) => ({
-      question_code: code,
-      intensity: val,
-      frequency_count: frequencies[code] || 0,
-      functional_impact: val > 2 ? 2 : val > 0 ? 1 : 0,
-    }));
-
-    const payload = {
-      assessment_date: assessmentDate,
-      responses,
-      bleeding_status: bleedingStatus,
-      duration_days: bleedingStatus !== 'none' ? durationDays : 0,
-      has_clots: hasClots,
-      pelvic_pain_intensity: pelvicPain,
-      additional_symptom_notes: notes.trim() || undefined,
-    };
+    const elapsedSeconds = Math.max(
+      10,
+      Math.min(3600, Math.round((Date.now() - openedAtRef.current) / 1000))
+    );
 
     try {
-      const res = await api.submitDailyCheckIn(payload);
-      onSuccess(res?.new_alerts_triggered || []);
+      await api.completeAdaptiveSession(sessionId, answers, elapsedSeconds);
+      onSuccess([]);
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to submit check-in. Please try again.');
+      setError(err?.message || 'Failed to complete daily check-in.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-[26px] max-w-2xl w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col animate-in slide-in-from-bottom duration-300">
-        
-        {/* Mobile Grab / Swipe Handle */}
-        <div className="sm:hidden w-full pt-3 pb-1 flex justify-center">
-          <div className="w-12 h-1.5 rounded-full bg-[#E2DBD0]" />
-        </div>
+  if (!isOpen) return null;
 
-        {/* Header */}
-        <div className="p-4 sm:p-6 bg-ivory border-b border-[#E2DBD0] flex items-center justify-between shrink-0">
+  const renderQuestionCard = (q: AdaptiveQuestion, idx: number, badgeText: string) => {
+    const ans = answers[q.code];
+
+    return (
+      <div
+        key={q.code}
+        className="p-4 rounded-2xl bg-ivory border border-[#E2DBD0] space-y-2.5"
+      >
+        <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-sage-dark" />
-              <h2 className="font-serif text-lg sm:text-xl font-semibold text-charcoal">Your Daily Check-in</h2>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage-soft text-sage-dark border border-sage/20">
+                {badgeText} {idx + 1}
+              </span>
+              <h4 className="text-sm font-semibold text-charcoal">{q.name}</h4>
             </div>
-            <p className="text-xs text-charcoal-muted mt-0.5">
-              Takes about 1 minute. Helps track how your body feels and keeps your doctor informed.
-            </p>
+            <p className="text-xs text-charcoal-muted mt-1">{q.prompt_text}</p>
           </div>
-          <button
-            onClick={onClose}
-            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-cream hover:bg-oat-light border border-[#E2DBD0] text-charcoal-muted hover:text-charcoal flex items-center justify-center transition-all shadow-warm-sm min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1">
-          {error && (
-            <div className="p-3 bg-error-container border border-error/20 text-error text-xs rounded-xl flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-error shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Assessment Date Field */}
-          <div className="flex items-center justify-between p-3.5 bg-ivory rounded-2xl border border-[#E2DBD0] shadow-warm-sm">
-            <div className="flex items-center gap-2 text-xs font-semibold text-charcoal">
-              <Calendar className="w-4 h-4 text-sage-dark" />
-              <span>Check-In Date:</span>
-            </div>
-            <input
-              type="date"
-              value={assessmentDate}
-              onChange={(e) => setAssessmentDate(e.target.value)}
-              className="px-3 py-1 bg-white border border-[#E2DBD0] rounded-xl text-xs font-medium text-charcoal shadow-warm-sm"
-            />
-          </div>
-
-          {/* 6 Core Symptoms */}
-          <div className="space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-sage-dark flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-sage" />
-              How strongly you felt these today
-            </h3>
-
-            <div className="space-y-3">
-              {SYMPTOMS_CONFIG.map((symp) => {
-                const Icon = symp.icon;
-                const currentVal = intensities[symp.code] ?? 0;
-                const currentFreq = frequencies[symp.code] ?? 0;
-
+        {/* 1. Likert 0-4 */}
+        {q.input_type === 'likert_0_4' && (
+          <div className="space-y-2">
+            <div className="grid grid-cols-5 gap-1.5">
+              {LIKERT_OPTIONS.map((opt) => {
+                const selected =
+                  ans && typeof ans === 'object'
+                    ? ans.intensity === opt.level
+                    : ans === opt.level;
                 return (
-                  <div
-                    key={symp.code}
-                    className="p-4 bg-white rounded-2xl border border-[#E2DBD0] shadow-warm-sm space-y-3"
+                  <button
+                    key={opt.level}
+                    type="button"
+                    disabled={isCompletedSession}
+                    onClick={() =>
+                      updateAnswer(q.code, {
+                        ...(typeof ans === 'object' ? ans : {}),
+                        intensity: opt.level,
+                        frequency_count:
+                          typeof ans === 'object' && ans.frequency_count !== undefined
+                            ? ans.frequency_count
+                            : opt.level > 0
+                            ? 1
+                            : 0,
+                      })
+                    }
+                    className={`py-2 px-1 rounded-xl border text-center transition-all ${
+                      selected
+                        ? 'bg-sage-dark text-white border-sage-dark font-semibold shadow-warm-sm'
+                        : 'bg-cream text-charcoal border-[#E2DBD0] hover:border-sage/50'
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${symp.color}`}>
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-xs text-charcoal">{symp.name}</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-soft text-teal-dark font-medium border border-teal/20">
-                              {symp.medicalTerm}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setExpandedWhy(expandedWhy === symp.code ? null : symp.code)}
-                              className="text-charcoal-light hover:text-sage-dark p-0.5 transition-colors"
-                              title="Why we measure this"
-                            >
-                              <Info className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <p className="text-[11px] text-charcoal-muted mt-0.5">{symp.description}</p>
-                          {expandedWhy === symp.code && (
-                            <div className="mt-1.5 p-2 rounded-lg bg-ivory border border-[#E2DBD0] text-[10px] text-charcoal-muted leading-relaxed">
-                              <span className="font-semibold text-sage-dark">Clinical Value: </span>
-                              {symp.whyWeMeasure}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Frequency Stepper (For hot flashes / night sweats) */}
-                      {(symp.code === 'VM_HF' || symp.code === 'VM_NS') && (
-                        <div className="flex items-center gap-1 bg-ivory border border-[#E2DBD0] rounded-xl p-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleFrequencyChange(symp.code, -1)}
-                            className="w-5 h-5 rounded-lg bg-cream hover:bg-oat-light text-charcoal-muted flex items-center justify-center"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="w-8 text-center text-xs font-bold text-charcoal">
-                            {currentFreq}x
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleFrequencyChange(symp.code, 1)}
-                            className="w-5 h-5 rounded-lg bg-cream hover:bg-oat-light text-charcoal-muted flex items-center justify-center"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Intensity Level Pill Selectors */}
-                    <div className="grid grid-cols-5 gap-1 sm:gap-1.5 pt-1">
-                      {INTENSITY_LEVELS.map((lvl) => {
-                        const isSelected = currentVal === lvl.level;
-                        return (
-                          <button
-                            type="button"
-                            key={lvl.level}
-                            onClick={() => handleIntensityChange(symp.code, lvl.level)}
-                            className={`py-1.5 px-0.5 sm:px-1 rounded-xl text-center transition-all border min-h-[44px] flex flex-col items-center justify-center ${
-                              isSelected
-                                ? 'bg-sage-soft border-sage-dark text-sage-dark font-bold shadow-warm-sm'
-                                : 'bg-ivory border-[#E2DBD0] text-charcoal-muted hover:border-sage'
-                            }`}
-                          >
-                            <span className="block text-[10px] sm:text-[11px] font-semibold leading-tight truncate max-w-full px-0.5">{lvl.label}</span>
-                            <span className="text-[9px] text-charcoal-light font-medium block">Lvl {lvl.level}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    <div className="text-xs font-bold">{opt.level}</div>
+                    <div className="text-[10px] leading-tight">{opt.label}</div>
+                  </button>
                 );
               })}
             </div>
+
+            {q.requires_frequency &&
+              typeof ans === 'object' &&
+              (ans?.intensity ?? 0) > 0 && (
+                <div className="flex items-center justify-between pt-1 text-xs text-charcoal-muted">
+                  <span>{q.frequency_label || 'Episodes today'}:</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isCompletedSession}
+                      onClick={() =>
+                        updateAnswer(q.code, {
+                          ...ans,
+                          frequency_count: Math.max(0, (ans.frequency_count || 0) - 1),
+                        })
+                      }
+                      className="w-7 h-7 rounded-lg bg-cream border border-[#E2DBD0] font-bold text-charcoal"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center font-semibold text-charcoal tabular-nums">
+                      {ans.frequency_count || 0}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isCompletedSession}
+                      onClick={() =>
+                        updateAnswer(q.code, {
+                          ...ans,
+                          frequency_count: (ans.frequency_count || 0) + 1,
+                        })
+                      }
+                      className="w-7 h-7 rounded-lg bg-cream border border-[#E2DBD0] font-bold text-charcoal"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              )}
           </div>
+        )}
 
-          {/* Menstrual & Bleeding Section */}
-          <div className="p-4 bg-white rounded-2xl border border-[#E2DBD0] shadow-warm-sm space-y-3">
-            <div className="flex items-center gap-2">
-              <Droplet className="w-4 h-4 text-peach" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-charcoal">Menstrual Flow & Bleeding</h3>
-            </div>
-
-            <div className="grid grid-cols-5 gap-1.5">
-              {[
-                { id: 'none', label: 'None' },
-                { id: 'spotting', label: 'Spotting' },
-                { id: 'light', label: 'Light' },
-                { id: 'normal', label: 'Moderate' },
-                { id: 'heavy', label: 'Heavy/Flood' },
-              ].map((flow) => (
+        {/* 2. Categorical Bleeding Status */}
+        {q.input_type === 'categorical_bleeding' && (
+          <div className="grid grid-cols-5 gap-1.5">
+            {BLEEDING_OPTIONS.map((opt) => {
+              const selected =
+                typeof ans === 'object' && ans?.bleeding_status === opt.value;
+              return (
                 <button
+                  key={opt.value}
                   type="button"
-                  key={flow.id}
-                  onClick={() => setBleedingStatus(flow.id as any)}
-                  className={`py-2 px-1 text-xs rounded-xl font-medium border text-center transition-all ${
-                    bleedingStatus === flow.id
-                      ? 'bg-peach-soft border-peach text-charcoal font-bold shadow-warm-sm'
-                      : 'bg-ivory border-[#E2DBD0] text-charcoal-muted hover:border-peach/50'
+                  disabled={isCompletedSession}
+                  onClick={() =>
+                    updateAnswer(q.code, {
+                      bleeding_status: opt.value,
+                      intensity: 0,
+                    })
+                  }
+                  className={`py-2 px-1 rounded-xl border text-xs font-medium transition-all ${
+                    selected
+                      ? 'bg-peach text-white border-peach font-semibold shadow-warm-sm'
+                      : 'bg-cream text-charcoal border-[#E2DBD0] hover:border-peach/50'
                   }`}
                 >
-                  {flow.label}
+                  {opt.label}
                 </button>
-              ))}
-            </div>
-
-            {bleedingStatus !== 'none' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-charcoal-muted mb-1">Duration (Consecutive Days)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="30"
-                    value={durationDays}
-                    onChange={(e) => setDurationDays(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-ivory border border-[#E2DBD0] rounded-xl text-xs text-charcoal shadow-warm-sm"
-                  />
-                </div>
-                <div className="flex items-center justify-between p-2.5 bg-ivory rounded-xl border border-[#E2DBD0]">
-                  <span className="text-xs font-semibold text-charcoal">Noticeable Blood Clots?</span>
-                  <input
-                    type="checkbox"
-                    checked={hasClots}
-                    onChange={(e) => setHasClots(e.target.checked)}
-                    className="w-4 h-4 accent-sage-dark rounded"
-                  />
-                </div>
-              </div>
-            )}
+              );
+            })}
           </div>
+        )}
 
-          {/* Pelvic Pain Intensity (0 to 4) */}
-          <div className="p-4 bg-white rounded-2xl border border-[#E2DBD0] shadow-warm-sm space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-charcoal">Pelvic or period cramping</span>
-              <span className="font-bold text-sage-dark">
-                {['None', 'Mild', 'Noticeable', 'Strong', 'Very strong'][pelvicPain]}
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="4"
-              value={pelvicPain}
-              onChange={(e) => setPelvicPain(Number(e.target.value))}
-              className="w-full accent-sage-dark cursor-pointer"
-            />
+        {/* 3. Adaptive Single Choice */}
+        {q.input_type === 'single_choice' && q.options && (
+          <div className="flex flex-wrap gap-2">
+            {q.options.map((opt) => {
+              const selected =
+                typeof ans === 'object' ? ans?.text_response === opt : ans === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={isCompletedSession}
+                  onClick={() =>
+                    updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
+                  }
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-medium ${
+                    selected
+                      ? 'bg-teal text-white border-teal font-semibold'
+                      : 'bg-cream text-charcoal border-[#E2DBD0]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
           </div>
+        )}
 
-          {/* Intelligent Symptom Reporting (Voice & Text with Category Confirmation) */}
-          <SymptomVoiceTextInput
-            onConfirmed={(categories) => {
-              const summary = categories.map((c: any) => c.category_name).join(', ');
-              if (summary) {
-                setNotes((prev) => (prev ? `${prev} | Confirmed: ${summary}` : `Confirmed: ${summary}`));
-              }
-            }}
+        {/* 4. Adaptive Boolean */}
+        {q.input_type === 'boolean' && (
+          <div className="flex gap-2">
+            {['Yes', 'No'].map((opt) => {
+              const selected =
+                typeof ans === 'object' ? ans?.text_response === opt : ans === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={isCompletedSession}
+                  onClick={() =>
+                    updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
+                  }
+                  className={`px-4 py-1.5 rounded-xl border text-xs font-medium ${
+                    selected
+                      ? 'bg-teal text-white border-teal font-semibold'
+                      : 'bg-cream text-charcoal border-[#E2DBD0]'
+                  }`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 5. Adaptive Free Text */}
+        {q.input_type === 'text' && (
+          <input
+            type="text"
+            disabled={isCompletedSession}
+            value={typeof ans === 'object' ? ans?.text_response || '' : ans || ''}
+            onChange={(e) =>
+              updateAnswer(q.code, { text_response: e.target.value, intensity: 0 }, false)
+            }
+            placeholder="Describe briefly..."
+            className="w-full px-3 py-2 rounded-xl bg-cream border border-[#E2DBD0] text-xs text-charcoal focus:outline-none focus:border-sage-dark"
           />
+        )}
+      </div>
+    );
+  };
 
-          {/* Form Actions */}
-          <div className="pt-2 pb-6 sm:pb-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3">
+  return (
+    <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-cream rounded-t-[28px] sm:rounded-[24px] max-w-3xl w-full border-t sm:border border-[#E2DBD0] shadow-warm-lg overflow-hidden max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="p-4 sm:p-5 bg-ivory border-b border-[#E2DBD0] flex items-center justify-between shrink-0">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-lg sm:text-xl font-semibold text-charcoal">
+                Daily Check-In
+              </h2>
+              {assessmentDate && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-charcoal-muted bg-cream px-2 py-0.5 rounded-full border border-[#E2DBD0]">
+                  <Calendar className="w-3 h-3" />
+                  <span>{assessmentDate}</span>
+                </span>
+              )}
+              {isCompletedSession && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-sage-dark bg-sage-soft px-2.5 py-0.5 rounded-full border border-sage/30">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>Completed</span>
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-semibold text-sage-dark">
+              Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
+              {adaptiveQuestions.length > 0
+                ? ` (+ ${adaptiveQuestions.length} follow-up)`
+                : ''}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close daily check-in"
+            className="p-2 rounded-xl hover:bg-oat-light text-charcoal-muted"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {isLoading ? (
+            <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-charcoal-muted">
+              <Loader2 className="w-6 h-6 animate-spin text-sage-dark" />
+              <span>Loading your 13-question daily assignment...</span>
+            </div>
+          ) : (
+            <>
+              {error && (
+                <div className="p-3 rounded-xl bg-peach-soft border border-peach/40 flex items-center gap-2 text-xs text-charcoal">
+                  <AlertCircle className="w-4 h-4 text-peach shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {draftStatus && (
+                <div className="p-3 rounded-xl bg-sage-soft border border-sage/30 text-xs text-sage-dark font-medium">
+                  {draftStatus}
+                </div>
+              )}
+
+              {/* Section 1: 7 Fixed Core Questions */}
+              <section className="space-y-3" aria-label="Daily Core Questions">
+                <div className="flex items-center justify-between border-b border-[#E2DBD0] pb-2">
+                  <div>
+                    <h3 className="font-serif text-base font-semibold text-charcoal">
+                      1. Daily Core Questions ({coreQuestions.length})
+                    </h3>
+                    <p className="text-[11px] text-charcoal-muted">
+                      Asked every day to track your core symptom levels and cycle status.
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {coreQuestions.map((q, idx) => renderQuestionCard(q, idx, 'Core'))}
+                </div>
+              </section>
+
+              {/* Section 2: 6 Today's Rotating Questions */}
+              <section className="space-y-3" aria-label="Today's Rotating Questions">
+                <div className="flex items-center justify-between border-b border-[#E2DBD0] pb-2">
+                  <div>
+                    <h3 className="font-serif text-base font-semibold text-charcoal">
+                      2. Today&apos;s Rotating Questions ({rotatingQuestions.length})
+                    </h3>
+                    <p className="text-[11px] text-charcoal-muted">
+                      Assigned from your cycle rotation so all symptom areas are covered fairly over time.
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {rotatingQuestions.map((q, idx) =>
+                    renderQuestionCard(q, idx, 'Rotating')
+                  )}
+                </div>
+              </section>
+
+              {/* Section 3: Additive Adaptive Follow-Ups & Additional Symptoms */}
+              {adaptiveQuestions.length > 0 && (
+                <section className="space-y-3" aria-label="Follow-up Questions">
+                  <div className="flex items-center gap-2 border-b border-[#E2DBD0] pb-2">
+                    <Sparkles className="w-4 h-4 text-teal" />
+                    <div>
+                      <h3 className="font-serif text-base font-semibold text-charcoal">
+                        3. Adaptive Follow-Up Questions ({adaptiveQuestions.length})
+                      </h3>
+                      <p className="text-[11px] text-charcoal-muted">
+                        Triggered by your ratings above for extra clinical context.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {adaptiveQuestions.map((q, idx) =>
+                      renderQuestionCard(q, idx, 'Follow-up')
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Optional Free-Text / Voice Additional Symptoms */}
+              <section className="space-y-2 pt-2 border-t border-[#E2DBD0]">
+                <h3 className="font-serif text-sm font-semibold text-charcoal">
+                  Additional Symptoms or Notes (Optional)
+                </h3>
+                <SymptomVoiceTextInput
+                  onConfirmed={() => {}}
+                />
+                <textarea
+                  disabled={isCompletedSession}
+                  value={additionalNotes}
+                  onChange={(e) => setAdditionalNotes(e.target.value)}
+                  rows={2}
+                  placeholder="Optional notes for your doctor..."
+                  className="w-full px-3 py-2 rounded-xl bg-ivory border border-[#E2DBD0] text-xs text-charcoal focus:outline-none focus:border-sage-dark"
+                />
+              </section>
+            </>
+          )}
+
+          {/* Footer Actions */}
+          <div className="pt-3 border-t border-[#E2DBD0] flex flex-col sm:flex-row items-center justify-between gap-2.5">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-3 sm:py-2.5 rounded-xl border border-[#E2DBD0] bg-cream text-charcoal-muted hover:text-charcoal text-xs font-semibold min-h-[44px] text-center"
+              disabled={isSavingDraft || isSubmitting}
+              onClick={handleSaveDraftAndClose}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-ivory hover:bg-oat-light text-charcoal border border-[#E2DBD0] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
-              Cancel
+              <Save className="w-3.5 h-3.5" />
+              <span>{isCompletedSession ? 'Close' : 'Save & Resume Later'}</span>
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-sage-dark to-sage hover:to-teal text-cream text-xs font-semibold shadow-warm-md flex items-center justify-center gap-2 transition-all disabled:opacity-50 min-h-[48px]"
-            >
-              {isSubmitting ? (
-                <span>Saving your check-in...</span>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Save Today's Check-in</span>
-                </>
-              )}
-            </button>
+
+            {!isCompletedSession && (
+              <button
+                type="submit"
+                disabled={isSubmitting || isLoading}
+                className={`w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  allBaseAnswered
+                    ? 'bg-sage-dark hover:bg-[#2F4836] text-white shadow-warm-sm'
+                    : 'bg-oat text-charcoal-muted cursor-not-allowed'
+                }`}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>
+                      Complete Check-In ({answeredBaseCount}/{totalBaseCount})
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </form>
-
       </div>
     </div>
   );

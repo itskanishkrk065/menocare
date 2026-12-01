@@ -1,6 +1,7 @@
 /**
  * Typed API Client for MenoCare platform.
  */
+import type { PatientOverviewResponse, ReportingPeriodDays } from '../types/patientOverview';
 
 const RAW_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/$/, '');
 const API_BASE = RAW_BASE ? `${RAW_BASE}/api/v1` : '/api/v1';
@@ -40,7 +41,13 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}));
-    throw new Error(errorBody.detail || `Request failed with status ${response.status}`);
+    const detail =
+      typeof errorBody.detail === 'string'
+        ? errorBody.detail
+        : Array.isArray(errorBody.detail)
+        ? errorBody.detail.map((e: any) => e?.msg || JSON.stringify(e)).join('; ')
+        : null;
+    throw new Error(detail || `Request failed with status ${response.status}`);
   }
 
   return response.json();
@@ -101,6 +108,18 @@ export const api = {
   listAppointments: () => apiRequest<any[]>('/alerts/appointments'),
 
   // Analytics
+  getPatientOverview: (
+    days: ReportingPeriodDays = 30,
+    options?: { signal?: AbortSignal; tz?: string; clientDate?: string }
+  ): Promise<PatientOverviewResponse> => {
+    const params = new URLSearchParams({ days: String(days) });
+    const tz = options?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) params.set('tz', tz);
+    if (options?.clientDate) params.set('client_date', options.clientDate);
+    return apiRequest<PatientOverviewResponse>(`/analytics/patient-overview?${params.toString()}`, {
+      signal: options?.signal,
+    });
+  },
   getCharts: (days: number = 30, patientId?: string) =>
     apiRequest<any>(`/analytics/charts?days=${days}${patientId ? `&patient_id=${patientId}` : ''}`),
   getDifferential: (patientId?: string) =>

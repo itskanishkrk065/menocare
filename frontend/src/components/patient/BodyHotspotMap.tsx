@@ -12,6 +12,7 @@ import {
 
 interface BodyHotspotMapProps {
   onSelectSymptom?: (symptomCode: string) => void;
+  onOpenCheckIn?: () => void;
   history?: any[];
 }
 
@@ -74,21 +75,39 @@ const HOTSPOTS: Hotspot[] = [
   },
 ];
 
-export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({ onSelectSymptom, history = [] }) => {
+export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
+  onSelectSymptom,
+  onOpenCheckIn,
+  history = [],
+}) => {
   const [activeHotspot, setActiveHotspot] = useState<Hotspot>(HOTSPOTS[1]); // default to chest/vasomotor
 
-  // Calculate actual patient reports for active hotspot
+  // Calculate actual patient reports for active hotspot across dict/array responses
   const patientReportCount = React.useMemo(() => {
     if (!history || history.length === 0) return 0;
-    const targetCode = activeHotspot.symptomCode;
+
+    const regionCodes: Record<string, string[]> = {
+      head: ['SL_SQ', 'CORE_SL_DIS', 'PS_MD', 'CORE_PS_MOOD', 'MD_MS', 'ROT_COG_FOG', 'ROT_COG_MEM', 'ROT_NEU_HA', 'ROT_SL_EMA'],
+      chest: ['VM_HF', 'CORE_VM_HF', 'VM_NS', 'CORE_VM_NS', 'PS_AX', 'CORE_PS_ANX', 'MD_AN', 'ROT_CAR_PAL'],
+      pelvis: ['ROT_URO_DRY', 'ROT_URO_URG', 'ROT_URO_PAIN', 'ROT_MSK_BCK'],
+      joints: ['PH_FT', 'CORE_PH_FAT', 'SO_FT', 'ROT_MSK_JNT', 'ROT_MSK_BCK'],
+    };
+
+    const codes = regionCodes[activeHotspot.id] || [activeHotspot.symptomCode];
+
     return history.filter((h) => {
-      if (h.responses && Array.isArray(h.responses)) {
-        return h.responses.some((r: any) => (r.question_code === targetCode || r.question_code === `CORE_${targetCode}`) && (r.intensity || 0) > 0);
+      if (activeHotspot.id === 'pelvis') {
+        const hasBleed = h.bleeding && h.bleeding.status && h.bleeding.status !== 'none';
+        const hasPelvicPain = (h.bleeding?.pelvic_pain_intensity || 0) > 0;
+        if (hasBleed || hasPelvicPain) return true;
       }
-      if (activeHotspot.id === 'chest') return (h.hot_flashes || 0) > 0 || (h.night_sweats || 0) > 0;
-      if (activeHotspot.id === 'head') return (h.sleep_disruption || 0) > 0 || (h.mood_swings || 0) > 0;
-      if (activeHotspot.id === 'pelvis') return (h.pelvic_pain || 0) > 0 || (h.bleeding_status && h.bleeding_status !== 'none');
-      if (activeHotspot.id === 'joints') return (h.fatigue || 0) > 0;
+
+      if (h.responses && !Array.isArray(h.responses) && typeof h.responses === 'object') {
+        return codes.some((c) => (h.responses[c]?.intensity || 0) > 0);
+      }
+      if (h.responses && Array.isArray(h.responses)) {
+        return h.responses.some((r: any) => codes.includes(r.question_code) && (r.intensity || 0) > 0);
+      }
       return false;
     }).length;
   }, [history, activeHotspot]);
@@ -195,10 +214,10 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({ onSelectSymptom,
               <Info className="w-3.5 h-3.5 text-sage-dark" />
               <span>Visible in your doctor consultation summary</span>
             </div>
-            {onSelectSymptom && (
+            {(onOpenCheckIn || onSelectSymptom) && (
               <button
                 type="button"
-                onClick={() => onSelectSymptom(activeHotspot.symptomCode)}
+                onClick={() => (onOpenCheckIn ? onOpenCheckIn() : onSelectSymptom?.(activeHotspot.symptomCode))}
                 className="px-3.5 py-1.5 bg-sage-dark hover:bg-sage text-white rounded-xl text-xs font-semibold transition-colors shadow-warm-sm"
               >
                 Log This Today

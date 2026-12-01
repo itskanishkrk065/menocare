@@ -78,8 +78,20 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
         {/* Menu Items List */}
         <div className="p-4 flex-1 overflow-y-auto space-y-1">
           <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted px-2 py-1">
-            Clinical Tools & Care
+            Clinical Tools &amp; Care
           </p>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onSelectTab('symptoms_factors'))}
+            className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-oat-light text-left text-xs font-semibold text-charcoal min-h-[48px] transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Stethoscope className="w-4 h-4 text-sage-dark" />
+              <span>Symptoms &amp; Factors</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-charcoal-muted" />
+          </button>
 
           <button
             type="button"

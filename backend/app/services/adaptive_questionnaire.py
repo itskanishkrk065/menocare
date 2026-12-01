@@ -368,16 +368,27 @@ class AdaptiveQuestionnaireScheduler:
             if code not in selected and len(selected) < cls.ROTATING_COUNT:
                 selected.append(code)
 
-        # 2. Second priority: questions in the bank that have NOT yet been assigned in this cycle
-        unassigned_in_cycle = [c for c in all_codes if c not in assigned_in_cycle and c not in selected]
+        # 2. Second priority: questions not yet assigned OR completed in this cycle
+        unassigned_in_cycle = [
+            c for c in all_codes
+            if c not in assigned_in_cycle and c not in completed_set and c not in selected
+        ]
         for code in unassigned_in_cycle:
             if len(selected) < cls.ROTATING_COUNT:
                 selected.append(code)
 
-        # 3. Third priority: if all questions have been assigned in current cycle or remainder exists,
-        # fill remaining slots with questions that have least recent completion in this cycle
+        # 3. Third priority: questions assigned on missed/incomplete days that are still not completed
         if len(selected) < cls.ROTATING_COUNT:
-            # Sort by completed frequency or index
+            uncompleted_in_cycle = [
+                c for c in all_codes
+                if c not in completed_set and c not in selected
+            ]
+            for code in uncompleted_in_cycle:
+                if len(selected) < cls.ROTATING_COUNT:
+                    selected.append(code)
+
+        # 4. Fourth priority: if non-divisible remainder still needs slots, fill from bank
+        if len(selected) < cls.ROTATING_COUNT:
             remaining_candidates = [c for c in all_codes if c not in selected]
             for code in remaining_candidates:
                 if len(selected) < cls.ROTATING_COUNT:
@@ -450,7 +461,8 @@ class AdaptiveQuestionnaireScheduler:
             tracker.unanswered_recovery_pool = [
                 c for c in (tracker.unanswered_recovery_pool or []) if c not in rot_codes
             ]
-            await db.flush()
+            await db.commit()
+            await db.refresh(session)
 
         # Build full question objects
         full_questions = cls._assemble_question_objects(core_codes, rot_codes, adapt_codes)

@@ -1,7 +1,8 @@
 """Deterministic time-series charts and differential screening endpoints."""
 
-from datetime import datetime, date, timedelta
-from typing import Dict, List, Optional, Any
+from datetime import datetime, date, timedelta, timezone
+from typing import Dict, List, Optional, Any, Literal
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -9,10 +10,16 @@ from sqlalchemy.orm import selectinload
 from backend.app.core.database import get_db
 from backend.app.models import (
     User, PatientProfile, DoctorProfile, Assessment, Response, BleedingRecord,
-    LabReport, LabAnalyte, PatientDoctorAccess
+    LabReport, LabAnalyte, PatientDoctorAccess, PatientMedication, MedicationLog,
+    AnomalyAlert, AppointmentRequest,
 )
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
+from backend.app.analytics.overview_summary import (
+    build_patient_overview_payload,
+    normalize_question_code,
+    CORE_CANONICAL_CODES,
+)
 from backend.app.api.deps import get_current_user
 
 router = APIRouter()
@@ -55,6 +62,99 @@ async def _resolve_patient_target(
     raise HTTPException(status_code=403, detail="Unauthorized.")
 
 
+@router.get("/patient-overview")
+async def get_patient_overview(
+    days: int = Query(default=30, description="Reporting window in days (7, 30, 60, or 90)"),
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Unified, deterministic Patient Dashboard overview (metric_version=2.0.0)."""
+    if days not in (7, 30, 60, 90):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="days must be one of 7, 30, 60, or 90.",
+        )
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+
+    tz_label = "UTC"
+    if client_date is not None:
+        local_today = client_date
+        tz_label = tz or "client_local"
+    elif tz:
+        try:
+            local_today = datetime.now(ZoneInfo(tz)).date()
+            tz_label = tz
+        except Exception:
+            local_today = date.today()
+    else:
+        local_today = date.today()
+
+    prev_start = local_today - timedelta(days=(2 * days) - 1)
+
+    # Optimized batch queries (1 per table, scoped strictly to patient_id)
+    assess_res = await db.execute(
+        select(Assessment)
+        .where(
+            Assessment.patient_id == patient.id,
+            Assessment.assessment_date >= prev_start,
+            Assessment.assessment_date <= local_today,
+        )
+        .order_by(Assessment.assessment_date.asc())
+        .options(selectinload(Assessment.responses))
+    )
+    assessments = assess_res.scalars().all()
+
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    medications = meds_res.scalars().all()
+
+    curr_start = local_today - timedelta(days=days - 1)
+    med_logs_res = await db.execute(
+        select(MedicationLog).where(
+            MedicationLog.patient_id == patient.id,
+            MedicationLog.log_date >= curr_start,
+            MedicationLog.log_date <= local_today,
+        )
+    )
+    med_logs = med_logs_res.scalars().all()
+
+    labs_res = await db.execute(
+        select(LabReport).where(LabReport.patient_id == patient.id)
+    )
+    lab_reports = labs_res.scalars().all()
+
+    alerts_res = await db.execute(
+        select(AnomalyAlert).where(AnomalyAlert.patient_id == patient.id)
+    )
+    alerts = alerts_res.scalars().all()
+
+    appts_res = await db.execute(
+        select(AppointmentRequest)
+        .where(AppointmentRequest.patient_id == patient.id)
+        .order_by(AppointmentRequest.created_at.desc())
+    )
+    appointments = appts_res.scalars().all()
+
+    return build_patient_overview_payload(
+        local_today=local_today,
+        days=days,
+        timezone_label=tz_label,
+        assessments=assessments,
+        medications=medications,
+        med_logs=med_logs,
+        lab_reports=lab_reports,
+        alerts=alerts,
+        appointments=appointments,
+    )
+
+
 @router.get("/charts")
 async def get_time_series_charts(
     days: int = Query(default=30, ge=7, le=365),
@@ -65,7 +165,7 @@ async def get_time_series_charts(
     """Computes SMA-7 and SMA-30 time-series data for interactive frontend graphs."""
     patient = await _resolve_patient_target(patient_id, current_user, db)
 
-    start_date = date.today() - timedelta(days=days)
+    start_date = date.today() - timedelta(days=days - 1)
 
     # Fetch assessments in date range
     res = await db.execute(
@@ -76,27 +176,25 @@ async def get_time_series_charts(
     )
     assessments = res.scalars().all()
 
-    # Organize by symptom code
-    by_symptom: Dict[str, List[Dict[str, Any]]] = {
-        "VM_HF": [],
-        "VM_NS": [],
-        "SL_SQ": [],
-        "PS_MD": [],
-        "PS_AX": [],
-        "PH_FT": [],
-    }
+    # Organize by canonical symptom code (supporting both legacy and adaptive CORE_ codes)
+    by_symptom: Dict[str, List[Dict[str, Any]]] = {code: [] for code in CORE_CANONICAL_CODES}
 
     recorded_dates = []
     for a in assessments:
         recorded_dates.append(a.assessment_date)
-        resp_map = {r.question_code: r for r in a.responses}
+        resp_map: Dict[str, Any] = {}
+        for r in a.responses:
+            canon, is_known = normalize_question_code(r.question_code)
+            if is_known and canon in by_symptom:
+                resp_map[canon] = r
         for code in by_symptom.keys():
             r = resp_map.get(code)
-            by_symptom[code].append({
-                "date": str(a.assessment_date),
-                "intensity": r.intensity if r else 0,
-                "frequency_count": r.frequency_count if r else 0,
-            })
+            if r is not None:
+                by_symptom[code].append({
+                    "date": str(a.assessment_date),
+                    "intensity": r.intensity,
+                    "frequency_count": r.frequency_count,
+                })
 
     # Compute moving averages for each symptom
     smoothed_charts: Dict[str, Any] = {}

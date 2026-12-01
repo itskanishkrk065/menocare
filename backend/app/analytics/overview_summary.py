@@ -1,0 +1,739 @@
+"""Deterministic Patient Overview Analytics & Summary Engine (metric_version=2.0.0).
+
+Implements formal, non-LLM, reproducible calculations for:
+1. Canonical question-code normalization across legacy (VM_HF..PH_FT), adaptive core
+   (CORE_VM_HF..CORE_PH_FAT), and all 18 rotating symptoms (ROT_*), while explicitly
+   surfacing any unknown question codes rather than silently discarding them.
+2. Complete-day eligibility (all 6 ordinal 0-4 core symptoms explicitly recorded;
+   CORE_BL_STAT is categorical bleeding status and excluded from the 0-24 burden sum).
+3. Non-double-counting symptom ranking via avg_intensity_across_assessed_days, with
+   separate reporting_frequency and avg_severity_when_reported.
+4. Validated trend classification requiring minimum observation counts (>=3 in both
+   periods) AND meaningful effect sizes (|delta_avg_intensity| >= 0.35 or
+   |delta_freq_pct| >= 15.0%), distinguishing newly_reported vs previously_unassessed
+   vs insufficient_data.
+5. Mutually exclusive 4-group category burden distribution (Vasomotor, Sleep,
+   Mood & Mind, Physical & Other).
+6. Medication adherence distinguishing taken, confirmed_missed, and unrecorded.
+7. Non-causal daily-life co-occurrence observations (gated on >=5 paired days).
+8. Deterministic state-driven next actions.
+"""
+
+from datetime import date, timedelta
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from backend.app.analytics.engine import DeterministicAnalyticsEngine
+
+METRIC_VERSION = "2.0.0"
+
+# Canonical 6 ordinal core symptoms (0-4 Likert) used for 0-24 daily symptom burden
+CORE_CANONICAL_CODES: List[str] = [
+    "VM_HF",
+    "VM_NS",
+    "SL_SQ",
+    "PS_MD",
+    "PS_AX",
+    "PH_FT",
+]
+
+# Map legacy, adaptive core, and rotating codes to canonical symptom definitions
+SYMPTOM_CATALOG: Dict[str, Dict[str, str]] = {
+    # 6 Core Symptoms
+    "VM_HF": {"name": "Hot Flashes", "group": "Vasomotor", "domain": "vasomotor"},
+    "VM_NS": {"name": "Night Sweats", "group": "Vasomotor", "domain": "vasomotor"},
+    "SL_SQ": {"name": "Sleep Disruption", "group": "Sleep", "domain": "sleep"},
+    "PS_MD": {"name": "Mood Changes", "group": "Mood & Mind", "domain": "psychological"},
+    "PS_AX": {"name": "Anxiety & Tension", "group": "Mood & Mind", "domain": "psychological"},
+    "PH_FT": {"name": "Fatigue & Low Energy", "group": "Physical & Other", "domain": "somatic"},
+    # All 18 Rotating Symptoms
+    "ROT_COG_FOG": {"name": "Brain Fog", "group": "Mood & Mind", "domain": "neurocognitive"},
+    "ROT_COG_MEM": {"name": "Memory Lapses", "group": "Mood & Mind", "domain": "neurocognitive"},
+    "ROT_PS_IRR": {"name": "Irritability", "group": "Mood & Mind", "domain": "psychological"},
+    "ROT_PS_CONF": {"name": "Emotional Overwhelm", "group": "Mood & Mind", "domain": "psychological"},
+    "ROT_SL_EMA": {"name": "Early Awakening", "group": "Sleep", "domain": "sleep"},
+    "ROT_VAS_DIZ": {"name": "Dizziness & Lightheadedness", "group": "Vasomotor", "domain": "vasomotor"},
+    "ROT_MSK_JNT": {"name": "Joint Discomfort", "group": "Physical & Other", "domain": "musculoskeletal"},
+    "ROT_MSK_BCK": {"name": "Back & Pelvic Ache", "group": "Physical & Other", "domain": "musculoskeletal"},
+    "ROT_URO_DRY": {"name": "Vaginal Dryness", "group": "Physical & Other", "domain": "urogenital"},
+    "ROT_URO_URG": {"name": "Urinary Urgency", "group": "Physical & Other", "domain": "urogenital"},
+    "ROT_URO_PAIN": {"name": "Pelvic or Urogenital Discomfort", "group": "Physical & Other", "domain": "urogenital"},
+    "ROT_CAR_PAL": {"name": "Heart Palpitations", "group": "Physical & Other", "domain": "cardiac"},
+    "ROT_SKN_DRY": {"name": "Skin Changes", "group": "Physical & Other", "domain": "dermatological"},
+    "ROT_GAS_BLT": {"name": "Abdominal Bloating", "group": "Physical & Other", "domain": "gastrointestinal"},
+    "ROT_SEX_LIB": {"name": "Libido & Intimacy Changes", "group": "Physical & Other", "domain": "sexual_health"},
+    "ROT_NEU_HA": {"name": "Headaches & Migraines", "group": "Physical & Other", "domain": "neurological"},
+    "ROT_THY_CHL": {"name": "Cold Sensitivity", "group": "Physical & Other", "domain": "metabolic"},
+    "ROT_MET_APP": {"name": "Appetite & Cravings", "group": "Physical & Other", "domain": "metabolic"},
+}
+
+CODE_ALIASES: Dict[str, str] = {
+    "CORE_VM_HF": "VM_HF",
+    "CORE_VM_NS": "VM_NS",
+    "CORE_SL_DIS": "SL_SQ",
+    "CORE_PS_MOOD": "PS_MD",
+    "CORE_PS_ANX": "PS_AX",
+    "CORE_PH_FAT": "PH_FT",
+    # Historical/legacy aliases seen in seed data
+    "SO_FT": "PH_FT",
+    "MD_AN": "PS_AX",
+    "MD_MS": "PS_MD",
+}
+
+NON_SYMPTOM_CORE_CODES: Set[str] = {
+    "CORE_BL_STAT",
+    "ADAPT_VM_TRIG",
+    "ADAPT_SL_LAT",
+    "ADAPT_BL_FLOW",
+    "ADAPT_CAR_CHEST",
+    "ADAPT_URO_TREAT",
+}
+
+DISTRIBUTION_GROUPS: List[str] = [
+    "Vasomotor",
+    "Sleep",
+    "Mood & Mind",
+    "Physical & Other",
+]
+
+
+def normalize_question_code(raw_code: str) -> Tuple[Optional[str], bool]:
+    """Maps a stored question_code to its canonical symptom code.
+
+    Returns:
+        (canonical_code, is_known_code)
+        If raw_code is a non-symptom metadata/adaptive text code, returns (None, True).
+        If raw_code is completely unknown, returns (None, False) so callers can surface it.
+    """
+    if raw_code in SYMPTOM_CATALOG:
+        return raw_code, True
+    if raw_code in CODE_ALIASES:
+        return CODE_ALIASES[raw_code], True
+    if raw_code in NON_SYMPTOM_CORE_CODES:
+        return None, True
+    return None, False
+
+
+def _severity_label(score: float) -> str:
+    if score >= 3.25:
+        return "Severe"
+    if score >= 2.25:
+        return "Moderate–Severe"
+    if score >= 1.25:
+        return "Moderate"
+    if score > 0.0:
+        return "Mild"
+    return "None"
+
+
+def _burden_tier(score_0_24: float) -> str:
+    if score_0_24 < 4.0:
+        return "Minimal"
+    if score_0_24 < 9.0:
+        return "Mild"
+    if score_0_24 < 15.0:
+        return "Moderate"
+    return "High"
+
+
+def _compute_window_symptom_stats(
+    day_records: Dict[date, Dict[str, int]],
+    code: str,
+) -> Dict[str, Any]:
+    """Computes exact, non-double-counted symptom metrics over assessed days only."""
+    assessed_vals: List[int] = []
+    for d in sorted(day_records.keys()):
+        if code in day_records[d]:
+            assessed_vals.append(day_records[d][code])
+
+    assessed_days = len(assessed_vals)
+    if assessed_days == 0:
+        return {
+            "assessed_days": 0,
+            "reported_days": 0,
+            "reporting_frequency_pct": 0.0,
+            "avg_severity_when_reported": 0.0,
+            "avg_intensity_across_assessed": 0.0,
+            "total_intensity_points": 0,
+            "values": [],
+        }
+
+    positive_vals = [v for v in assessed_vals if v > 0]
+    reported_days = len(positive_vals)
+    total_points = sum(assessed_vals)
+
+    return {
+        "assessed_days": assessed_days,
+        "reported_days": reported_days,
+        "reporting_frequency_pct": round((reported_days / assessed_days) * 100.0, 1),
+        "avg_severity_when_reported": round(sum(positive_vals) / reported_days, 2) if reported_days > 0 else 0.0,
+        "avg_intensity_across_assessed": round(total_points / assessed_days, 2),
+        "total_intensity_points": total_points,
+        "values": assessed_vals,
+    }
+
+
+def _classify_symptom_trend(
+    curr_stats: Dict[str, Any],
+    prev_stats: Dict[str, Any],
+    curr_start: date,
+    curr_end: date,
+    prev_start: date,
+    prev_end: date,
+) -> Dict[str, Any]:
+    """Applies validated trend classification rules (min obs + effect size)."""
+    curr_n = curr_stats["assessed_days"]
+    prev_n = prev_stats["assessed_days"]
+    curr_rep = curr_stats["reported_days"]
+    prev_rep = prev_stats["reported_days"]
+
+    delta_avg = round(
+        curr_stats["avg_intensity_across_assessed"] - prev_stats["avg_intensity_across_assessed"], 2
+    )
+    delta_freq = round(
+        curr_stats["reporting_frequency_pct"] - prev_stats["reporting_frequency_pct"], 1
+    )
+
+    mk = (
+        DeterministicAnalyticsEngine.mann_kendall_trend_test(curr_stats["values"])
+        if curr_n >= 4
+        else {"trend": "insufficient_data", "p_value": 1.0}
+    )
+
+    # 1. Insufficient current data
+    if curr_n < 3:
+        direction = "insufficient_data"
+        reason = f"Only {curr_n} assessed day(s) in the current period (minimum 3 required)."
+    # 2. Previously unassessed (e.g., rotating symptom not asked in prior window)
+    elif prev_n == 0:
+        if curr_rep >= 1:
+            direction = "previously_unassessed"
+            reason = f"Not assessed during {prev_start} to {prev_end}; recorded on {curr_rep} of {curr_n} assessed days in current period."
+        else:
+            direction = "insufficient_data"
+            reason = f"Not assessed during {prev_start} to {prev_end}; absent in {curr_n} assessed days."
+    # 3. Insufficient prior data
+    elif prev_n < 3:
+        direction = "insufficient_data"
+        reason = f"Only {prev_n} assessed day(s) in the prior period (minimum 3 required)."
+    # 4. Newly reported (genuinely assessed & absent in prior period, recurring now)
+    elif prev_rep == 0 and curr_rep >= 2:
+        direction = "newly_reported"
+        reason = f"Absent across {prev_n} assessed days in prior period; reported on {curr_rep} of {curr_n} assessed days in current period."
+    # 5. Meaningful worsening or improving (effect-size threshold required)
+    elif delta_avg >= 0.35 or delta_freq >= 15.0:
+        direction = "worsening"
+        reason = f"Average intensity shifted {delta_avg:+.2f} and frequency {delta_freq:+.1f} percentage points ({curr_n} vs {prev_n} assessed days)."
+    elif delta_avg <= -0.35 or delta_freq <= -15.0:
+        direction = "improving"
+        reason = f"Average intensity shifted {delta_avg:+.2f} and frequency {delta_freq:+.1f} percentage points ({curr_n} vs {prev_n} assessed days)."
+    # 6. Stable
+    else:
+        direction = "stable"
+        reason = f"Within stability thresholds (intensity {delta_avg:+.2f}, frequency {delta_freq:+.1f} pp across {curr_n} vs {prev_n} assessed days)."
+
+    return {
+        "direction": direction,
+        "delta_avg_intensity": delta_avg,
+        "delta_frequency_pct": delta_freq,
+        "mann_kendall_p": mk.get("p_value", 1.0),
+        "current_obs_count": curr_n,
+        "previous_obs_count": prev_n,
+        "current_period": f"{curr_start} to {curr_end}",
+        "previous_period": f"{prev_start} to {prev_end}",
+        "classification_reason": reason,
+    }
+
+
+def _compute_daily_burden_series(
+    day_records: Dict[date, Dict[str, int]],
+) -> Tuple[List[float], int, int]:
+    """Computes 0-24 daily symptom burden strictly on complete days (all 6 core items present)."""
+    complete_scores: List[float] = []
+    incomplete_count = 0
+    for d in sorted(day_records.keys()):
+        rec = day_records[d]
+        if all(c in rec for c in CORE_CANONICAL_CODES):
+            complete_scores.append(float(sum(rec[c] for c in CORE_CANONICAL_CODES)))
+        else:
+            incomplete_count += 1
+    return complete_scores, len(complete_scores), incomplete_count
+
+
+def build_patient_overview_payload(
+    *,
+    local_today: date,
+    days: int,
+    timezone_label: str,
+    assessments: List[Any],
+    medications: List[Any],
+    med_logs: List[Any],
+    lab_reports: List[Any],
+    alerts: List[Any],
+    appointments: List[Any],
+) -> Dict[str, Any]:
+    """Builds the deterministic, unified Patient Overview payload (v2.0.0)."""
+    curr_start = local_today - timedelta(days=days - 1)
+    curr_end = local_today
+    prev_end = curr_start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=days - 1)
+
+    curr_days_map: Dict[date, Dict[str, int]] = {}
+    prev_days_map: Dict[date, Dict[str, int]] = {}
+    unknown_codes: Set[str] = set()
+    observed_codes: Set[str] = set(CORE_CANONICAL_CODES)
+
+    for a in assessments:
+        adate = a.assessment_date
+        if adate < prev_start or adate > curr_end:
+            continue
+        target_map = curr_days_map if adate >= curr_start else prev_days_map
+        # Overwrite with canonical latest assessment for this calendar date (never merge stale partial rows)
+        day_dict: Dict[str, int] = {}
+        for r in a.responses:
+            canon, is_known = normalize_question_code(r.question_code)
+            if not is_known:
+                unknown_codes.add(r.question_code)
+                continue
+            if canon is None:
+                continue
+            val = max(0, min(4, int(r.intensity)))
+            day_dict[canon] = val
+            observed_codes.add(canon)
+        target_map[adate] = day_dict
+
+    # 1. Complete-day burden (0-24) and chronological daily burden series
+    curr_burdens, curr_complete_days, curr_incomplete_days = _compute_daily_burden_series(curr_days_map)
+    prev_burdens, prev_complete_days, prev_incomplete_days = _compute_daily_burden_series(prev_days_map)
+
+    burden_series: List[Dict[str, Any]] = []
+    raw_burden_for_sma: List[Dict[str, Any]] = []
+    latest_recorded_date: Optional[date] = max(curr_days_map.keys()) if curr_days_map else None
+    latest_complete_date: Optional[date] = None
+
+    for offset in range(days):
+        d = curr_start + timedelta(days=offset)
+        rec = curr_days_map.get(d)
+        if rec is not None and all(c in rec for c in CORE_CANONICAL_CODES):
+            b_val = float(sum(rec[c] for c in CORE_CANONICAL_CODES))
+            day_status = "complete"
+            latest_complete_date = d
+            raw_burden_for_sma.append({"date": str(d), "intensity": b_val})
+        elif rec is not None:
+            b_val = None
+            day_status = "incomplete"
+        else:
+            b_val = None
+            day_status = "missing"
+        burden_series.append({"date": str(d), "burden": b_val, "sma_7": None, "status": day_status})
+
+    if raw_burden_for_sma:
+        b_smoothed = DeterministicAnalyticsEngine.compute_moving_averages(raw_burden_for_sma)
+        b_sma_map = {pt["date"]: pt["sma_7"] for pt in b_smoothed}
+        for pt in burden_series:
+            if pt["date"] in b_sma_map:
+                pt["sma_7"] = b_sma_map[pt["date"]]
+
+    curr_logged_days = len(curr_days_map)
+    prev_logged_days = len(prev_days_map)
+    adherence_pct = round((curr_logged_days / days) * 100.0, 1)
+
+    avg_burden: Optional[float] = (
+        round(sum(curr_burdens) / curr_complete_days, 1) if curr_complete_days > 0 else None
+    )
+    prev_avg_burden: Optional[float] = (
+        round(sum(prev_burdens) / prev_complete_days, 1) if prev_complete_days > 0 else None
+    )
+
+    is_stale_period = (
+        latest_complete_date is not None
+        and (curr_end - latest_complete_date).days >= max(7, days // 2)
+    )
+
+    burden_delta: Optional[float] = None
+    overall_direction = "insufficient_data"
+    if (
+        not is_stale_period
+        and avg_burden is not None
+        and prev_avg_burden is not None
+        and curr_complete_days >= 3
+        and prev_complete_days >= 3
+    ):
+        burden_delta = round(avg_burden - prev_avg_burden, 1)
+        if burden_delta <= -1.5:
+            overall_direction = "improving"
+        elif burden_delta >= 1.5:
+            overall_direction = "worsening"
+        else:
+            overall_direction = "stable"
+
+    # Deterministic headline & detail
+    if curr_logged_days == 0:
+        headline = f"No symptom check-ins recorded in the last {days} days."
+        detail = "Log a daily check-in to start building your symptom overview and trend comparisons."
+    elif avg_burden is None:
+        headline = f"You logged {curr_logged_days} partial check-in(s), with no complete 6-symptom days yet."
+        detail = "Complete all 6 core symptom ratings in a daily check-in to calculate your 0–24 symptom burden."
+    elif is_stale_period and latest_complete_date is not None:
+        last_str = latest_complete_date.strftime("%b %-d") if hasattr(latest_complete_date, "strftime") else str(latest_complete_date)
+        headline = f"No recent complete check-ins since {last_str}."
+        detail = f"Not enough recent data to show a current trend. Earlier complete check-ins averaged {avg_burden}/24 ({_burden_tier(avg_burden)})."
+    elif overall_direction == "improving":
+        headline = f"Your reported symptom burden has decreased compared with the previous {days} days."
+        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}), down {abs(burden_delta or 0.0)} points across {curr_complete_days} complete check-ins."
+    elif overall_direction == "worsening":
+        headline = f"Your reported symptom burden has increased compared with the previous {days} days."
+        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}), up {abs(burden_delta or 0.0)} points across {curr_complete_days} complete check-ins."
+    elif overall_direction == "stable":
+        headline = f"Your reported symptom burden has remained stable over the last {days} days."
+        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}) across {curr_complete_days} complete check-ins."
+    else:
+        headline = f"Your average daily symptom burden is {avg_burden}/24 ({_burden_tier(avg_burden)})."
+        detail = f"Calculated from {curr_complete_days} complete check-in(s). At least 3 complete days in both periods are needed for a period comparison."
+
+    # 2. Per-symptom stats, ranking (no double counting), and trend classification
+    symptom_ranking: List[Dict[str, Any]] = []
+    trend_buckets: Dict[str, List[Dict[str, Any]]] = {
+        "improving": [],
+        "worsening": [],
+        "stable": [],
+        "newly_reported": [],
+        "previously_unassessed": [],
+        "insufficient_data": [],
+    }
+    time_series: Dict[str, List[Dict[str, Any]]] = {}
+
+    for code in sorted(observed_codes):
+        meta = SYMPTOM_CATALOG[code]
+        curr_s = _compute_window_symptom_stats(curr_days_map, code)
+        prev_s = _compute_window_symptom_stats(prev_days_map, code)
+
+        # Skip rotating symptoms that were never assessed in current period
+        if code not in CORE_CANONICAL_CODES and curr_s["assessed_days"] == 0:
+            continue
+
+        trend_info = _classify_symptom_trend(
+            curr_s, prev_s, curr_start, curr_end, prev_start, prev_end
+        )
+
+        # Build time series preserving missing-data gaps (intensity=None when unlogged/unassessed)
+        series_points: List[Dict[str, Any]] = []
+        raw_series_for_sma: List[Dict[str, Any]] = []
+        for offset in range(days):
+            d = curr_start + timedelta(days=offset)
+            val = curr_days_map.get(d, {}).get(code, None)
+            if val is not None:
+                raw_series_for_sma.append({"date": str(d), "intensity": val})
+            series_points.append({"date": str(d), "intensity": val, "sma_7": None})
+
+        if raw_series_for_sma:
+            smoothed = DeterministicAnalyticsEngine.compute_moving_averages(raw_series_for_sma)
+            sma_map = {pt["date"]: pt["sma_7"] for pt in smoothed}
+            for pt in series_points:
+                if pt["date"] in sma_map:
+                    pt["sma_7"] = sma_map[pt["date"]]
+        time_series[code] = series_points
+
+        row = {
+            "code": code,
+            "name": meta["name"],
+            "group": meta["group"],
+            "domain": meta["domain"],
+            "assessed_days": curr_s["assessed_days"],
+            "reported_days": curr_s["reported_days"],
+            "reporting_frequency_pct": curr_s["reporting_frequency_pct"],
+            "avg_severity_when_reported": curr_s["avg_severity_when_reported"],
+            "avg_intensity_across_assessed": curr_s["avg_intensity_across_assessed"],
+            "severity_label": _severity_label(curr_s["avg_severity_when_reported"]) if curr_s["reported_days"] > 0 else "None",
+            "prev_avg_intensity_across_assessed": prev_s["avg_intensity_across_assessed"] if prev_s["assessed_days"] > 0 else None,
+            "prev_reporting_frequency_pct": prev_s["reporting_frequency_pct"] if prev_s["assessed_days"] > 0 else None,
+            "direction": trend_info["direction"],
+            "delta_avg_intensity": trend_info["delta_avg_intensity"],
+            "delta_frequency_pct": trend_info["delta_frequency_pct"],
+            "current_obs_count": trend_info["current_obs_count"],
+            "previous_obs_count": trend_info["previous_obs_count"],
+            "current_period": trend_info["current_period"],
+            "previous_period": trend_info["previous_period"],
+            "classification_reason": trend_info["classification_reason"],
+            "total_intensity_points": curr_s["total_intensity_points"],
+        }
+        symptom_ranking.append(row)
+
+        bucket_key = trend_info["direction"]
+        if bucket_key in trend_buckets:
+            trend_buckets[bucket_key].append({
+                "code": code,
+                "name": meta["name"],
+                "direction": bucket_key,
+                "delta_avg_intensity": trend_info["delta_avg_intensity"],
+                "delta_frequency_pct": trend_info["delta_frequency_pct"],
+                "current_obs_count": trend_info["current_obs_count"],
+                "previous_obs_count": trend_info["previous_obs_count"],
+                "current_period": trend_info["current_period"],
+                "previous_period": trend_info["previous_period"],
+                "summary_text": _format_trend_sentence(meta["name"], row, days),
+            })
+
+    # Rank by avg_intensity_across_assessed (no double-counting frequency)
+    symptom_ranking.sort(
+        key=lambda x: (x["avg_intensity_across_assessed"], x["reporting_frequency_pct"]),
+        reverse=True,
+    )
+
+    # 3. Headline Indicators
+    assessed_positive = [s for s in symptom_ranking if s["reported_days"] > 0]
+    most_frequent = None
+    if assessed_positive:
+        top_freq = max(
+            assessed_positive,
+            key=lambda x: (x["reporting_frequency_pct"], x["avg_severity_when_reported"]),
+        )
+        most_frequent = {
+            "code": top_freq["code"],
+            "name": top_freq["name"],
+            "reported_days": top_freq["reported_days"],
+            "assessed_days": top_freq["assessed_days"],
+            "frequency_pct": top_freq["reporting_frequency_pct"],
+        }
+
+    sleep_row = next((s for s in symptom_ranking if s["code"] == "SL_SQ"), None)
+    sleep_indicator = {
+        "assessed_days": sleep_row["assessed_days"] if sleep_row else 0,
+        "reported_days": sleep_row["reported_days"] if sleep_row else 0,
+        "frequency_pct": sleep_row["reporting_frequency_pct"] if sleep_row else 0.0,
+        "avg_severity_when_reported": sleep_row["avg_severity_when_reported"] if sleep_row else 0.0,
+        "avg_intensity_across_assessed": sleep_row["avg_intensity_across_assessed"] if sleep_row else 0.0,
+        "severity_label": sleep_row["severity_label"] if sleep_row else "Not recorded",
+    }
+
+    # 4. Distribution across 4 mutually exclusive groups
+    group_totals: Dict[str, int] = {g: 0 for g in DISTRIBUTION_GROUPS}
+    for s in symptom_ranking:
+        grp = s["group"]
+        if grp in group_totals:
+            group_totals[grp] += s["total_intensity_points"]
+    total_burden_points = sum(group_totals.values())
+    distribution = [
+        {
+            "group": grp,
+            "burden_points": pts,
+            "total_burden_points": total_burden_points,
+            "share_pct": round((pts / total_burden_points) * 100.0, 1) if total_burden_points > 0 else 0.0,
+        }
+        for grp, pts in group_totals.items()
+    ]
+
+    # 5. Daily-life patterns: Sleep, Mood, Energy, Medication Adherence, Co-occurrence
+    mood_row = next((s for s in symptom_ranking if s["code"] == "PS_MD"), None)
+    energy_row = next((s for s in symptom_ranking if s["code"] == "PH_FT"), None)
+
+    active_meds = [m for m in medications if getattr(m, "is_active", True)]
+    taken_count = 0
+    confirmed_missed_count = 0
+    expected_doses = 0
+    taken_today_count = 0
+
+    for m in active_meds:
+        m_start = max(curr_start, m.created_at.date() if getattr(m, "created_at", None) else curr_start)
+        if m_start <= curr_end:
+            expected_doses += (curr_end - m_start).days + 1
+    # Deduplicate medication logs by (medication_id, log_date) so duplicate toggles never exceed 100%
+    dedup_med_logs: Dict[Tuple[str, date], bool] = {}
+    for idx, log in enumerate(med_logs):
+        ldate = log.log_date
+        if curr_start <= ldate <= curr_end:
+            med_key = (str(getattr(log, "medication_id", idx)), ldate)
+            dedup_med_logs[med_key] = bool(log.taken)
+    for (_, ldate), was_taken in dedup_med_logs.items():
+        if was_taken:
+            taken_count += 1
+            if ldate == local_today:
+                taken_today_count += 1
+        else:
+            confirmed_missed_count += 1
+    unrecorded_count = max(0, expected_doses - taken_count - confirmed_missed_count)
+    med_adherence_pct = (
+        round(min(100.0, (taken_count / expected_doses) * 100.0), 1)
+        if expected_doses > 0
+        else None
+    )
+
+    # Non-causal co-occurrence check (Night Sweats + Sleep Disruption, gated on >=5 paired days)
+    co_occurrences: List[Dict[str, Any]] = []
+    paired_ns_sl = [
+        (rec["VM_NS"], rec["SL_SQ"])
+        for rec in curr_days_map.values()
+        if "VM_NS" in rec and "SL_SQ" in rec
+    ]
+    if len(paired_ns_sl) >= 5:
+        ns_positive_days = [sl for ns, sl in paired_ns_sl if ns > 0]
+        ns_zero_days = [sl for ns, sl in paired_ns_sl if ns == 0]
+        if len(ns_positive_days) >= 3 and len(ns_zero_days) >= 2:
+            avg_sl_with_ns = round(sum(ns_positive_days) / len(ns_positive_days), 2)
+            avg_sl_no_ns = round(sum(ns_zero_days) / len(ns_zero_days), 2)
+            if avg_sl_with_ns - avg_sl_no_ns >= 0.5:
+                co_occurrences.append({
+                    "title": "Night Sweats & Sleep Co-Occurrence",
+                    "observation": (
+                        f"You reported higher sleep disruption (avg {avg_sl_with_ns}/4) on {len(ns_positive_days)} "
+                        f"days when night sweats were also recorded, compared with {avg_sl_no_ns}/4 on {len(ns_zero_days)} "
+                        f"days without night sweats."
+                    ),
+                    "paired_days": len(paired_ns_sl),
+                    "disclaimer": "Observed pattern in your logs — not proof of medical causation.",
+                })
+
+    # 6. State-driven Next Actions
+    checked_in_today = local_today in curr_days_map
+    next_actions: List[Dict[str, Any]] = []
+    if not checked_in_today:
+        next_actions.append({
+            "id": "complete_checkin",
+            "title": "Complete Today's Check-In",
+            "description": "You haven't logged today's symptoms yet. A <90s check-in keeps your trend accurate.",
+            "action_label": "Start Check-In",
+            "target": "checkin",
+            "priority": "high",
+        })
+    if trend_buckets["worsening"]:
+        top_w = trend_buckets["worsening"][0]
+        next_actions.append({
+            "id": "review_worsening",
+            "title": f"Review {top_w['name']} Trend",
+            "description": top_w["summary_text"],
+            "action_label": "Inspect Trend",
+            "target": f"trend:{top_w['code']}",
+            "priority": "medium",
+        })
+    if active_meds and taken_today_count < len(active_meds):
+        remaining = len(active_meds) - taken_today_count
+        next_actions.append({
+            "id": "log_medications",
+            "title": "Record Today's Medications",
+            "description": f"{remaining} of {len(active_meds)} active medication(s) remain unrecorded today.",
+            "action_label": "Log Medications",
+            "target": "medications",
+            "priority": "medium",
+        })
+    pending_labs = [r for r in lab_reports if getattr(r, "status", "") == "pending_verification"]
+    if pending_labs:
+        next_actions.append({
+            "id": "verify_labs",
+            "title": "Review Pending Lab Results",
+            "description": f"You have {len(pending_labs)} uploaded lab report(s) awaiting your verification.",
+            "action_label": "Review Labs",
+            "target": "labs",
+            "priority": "medium",
+        })
+    if appointments:
+        next_actions.append({
+            "id": "prepare_visit",
+            "title": "Prepare for Upcoming Visit",
+            "description": "Review your clinician summary report ahead of your scheduled consultation.",
+            "action_label": "Preview Report",
+            "target": "report",
+            "priority": "low",
+        })
+    unack_alerts = [a for a in alerts if not getattr(a, "is_acknowledged_by_patient", True)]
+    if unack_alerts:
+        next_actions.append({
+            "id": "message_doctor",
+            "title": "Message Your Care Team",
+            "description": f"You have {len(unack_alerts)} active clinical notice(s) you may want to discuss with your doctor.",
+            "action_label": "Message Doctor",
+            "target": "chat",
+            "priority": "high",
+        })
+
+    return {
+        "metric_version": METRIC_VERSION,
+        "timezone": timezone_label,
+        "period": {
+            "days": days,
+            "start_date": str(curr_start),
+            "end_date": str(curr_end),
+            "latest_recorded_date": str(latest_recorded_date) if latest_recorded_date else None,
+            "latest_complete_date": str(latest_complete_date) if latest_complete_date else None,
+            "prev_start_date": str(prev_start),
+            "prev_end_date": str(prev_end),
+            "logged_days": curr_logged_days,
+            "complete_days": curr_complete_days,
+            "incomplete_days": curr_incomplete_days,
+            "prev_logged_days": prev_logged_days,
+            "prev_complete_days": prev_complete_days,
+            "adherence_pct": adherence_pct,
+        },
+        "overall_summary": {
+            "headline": headline,
+            "detail": detail,
+            "avg_daily_burden": avg_burden,
+            "prev_avg_daily_burden": prev_avg_burden,
+            "burden_delta": burden_delta,
+            "scale_max": 24,
+            "burden_tier": _burden_tier(avg_burden) if avg_burden is not None else None,
+            "direction": overall_direction,
+            "complete_days_used": curr_complete_days,
+            "prev_complete_days_used": prev_complete_days,
+            "scale_explanation": "Sum of the 6 core daily symptoms (0–4 each) averaged strictly across complete check-in days. Incomplete days are excluded, never scaled.",
+        },
+        "key_indicators": {
+            "most_frequent_symptom": most_frequent,
+            "days_logged": {
+                "logged_days": curr_logged_days,
+                "complete_days": curr_complete_days,
+                "incomplete_days": curr_incomplete_days,
+                "total_days": days,
+                "adherence_pct": adherence_pct,
+            },
+            "sleep_disruption": sleep_indicator,
+        },
+        "symptom_ranking": symptom_ranking,
+        "trend_buckets": trend_buckets,
+        "burden_series": burden_series,
+        "time_series": time_series,
+        "distribution": distribution,
+        "daily_life": {
+            "sleep": sleep_indicator,
+            "mood": {
+                "assessed_days": mood_row["assessed_days"] if mood_row else 0,
+                "reporting_frequency_pct": mood_row["reporting_frequency_pct"] if mood_row else 0.0,
+                "avg_severity_when_reported": mood_row["avg_severity_when_reported"] if mood_row else 0.0,
+            },
+            "energy": {
+                "assessed_days": energy_row["assessed_days"] if energy_row else 0,
+                "reporting_frequency_pct": energy_row["reporting_frequency_pct"] if energy_row else 0.0,
+                "avg_severity_when_reported": energy_row["avg_severity_when_reported"] if energy_row else 0.0,
+            },
+            "medications": {
+                "active_count": len(active_meds),
+                "taken_doses": taken_count,
+                "confirmed_missed_doses": confirmed_missed_count,
+                "unrecorded_doses": unrecorded_count,
+                "expected_doses": expected_doses,
+                "adherence_pct": med_adherence_pct,
+                "taken_today_count": taken_today_count,
+            },
+            "co_occurrences": co_occurrences,
+        },
+        "next_actions": next_actions,
+        "data_quality": {
+            "unknown_question_codes": sorted(unknown_codes),
+            "has_checked_in_today": checked_in_today,
+        },
+    }
+
+
+def _format_trend_sentence(name: str, row: Dict[str, Any], days: int) -> str:
+    d = row["direction"]
+    obs_c = row["current_obs_count"]
+    obs_p = row["previous_obs_count"]
+    if d == "improving":
+        return f"{name}: decreased compared with the previous {days}-day period ({row['delta_avg_intensity']:+.2f} avg intensity; {obs_c} vs {obs_p} days)."
+    if d == "worsening":
+        return f"{name}: increased compared with the previous {days}-day period ({row['delta_avg_intensity']:+.2f} avg intensity; {obs_c} vs {obs_p} days)."
+    if d == "newly_reported":
+        return f"{name}: newly reported on {row['reported_days']} of {obs_c} days after 0 reports in the prior {obs_p} assessed days."
+    if d == "previously_unassessed":
+        return f"{name}: not assessed in the prior {days}-day period; reported on {row['reported_days']} of {obs_c} assessed days now."
+    if d == "stable":
+        return f"{name}: relatively stable compared with the previous {days}-day period ({obs_c} vs {obs_p} days)."
+    return f"{name}: insufficient data for comparison ({obs_c} current, {obs_p} prior assessed days)."
