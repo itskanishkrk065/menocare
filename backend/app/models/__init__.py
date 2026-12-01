@@ -104,6 +104,8 @@ class PatientProfile(Base):
     journal_entries: Mapped[List["PatientJournalEntry"]] = relationship("PatientJournalEntry", back_populates="patient", cascade="all, delete-orphan")
     milestones: Mapped[List["PatientMilestone"]] = relationship("PatientMilestone", back_populates="patient", cascade="all, delete-orphan")
     saved_insights: Mapped[List["PatientSavedInsight"]] = relationship("PatientSavedInsight", back_populates="patient", cascade="all, delete-orphan")
+    doctor_questions: Mapped[List["PatientDoctorQuestion"]] = relationship("PatientDoctorQuestion", back_populates="patient", cascade="all, delete-orphan")
+    consultation_preps: Mapped[List["PatientConsultationPrep"]] = relationship("PatientConsultationPrep", back_populates="patient", cascade="all, delete-orphan")
 
 
 class PatientDoctorAccess(Base):
@@ -502,6 +504,17 @@ class PatientPersonalisationProfile(Base):
     dashboard_section_order: Mapped[List[str]] = mapped_column(JSON, default=lambda: list(DEFAULT_DASHBOARD_SECTIONS))
     hidden_secondary_sections: Mapped[List[str]] = mapped_column(JSON, default=list)
     weekly_reflections_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Phase 4: Reminder & personal medication note preferences
+    reminder_appointments_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    reminder_medication_time: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    reminder_checkin_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    medication_personal_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Phase 5: Visual personalisation & accessibility preferences
+    appearance_mode: Mapped[str] = mapped_column(String(16), default="light")  # light | dark | system
+    accent_palette: Mapped[str] = mapped_column(String(16), default="sage")  # sage | lavender | teal | terracotta
+    text_scale: Mapped[str] = mapped_column(String(16), default="standard")  # standard | large | xlarge
+    display_density: Mapped[str] = mapped_column(String(16), default="comfortable")  # comfortable | compact
+    motion_preference: Mapped[str] = mapped_column(String(16), default="standard")  # standard | reduced
     language: Mapped[str] = mapped_column(String(16), default="en")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
@@ -581,4 +594,47 @@ class PatientSavedInsight(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="saved_insights")
+
+
+# ---------------------------------------------------------------------------
+# 12. Phase 4: Care Companion — Questions for Doctor & Consultation Prep
+# ---------------------------------------------------------------------------
+
+class PatientDoctorQuestion(Base):
+    __tablename__ = "patient_doctor_questions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    category: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="unanswered", index=True)  # unanswered | discussed | archived
+    source_type: Mapped[str] = mapped_column(String(32), default="manual")  # manual | observation | insight | journal | trend | goal
+    source_ref_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    journal_entry_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("patient_journal_entries.id", ondelete="SET NULL"), nullable=True)
+    appointment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("appointment_requests.id", ondelete="SET NULL"), nullable=True)
+    discussed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="doctor_questions")
+
+
+class PatientConsultationPrep(Base):
+    __tablename__ = "patient_consultation_preps"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
+    appointment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("appointment_requests.id", ondelete="SET NULL"), nullable=True)
+    reporting_period_days: Mapped[int] = mapped_column(Integer, default=30)
+    included_sections: Mapped[List[str]] = mapped_column(JSON, default=list)
+    selected_question_ids: Mapped[List[str]] = mapped_column(JSON, default=list)
+    selected_journal_ids: Mapped[List[str]] = mapped_column(JSON, default=list)
+    report_payload: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    shared_with_doctor: Mapped[bool] = mapped_column(Boolean, default=False)
+    shared_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="consultation_preps")
 

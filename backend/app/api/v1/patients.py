@@ -200,6 +200,15 @@ async def _build_personalisation_response(
             dashboard_section_order=list(DEFAULT_DASHBOARD_SECTION_ORDER),
             hidden_secondary_sections=[],
             weekly_reflections_enabled=True,
+            reminder_appointments_enabled=True,
+            reminder_medication_time=None,
+            reminder_checkin_enabled=False,
+            medication_personal_notes=None,
+            appearance_mode="light",
+            accent_palette="sage",
+            text_scale="standard",
+            display_density="comfortable",
+            motion_preference="standard",
             language="en",
             updated_at=None,
         )
@@ -218,6 +227,15 @@ async def _build_personalisation_response(
         dashboard_section_order=list(pref.dashboard_section_order or DEFAULT_DASHBOARD_SECTION_ORDER),
         hidden_secondary_sections=list(pref.hidden_secondary_sections or []),
         weekly_reflections_enabled=True if pref.weekly_reflections_enabled is None else bool(pref.weekly_reflections_enabled),
+        reminder_appointments_enabled=True if pref.reminder_appointments_enabled is None else bool(pref.reminder_appointments_enabled),
+        reminder_medication_time=pref.reminder_medication_time,
+        reminder_checkin_enabled=False if pref.reminder_checkin_enabled is None else bool(pref.reminder_checkin_enabled),
+        medication_personal_notes=pref.medication_personal_notes,
+        appearance_mode=pref.appearance_mode or "light",
+        accent_palette=pref.accent_palette or "sage",
+        text_scale=pref.text_scale or "standard",
+        display_density=pref.display_density or "comfortable",
+        motion_preference=pref.motion_preference or "standard",
         language=pref.language or "en",
         updated_at=pref.updated_at,
     )
@@ -276,6 +294,24 @@ async def update_personalisation_profile(
         pref.hidden_secondary_sections = list(payload.hidden_secondary_sections)
     if "weekly_reflections_enabled" in fields_set and payload.weekly_reflections_enabled is not None:
         pref.weekly_reflections_enabled = payload.weekly_reflections_enabled
+    if "reminder_appointments_enabled" in fields_set and payload.reminder_appointments_enabled is not None:
+        pref.reminder_appointments_enabled = payload.reminder_appointments_enabled
+    if "reminder_medication_time" in fields_set:
+        pref.reminder_medication_time = payload.reminder_medication_time
+    if "reminder_checkin_enabled" in fields_set and payload.reminder_checkin_enabled is not None:
+        pref.reminder_checkin_enabled = payload.reminder_checkin_enabled
+    if "medication_personal_notes" in fields_set:
+        pref.medication_personal_notes = payload.medication_personal_notes
+    if "appearance_mode" in fields_set and payload.appearance_mode is not None:
+        pref.appearance_mode = payload.appearance_mode
+    if "accent_palette" in fields_set and payload.accent_palette is not None:
+        pref.accent_palette = payload.accent_palette
+    if "text_scale" in fields_set and payload.text_scale is not None:
+        pref.text_scale = payload.text_scale
+    if "display_density" in fields_set and payload.display_density is not None:
+        pref.display_density = payload.display_density
+    if "motion_preference" in fields_set and payload.motion_preference is not None:
+        pref.motion_preference = payload.motion_preference
     if "language" in fields_set and payload.language is not None:
         pref.language = payload.language
 

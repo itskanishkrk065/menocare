@@ -13,9 +13,14 @@ import {
   Lock,
   Sparkles,
   RotateCcw,
+  Palette,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
+import {
+  applyVisualPreferences,
+  DEFAULT_VISUAL_PREFERENCES,
+} from '../../utils/themeManager';
 import type {
   PersonalisationProfile,
   PersonalGoal,
@@ -24,6 +29,11 @@ import type {
   DashboardSectionKey,
   SecondarySectionKey,
   SupportedLanguage,
+  AppearanceMode,
+  AccentPalette,
+  TextScale,
+  DisplayDensity,
+  MotionPreference,
 } from '../../types/personalisation';
 import {
   HEALTH_PRIORITY_OPTIONS,
@@ -84,6 +94,15 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsSavedMsg, setPrefsSavedMsg] = useState<string | null>(null);
 
+  // Phase 5: Appearance & Accessibility state
+  const [appearanceMode, setAppearanceMode] = useState<AppearanceMode>('light');
+  const [accentPalette, setAccentPalette] = useState<AccentPalette>('sage');
+  const [textScale, setTextScale] = useState<TextScale>('standard');
+  const [displayDensity, setDisplayDensity] = useState<DisplayDensity>('comfortable');
+  const [motionPref, setMotionPref] = useState<MotionPreference>('standard');
+  const [savingAppearance, setSavingAppearance] = useState(false);
+  const [appearanceSavedMsg, setAppearanceSavedMsg] = useState<string | null>(null);
+
   useEffect(() => {
     let mounted = true;
     const load = async () => {
@@ -104,6 +123,11 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         setHiddenSecondary(p.hidden_secondary_sections || []);
         setWeeklyReflectionsEnabled(p.weekly_reflections_enabled ?? true);
         setLanguage(p.language || 'en');
+        setAppearanceMode(p.appearance_mode || 'light');
+        setAccentPalette(p.accent_palette || 'sage');
+        setTextScale(p.text_scale || 'standard');
+        setDisplayDensity(p.display_density || 'comfortable');
+        setMotionPref(p.motion_preference || 'standard');
         setGoals(g || []);
       } catch (err: any) {
         if (mounted) {
@@ -988,6 +1012,327 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             )}
           </div>
         </form>
+      </section>
+
+      {/* 5. Phase 5: Appearance & Accessibility */}
+      <section
+        aria-label="Appearance and Accessibility"
+        className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
+        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-sage-soft text-sage-dark flex items-center justify-center border border-sage/20">
+              <Palette className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+                Appearance &amp; Accessibility
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Adjust theme, accent colour, text size, spacing, and motion to suit your comfort.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              setAppearanceMode(DEFAULT_VISUAL_PREFERENCES.appearance_mode);
+              setAccentPalette(DEFAULT_VISUAL_PREFERENCES.accent_palette);
+              setTextScale(DEFAULT_VISUAL_PREFERENCES.text_scale);
+              setDisplayDensity(DEFAULT_VISUAL_PREFERENCES.display_density);
+              setMotionPref(DEFAULT_VISUAL_PREFERENCES.motion_preference);
+              applyVisualPreferences(DEFAULT_VISUAL_PREFERENCES);
+              try {
+                const updated = await api.updatePersonalisation(DEFAULT_VISUAL_PREFERENCES);
+                onPersonalisationUpdated?.(updated);
+                setAppearanceSavedMsg('Restored defaults');
+                setTimeout(() => setAppearanceSavedMsg(null), 2500);
+              } catch {
+                // non-blocking
+              }
+            }}
+            className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Restore Defaults</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Appearance mode */}
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Appearance mode
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'system', label: 'System' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={appearanceMode === opt.value}
+                  onClick={() => {
+                    setAppearanceMode(opt.value);
+                    applyVisualPreferences({
+                      appearance_mode: opt.value,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    appearanceMode === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Accent colour */}
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Accent colour
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: 'sage', label: 'Sage Green', swatch: '#4A5F43' },
+                  { value: 'lavender', label: 'Muted Lavender', swatch: '#5D4E82' },
+                  { value: 'teal', label: 'Soft Teal', swatch: '#2D6673' },
+                  { value: 'terracotta', label: 'Warm Terracotta', swatch: '#9C4F3B' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={accentPalette === opt.value}
+                  onClick={() => {
+                    setAccentPalette(opt.value);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: opt.value,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                    });
+                  }}
+                  className={`h-11 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+                    accentPalette === opt.value
+                      ? 'border-[var(--primary)] bg-[#E4EFE6]/60 text-[var(--text-primary)]'
+                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  <span
+                    className="w-3.5 h-3.5 rounded-full shrink-0"
+                    style={{ backgroundColor: opt.swatch }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Text scale */}
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Text size
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: 'standard', label: 'Standard' },
+                  { value: 'large', label: 'Large' },
+                  { value: 'xlarge', label: 'Extra-large' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={textScale === opt.value}
+                  onClick={() => {
+                    setTextScale(opt.value);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: accentPalette,
+                      text_scale: opt.value,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    textScale === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Display density */}
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Display density
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: 'comfortable', label: 'Comfortable' },
+                  { value: 'compact', label: 'Compact' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={displayDensity === opt.value}
+                  onClick={() => {
+                    setDisplayDensity(opt.value);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: opt.value,
+                      motion_preference: motionPref,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    displayDensity === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Motion */}
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Motion &amp; animations
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: 'standard', label: 'Standard' },
+                  { value: 'reduced', label: 'Reduced motion' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={motionPref === opt.value}
+                  onClick={() => {
+                    setMotionPref(opt.value);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: opt.value,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    motionPref === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-ivory text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Immediate Live Theme Preview */}
+        <div className="p-4 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+              Live Theme Preview
+            </span>
+            <span className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-[var(--primary)]">
+              Active Nav Pill
+            </span>
+          </div>
+          <div className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                Sample Dashboard Card
+              </div>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Supporting text remains clear and readable at your chosen scale.
+              </p>
+              <button
+                type="button"
+                className="h-9 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold mt-1"
+              >
+                Sample Action
+              </button>
+            </div>
+            <div className="flex items-end gap-1.5 h-12 shrink-0" aria-label="Sample mini chart">
+              {[40, 65, 50, 80, 55].map((h, i) => (
+                <span
+                  key={i}
+                  className="w-3 rounded-t-md bg-[var(--primary)]"
+                  style={{ height: `${h}%`, opacity: 0.65 + i * 0.08 }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={savingAppearance}
+            onClick={async () => {
+              setSavingAppearance(true);
+              setAppearanceSavedMsg(null);
+              try {
+                const updated = await api.updatePersonalisation({
+                  appearance_mode: appearanceMode,
+                  accent_palette: accentPalette,
+                  text_scale: textScale,
+                  display_density: displayDensity,
+                  motion_preference: motionPref,
+                });
+                onPersonalisationUpdated?.(updated);
+                setAppearanceSavedMsg('Appearance saved');
+                setTimeout(() => setAppearanceSavedMsg(null), 2500);
+              } catch (err: any) {
+                setErrorMsg(err?.message || 'Could not save appearance settings.');
+              } finally {
+                setSavingAppearance(false);
+              }
+            }}
+            className="h-11 px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+          >
+            {savingAppearance ? 'Saving...' : 'Save Appearance'}
+          </button>
+          {appearanceSavedMsg && (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              {appearanceSavedMsg}
+            </span>
+          )}
+        </div>
       </section>
     </div>
   );

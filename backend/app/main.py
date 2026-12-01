@@ -26,6 +26,7 @@ from backend.app.api.v1.symptom_intake import router as symptom_intake_router
 from backend.app.api.v1.clinical_anomalies import router as clinical_anomalies_router
 from backend.app.api.v1.doctor_triage import router as doctor_triage_router
 from backend.app.api.v1.journey import router as journey_router
+from backend.app.api.v1.care_companion import router as care_companion_router
 
 
 @asynccontextmanager
@@ -129,6 +130,7 @@ app.include_router(symptom_intake_router, prefix=f"{settings.API_V1_STR}/symptom
 app.include_router(clinical_anomalies_router, prefix=f"{settings.API_V1_STR}/anomalies", tags=["Clinical Trend Anomaly Detection"])
 app.include_router(doctor_triage_router, prefix=f"{settings.API_V1_STR}/triage", tags=["Doctor Follow-up Prioritisation"])
 app.include_router(journey_router, prefix=f"{settings.API_V1_STR}/journey", tags=["Patient Health Journey & Journal"])
+app.include_router(care_companion_router, prefix=f"{settings.API_V1_STR}/care-companion", tags=["Care Companion & Doctor Prep"])
 
 
 @app.get("/health", tags=["System"])

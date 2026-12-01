@@ -14,6 +14,12 @@ import type {
   SavedInsightType,
   TimelineResponse,
   WeeklyReflection,
+  DoctorQuestion,
+  QuestionStatus,
+  QuestionSourceType,
+  PrepSectionKey,
+  ConsultationPrep,
+  CareCompanionOverview,
 } from '../types/personalisation';
 
 const RAW_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/$/, '');
@@ -156,6 +162,77 @@ export const api = {
     }),
   getWeeklyReflection: (days: number = 7) =>
     apiRequest<WeeklyReflection>(`/journey/reflection?days=${days}`),
+
+  // Phase 4: Care Companion, Questions for Doctor & Consultation Prep
+  getCareCompanionOverview: () =>
+    apiRequest<CareCompanionOverview>('/care-companion/overview'),
+  listDoctorQuestions: (params?: { status?: QuestionStatus; category?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.category) qs.set('category', params.category);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiRequest<DoctorQuestion[]>(`/care-companion/questions${suffix}`);
+  },
+  createDoctorQuestion: (data: {
+    title: string;
+    description?: string | null;
+    category?: string | null;
+    source_type?: QuestionSourceType;
+    source_ref_id?: string | null;
+    journal_entry_id?: string | null;
+    appointment_id?: string | null;
+  }) =>
+    apiRequest<DoctorQuestion>('/care-companion/questions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateDoctorQuestion: (
+    questionId: string,
+    data: {
+      title?: string;
+      description?: string | null;
+      category?: string | null;
+      status?: QuestionStatus;
+      appointment_id?: string | null;
+    }
+  ) =>
+    apiRequest<DoctorQuestion>(`/care-companion/questions/${questionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteDoctorQuestion: (questionId: string) =>
+    apiRequest<{ success: boolean; id: string }>(`/care-companion/questions/${questionId}`, {
+      method: 'DELETE',
+    }),
+  previewConsultationPrep: (data: {
+    appointment_id?: string | null;
+    reporting_period_days: 7 | 30 | 60 | 90;
+    included_sections: PrepSectionKey[];
+    selected_question_ids: string[];
+    selected_journal_ids: string[];
+  }) =>
+    apiRequest<ConsultationPrep['report_payload']>('/care-companion/prep/preview', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  listConsultationPreps: () =>
+    apiRequest<ConsultationPrep[]>('/care-companion/prep'),
+  saveConsultationPrep: (data: {
+    appointment_id?: string | null;
+    reporting_period_days: 7 | 30 | 60 | 90;
+    included_sections: PrepSectionKey[];
+    selected_question_ids: string[];
+    selected_journal_ids: string[];
+  }) =>
+    apiRequest<ConsultationPrep>('/care-companion/prep', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  shareConsultationPrep: (prepId: string, confirm_share: boolean) =>
+    apiRequest<ConsultationPrep>(`/care-companion/prep/${prepId}/share`, {
+      method: 'POST',
+      body: JSON.stringify({ confirm_share }),
+    }),
 
   // Doctor
   getDoctorProfile: () => apiRequest<any>('/doctors/profile'),

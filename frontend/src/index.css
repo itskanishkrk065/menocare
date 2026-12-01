@@ -47,12 +47,104 @@
     --ab-rev-a: #5B6F54;
     --ab-rev-b: #7A9B96;
   }
+
+  /* Phase 5: Dark Mode (warm charcoal, accessible contrast) */
+  html[data-theme="dark"] {
+    --background: #1A1D1B;
+    --foreground: #F1EFE9;
+    --card: #232725;
+    --card-foreground: #F1EFE9;
+    --popover: #232725;
+    --popover-foreground: #F1EFE9;
+    --muted: #2B302D;
+    --muted-foreground: #B8B7AF;
+    --border: #383F3B;
+    --input: #232725;
+
+    --page-bg: #1A1D1B;
+    --card-bg: #232725;
+    --card-border: #383F3B;
+    --text-primary: #F1EFE9;
+    --text-secondary: #B8B7AF;
+    --primary: #78A684;
+    --ring: #78A684;
+  }
+
+  /* Phase 5: Accessible Accent Palettes */
+  html[data-accent="sage"] {
+    --primary: #4A5F43;
+    --ring: #5B6F54;
+  }
+  html[data-theme="dark"][data-accent="sage"] {
+    --primary: #78A684;
+    --ring: #78A684;
+  }
+
+  html[data-accent="lavender"] {
+    --primary: #5D4E82;
+    --ring: #6E5E96;
+  }
+  html[data-theme="dark"][data-accent="lavender"] {
+    --primary: #A89AD0;
+    --ring: #A89AD0;
+  }
+
+  html[data-accent="teal"] {
+    --primary: #2D6673;
+    --ring: #387A88;
+  }
+  html[data-theme="dark"][data-accent="teal"] {
+    --primary: #6CB0BE;
+    --ring: #6CB0BE;
+  }
+
+  html[data-accent="terracotta"] {
+    --primary: #9C4F3B;
+    --ring: #B25E48;
+  }
+  html[data-theme="dark"][data-accent="terracotta"] {
+    --primary: #E08F79;
+    --ring: #E08F79;
+  }
+
+  /* Phase 5: Controlled Typography Scaling */
+  html[data-text-scale="standard"] {
+    font-size: 100%;
+  }
+  html[data-text-scale="large"] {
+    font-size: 112.5%;
+  }
+  html[data-text-scale="xlarge"] {
+    font-size: 125%;
+  }
+
+  /* Phase 5: Display Density */
+  html[data-density="compact"] main,
+  html[data-density="compact"] .space-y-6 {
+    --tw-space-y-reverse: 0;
+  }
+  html[data-density="compact"] .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+  }
+  html[data-density="compact"] .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.75rem;
+  }
+
+  /* Phase 5: Reduced Motion */
+  html[data-motion="reduced"] *,
+  html[data-motion="reduced"] *::before,
+  html[data-motion="reduced"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 body {
   margin: 0;
-  background-color: #F5F1E9;
-  color: #2E2924;
+  background-color: var(--page-bg, #F5F1E9);
+  color: var(--text-primary, #2E2924);
   font-family: 'Figtree', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;

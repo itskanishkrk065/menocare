@@ -305,6 +305,13 @@ SECONDARY_SECTION_KEYS: List[SecondarySectionKey] = [
 ]
 
 
+AppearanceMode = Literal["light", "dark", "system"]
+AccentPalette = Literal["sage", "lavender", "teal", "terracotta"]
+TextScale = Literal["standard", "large", "xlarge"]
+DisplayDensity = Literal["comfortable", "compact"]
+MotionPreference = Literal["standard", "reduced"]
+
+
 class PersonalisationPreferencesUpdate(BaseModel):
     preferred_display_name: Optional[str] = Field(default=None, max_length=80)
     health_priorities: Optional[List[HealthPriorityCode]] = None
@@ -313,7 +320,32 @@ class PersonalisationPreferencesUpdate(BaseModel):
     dashboard_section_order: Optional[List[DashboardSectionKey]] = None
     hidden_secondary_sections: Optional[List[SecondarySectionKey]] = None
     weekly_reflections_enabled: Optional[bool] = None
+    # Phase 4 reminder & personal med notes
+    reminder_appointments_enabled: Optional[bool] = None
+    reminder_medication_time: Optional[str] = Field(default=None, max_length=8)
+    reminder_checkin_enabled: Optional[bool] = None
+    medication_personal_notes: Optional[str] = Field(default=None, max_length=2000)
+    # Phase 5 visual & accessibility preferences
+    appearance_mode: Optional[AppearanceMode] = None
+    accent_palette: Optional[AccentPalette] = None
+    text_scale: Optional[TextScale] = None
+    display_density: Optional[DisplayDensity] = None
+    motion_preference: Optional[MotionPreference] = None
     language: Optional[Literal["en"]] = None
+
+    @field_validator("reminder_medication_time")
+    @classmethod
+    def validate_reminder_time(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        cleaned = v.strip()
+        parts = cleaned.split(":")
+        if len(parts) != 2 or not all(p.isdigit() for p in parts):
+            raise ValueError("Reminder time must be HH:MM.")
+        hh, mm = int(parts[0]), int(parts[1])
+        if hh < 0 or hh > 23 or mm < 0 or mm > 59:
+            raise ValueError("Reminder time must be a valid 24-hour time.")
+        return f"{hh:02d}:{mm:02d}"
 
     @field_validator("preferred_display_name")
     @classmethod
@@ -368,6 +400,15 @@ class PersonalisationProfileResponse(BaseModel):
     )
     hidden_secondary_sections: List[SecondarySectionKey] = Field(default_factory=list)
     weekly_reflections_enabled: bool = True
+    reminder_appointments_enabled: bool = True
+    reminder_medication_time: Optional[str] = None
+    reminder_checkin_enabled: bool = False
+    medication_personal_notes: Optional[str] = None
+    appearance_mode: AppearanceMode = "light"
+    accent_palette: AccentPalette = "sage"
+    text_scale: TextScale = "standard"
+    display_density: DisplayDensity = "comfortable"
+    motion_preference: MotionPreference = "standard"
     language: Literal["en"] = "en"
     updated_at: Optional[datetime] = None
 
@@ -578,3 +619,117 @@ class WeeklyReflectionResponse(BaseModel):
     priority_notes: List[str] = Field(default_factory=list)
     questions_for_doctor: List[str] = Field(default_factory=list)
     data_caveat: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 4: Care Companion — Questions for Doctor & Consultation Prep
+# ---------------------------------------------------------------------------
+
+QuestionStatus = Literal["unanswered", "discussed", "archived"]
+QuestionSourceType = Literal["manual", "observation", "insight", "journal", "trend", "goal"]
+
+PREP_SECTION_KEYS = Literal[
+    "patient_context",
+    "health_concerns",
+    "symptom_history",
+    "medications",
+    "cycle_history",
+    "saved_observations",
+    "questions",
+    "personal_notes",
+]
+
+
+class DoctorQuestionCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    category: Optional[str] = Field(default=None, max_length=64)
+    source_type: QuestionSourceType = "manual"
+    source_ref_id: Optional[str] = Field(default=None, max_length=128)
+    journal_entry_id: Optional[str] = None
+    appointment_id: Optional[str] = None
+
+    @field_validator("title")
+    @classmethod
+    def clean_q_title(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Question title cannot be empty.")
+        return cleaned
+
+
+class DoctorQuestionUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    category: Optional[str] = Field(default=None, max_length=64)
+    status: Optional[QuestionStatus] = None
+    appointment_id: Optional[str] = None
+
+    @field_validator("title")
+    @classmethod
+    def clean_q_opt_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Question title cannot be empty.")
+        return cleaned
+
+
+class DoctorQuestionResponse(BaseModel):
+    id: str
+    title: str
+    description: Optional[str] = None
+    category: Optional[str] = None
+    status: QuestionStatus
+    source_type: QuestionSourceType
+    source_ref_id: Optional[str] = None
+    journal_entry_id: Optional[str] = None
+    appointment_id: Optional[str] = None
+    discussed_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ConsultationPrepPreviewRequest(BaseModel):
+    appointment_id: Optional[str] = None
+    reporting_period_days: Literal[7, 30, 60, 90] = 30
+    included_sections: List[PREP_SECTION_KEYS] = Field(
+        default_factory=lambda: [
+            "patient_context",
+            "health_concerns",
+            "symptom_history",
+            "medications",
+            "cycle_history",
+            "saved_observations",
+            "questions",
+        ]
+    )
+    selected_question_ids: List[str] = Field(default_factory=list)
+    selected_journal_ids: List[str] = Field(default_factory=list)
+
+
+class ConsultationPrepSaveRequest(ConsultationPrepPreviewRequest):
+    pass
+
+
+class ConsultationPrepShareRequest(BaseModel):
+    confirm_share: bool = False
+
+
+class ConsultationPrepResponse(BaseModel):
+    id: str
+    appointment_id: Optional[str] = None
+    reporting_period_days: int
+    included_sections: List[str]
+    selected_question_ids: List[str]
+    selected_journal_ids: List[str]
+    report_payload: Dict[str, Any]
+    shared_with_doctor: bool
+    shared_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

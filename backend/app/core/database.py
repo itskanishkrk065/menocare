@@ -56,6 +56,15 @@ async def ensure_schema_migrations(conn) -> None:
     statements = (
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN hidden_secondary_sections JSON DEFAULT '[]'",
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN weekly_reflections_enabled BOOLEAN DEFAULT true",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN reminder_appointments_enabled BOOLEAN DEFAULT true",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN reminder_medication_time VARCHAR(8)",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN reminder_checkin_enabled BOOLEAN DEFAULT false",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN medication_personal_notes TEXT",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN appearance_mode VARCHAR(16) DEFAULT 'light'",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN accent_palette VARCHAR(16) DEFAULT 'sage'",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN text_scale VARCHAR(16) DEFAULT 'standard'",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN display_density VARCHAR(16) DEFAULT 'comfortable'",
+        "ALTER TABLE patient_personalisation_profiles ADD COLUMN motion_preference VARCHAR(16) DEFAULT 'standard'",
     )
     if is_pg:
         statements = tuple(

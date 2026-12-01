@@ -23,6 +23,7 @@ from backend.app.models import (
     PatientPersonalisationProfile,
     PatientJournalEntry,
     PatientMilestone,
+    PatientConsultationPrep,
 )
 from backend.app.analytics.overview_summary import build_patient_overview_payload
 from backend.app.schemas import (
@@ -420,6 +421,32 @@ async def build_patient_timeline(
                     source_label="Generated health report",
                     record_id=rep.id,
                     link_tab="telehealth",
+                    priority_tags=[],
+                )
+            )
+
+        prep_res = await db.execute(
+            select(PatientConsultationPrep).where(PatientConsultationPrep.patient_id == patient_id)
+        )
+        for prep in prep_res.scalars().all():
+            p_date = prep.created_at.date()
+            if not _in_range(p_date):
+                continue
+            events.append(
+                TimelineEventItem(
+                    id=f"prep:{prep.id}",
+                    event_date=p_date,
+                    event_timestamp=prep.created_at,
+                    title="Consultation preparation saved",
+                    description=(
+                        f"{prep.reporting_period_days}-day prep report"
+                        f"{' · Shared with doctor' if prep.shared_with_doctor else ' · Private draft'}."
+                    ),
+                    category="appointments",
+                    source_type="patient_recorded",
+                    source_label="Care Companion prep",
+                    record_id=prep.id,
+                    link_tab="care_companion",
                     priority_tags=[],
                 )
             )

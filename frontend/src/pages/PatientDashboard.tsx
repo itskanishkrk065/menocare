@@ -22,6 +22,7 @@ import {
   ChevronUp,
   Sparkles,
   User,
+  ClipboardList,
 } from 'lucide-react';
 import { api, clearAuthToken } from '../api/client';
 import type {
@@ -54,6 +55,7 @@ import {
 import { PatientInsightsView } from '../components/patient/PatientInsightsView';
 import { MyMenoCareView } from '../components/patient/MyMenoCareView';
 import { MyHealthJourneyView } from '../components/patient/MyHealthJourneyView';
+import { MyCareCompanionView } from '../components/patient/MyCareCompanionView';
 import { PriorityFocusStrip } from '../components/patient/PriorityFocusStrip';
 import type {
   PersonalisationProfile,
@@ -66,6 +68,7 @@ import {
   DEFAULT_DASHBOARD_SECTION_ORDER,
   SECONDARY_SECTION_KEYS,
 } from '../types/personalisation';
+import { applyVisualPreferences } from '../utils/themeManager';
 import {
   type InsightStatus,
   type StoredInsightState,
@@ -116,6 +119,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     | 'insights'
     | 'my_menocare'
     | 'journey'
+    | 'care_companion'
   >('overview');
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'labs'>('visits');
@@ -129,9 +133,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   );
   const [hiddenSecondarySections, setHiddenSecondarySections] = useState<SecondarySectionKey[]>([]);
   const [weeklyReflectionsEnabled, setWeeklyReflectionsEnabled] = useState<boolean>(true);
+  const [personalisationProfile, setPersonalisationProfile] = useState<PersonalisationProfile | null>(null);
   const personalisationLoadedRef = useRef(false);
 
   const applyPersonalisation = useCallback((p: PersonalisationProfile) => {
+    setPersonalisationProfile(p);
     setPreferredDisplayName(p.preferred_display_name || null);
     setHealthPriorities(p.health_priorities || []);
     setExplanationStyle(p.explanation_style || 'concise');
@@ -142,6 +148,13 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     );
     setHiddenSecondarySections(p.hidden_secondary_sections || []);
     setWeeklyReflectionsEnabled(p.weekly_reflections_enabled ?? true);
+    applyVisualPreferences({
+      appearance_mode: p.appearance_mode,
+      accent_palette: p.accent_palette,
+      text_scale: p.text_scale,
+      display_density: p.display_density,
+      motion_preference: p.motion_preference,
+    });
   }, []);
   const [selectedSymptomCode, setSelectedSymptomCode] = useState<string>('VM_HF');
 
@@ -514,6 +527,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'], badgeCount: 0 },
                 { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
                 { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
+                { id: 'care_companion', label: 'Care Companion', icon: ClipboardList, activeWhen: ['care_companion'], badgeCount: 0 },
                 { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
               ].map((tab) => {
                 const Icon = tab.icon;
@@ -587,6 +601,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 ? 'My MenoCare'
                 : activeTab === 'journey'
                 ? 'My Health Journey'
+                : activeTab === 'care_companion'
+                ? 'My Care Companion'
                 : 'Care & Labs'}
             </span>
           </div>
@@ -1273,6 +1289,24 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             onToggleReflections={(enabled) => {
               setWeeklyReflectionsEnabled(enabled);
               api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
+            }}
+          />
+        )}
+
+        {/* ============================================================ */}
+        {/* LEVEL 9: MY CARE COMPANION (PHASE 4)                         */}
+        {/* ============================================================ */}
+        {activeTab === 'care_companion' && (
+          <MyCareCompanionView
+            personalisation={personalisationProfile}
+            onPersonalisationUpdated={applyPersonalisation}
+            onOpenCareTeam={() => {
+              setCareTeamSubTab('visits');
+              setActiveTab('telehealth');
+            }}
+            onOpenMedications={() => {
+              setCareSubTab('medications');
+              setActiveTab('medications');
             }}
           />
         )}
