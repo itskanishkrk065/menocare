@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../types/patientOverview';
 import type { PersonalGoal, PersonalisationProfile } from '../types/personalisation';
+import type { ComponentAppearanceConfig } from './componentAppearance';
 
 export type DashboardComponentSize = 'S' | 'M' | 'L';
 export type DashboardComponentOrientation = 'horizontal' | 'vertical';
@@ -15,6 +16,7 @@ export interface DashboardComponentConfig {
   show_appointments?: boolean;
   show_insights?: boolean;
   show_questions?: boolean;
+  appearance?: Partial<ComponentAppearanceConfig>;
 }
 
 export interface DashboardLayoutItem {

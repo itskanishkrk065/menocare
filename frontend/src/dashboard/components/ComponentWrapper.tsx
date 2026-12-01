@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   GripVertical,
+  Palette,
+  Sparkles,
   Trash2,
   Settings,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import {
   buildAdaptiveDimensions,
   getFallbackDimensions,
 } from '../contentAdaptation';
+import { getAppearanceContainerStyle } from '../componentAppearance';
 
 interface ComponentWrapperProps {
   entry: DashboardRegistryEntry;
@@ -39,6 +42,7 @@ interface ComponentWrapperProps {
   onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
+  onOpenAppearance?: () => void;
   onResizeStart?: (e: React.PointerEvent, direction: ResizeDirection) => void;
   onKeyboardResize?: (dwUnits: number, dhUnits: number) => void;
   children: React.ReactNode;
@@ -134,6 +138,7 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
   onChangeOrientation,
   onRemove,
   onOpenSettings,
+  onOpenAppearance,
   onResizeStart,
   onKeyboardResize,
   children,
@@ -186,6 +191,12 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
     return getFallbackDimensions(item);
   }, [boxSize, customMinHeightPx, item]);
 
+  const appearanceStyle = useMemo(
+    () => getAppearanceContainerStyle(item.config?.appearance),
+    [item.config?.appearance]
+  );
+  const isHighlighted = Boolean(item.config?.appearance?.highlight);
+
   const stretchedChildren = (
     <AdaptiveDimensionsContext.Provider value={adaptiveDims}>
       <div
@@ -202,9 +213,18 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
     return (
       <div
         ref={hostRef}
-        className="w-full flex flex-col"
-        style={customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : undefined}
+        className="relative w-full flex flex-col"
+        style={{
+          ...appearanceStyle,
+          ...(customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : {}),
+        }}
       >
+        {isHighlighted && (
+          <span className="absolute -top-2.5 left-4 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[10px] font-semibold shadow-sm pointer-events-none">
+            <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+            <span>Highlighted</span>
+          </span>
+        )}
         {stretchedChildren}
       </div>
     );
@@ -249,7 +269,10 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
           ? 'ring-2 ring-[var(--primary)] shadow-warm-md'
           : 'ring-1 ring-[var(--primary)]/45 hover:ring-2 hover:ring-[var(--primary)]'
       } ${!isFirstFixed ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      style={customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : undefined}
+      style={{
+        ...appearanceStyle,
+        ...(customMinHeightPx ? { minHeight: `${customMinHeightPx}px` } : {}),
+      }}
       {...(!isFirstFixed ? dragHandleProps || {} : {})}
     >
       {/* Floating Edit Mode Toolbar */}
@@ -312,6 +335,22 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
             title="Toggle Horizontal (H) or Vertical (V) layout"
           >
             {(item.orientation || 'horizontal') === 'vertical' ? 'V' : 'H'}
+          </button>
+        )}
+
+        {onOpenAppearance && (
+          <button
+            type="button"
+            aria-label={`Style ${entry.name}`}
+            title="Customise highlight, border, radius & shadow"
+            onClick={onOpenAppearance}
+            className={`h-7 w-7 rounded-lg border flex items-center justify-center ${
+              isHighlighted
+                ? 'bg-[var(--accent-soft)] border-[var(--primary)] text-[var(--primary)]'
+                : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         )}
 

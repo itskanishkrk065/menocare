@@ -45,6 +45,7 @@ import { DASHBOARD_STRINGS } from './dashboardStrings';
 import { ComponentWrapper, getGridSpanClass } from './components/ComponentWrapper';
 import { ComponentLibraryPanel } from './components/ComponentLibraryPanel';
 import { ComponentSettingsModal } from './components/ComponentSettingsModal';
+import { ComponentAppearanceModal } from './components/ComponentAppearanceModal';
 import { DashboardPresetModal } from './components/DashboardPresetModal';
 import {
   getContextualPresentationNotices,
@@ -95,6 +96,7 @@ interface SortableCardProps {
   onChangeOrientation?: (orientation: DashboardComponentOrientation) => void;
   onRemove: () => void;
   onOpenSettings: () => void;
+  onOpenAppearance?: () => void;
   onResizeStart?: (e: React.PointerEvent, direction: ResizeDirection) => void;
   onKeyboardResize?: (dwUnits: number, dhUnits: number) => void;
 }
@@ -116,6 +118,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   onChangeOrientation,
   onRemove,
   onOpenSettings,
+  onOpenAppearance,
   onResizeStart,
   onKeyboardResize,
 }) => {
@@ -163,6 +166,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
         onChangeOrientation={onChangeOrientation}
         onRemove={onRemove}
         onOpenSettings={onOpenSettings}
+        onOpenAppearance={onOpenAppearance}
         onResizeStart={onResizeStart}
         onKeyboardResize={onKeyboardResize}
       >
@@ -205,6 +209,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
   const [isPresetOpen, setIsPresetOpen] = useState(false);
   const [settingsItemId, setSettingsItemId] = useState<string | null>(null);
+  const [appearanceItemId, setAppearanceItemId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -1335,6 +1340,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                           }));
                         }}
                         onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                        onOpenAppearance={() => setAppearanceItemId(item.instance_id)}
                       >
                         {entry.render(ctx, item, item.view)}
                       </ComponentWrapper>
@@ -1438,6 +1444,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         }));
                       }}
                       onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                      onOpenAppearance={() => setAppearanceItemId(item.instance_id)}
                     />
                   );
               })}
@@ -1445,6 +1452,31 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           </SortableContext>
         </DndContext>
       )}
+
+      {(() => {
+        const appItem = draft.items.find((i) => i.instance_id === appearanceItemId) || null;
+        const appEntry = appItem ? DASHBOARD_COMPONENT_REGISTRY[appItem.component_id] : null;
+        return (
+          <ComponentAppearanceModal
+            isOpen={Boolean(appItem && appEntry)}
+            componentTitle={appEntry?.name || 'Component'}
+            initialAppearance={appItem?.config?.appearance}
+            onClose={() => setAppearanceItemId(null)}
+            onApply={(nextAppearance) => {
+              if (!appItem) return;
+              commitDraft((prev) => ({
+                ...prev,
+                items: prev.items.map((it) =>
+                  it.instance_id === appItem.instance_id
+                    ? { ...it, config: { ...it.config, appearance: nextAppearance } }
+                    : it
+                ),
+              }));
+              setAppearanceItemId(null);
+            }}
+          />
+        );
+      })()}
 
       <ComponentLibraryPanel
         isOpen={isLibraryOpen}

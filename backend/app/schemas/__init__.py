@@ -563,6 +563,21 @@ class DashboardLayoutItem(BaseModel):
                 raise ValueError(f"Config '{k}' must be a boolean.")
             if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
                 raise ValueError("Invalid symptom_code.")
+            if k == "appearance" and val is not None:
+                if not isinstance(val, dict):
+                    raise ValueError("Invalid appearance config.")
+                if "borderWidth" in val and val["borderWidth"] not in ("none", "thin", "medium", "thick"):
+                    raise ValueError("Invalid appearance borderWidth.")
+                if "borderStyle" in val and val["borderStyle"] not in ("solid", "dashed", "dotted"):
+                    raise ValueError("Invalid appearance borderStyle.")
+                if "borderColorMode" in val and val["borderColorMode"] not in ("default", "accent", "secondary", "custom"):
+                    raise ValueError("Invalid appearance borderColorMode.")
+                if "cornerRadius" in val and val["cornerRadius"] not in ("sm", "md", "lg", "xl"):
+                    raise ValueError("Invalid appearance cornerRadius.")
+                if "shadow" in val and val["shadow"] not in ("none", "subtle", "prominent"):
+                    raise ValueError("Invalid appearance shadow.")
+                if "emphasis" in val and val["emphasis"] not in ("subtle", "standard", "prominent"):
+                    raise ValueError("Invalid appearance emphasis.")
             cleaned[k] = val
         return cleaned
 
@@ -722,6 +737,21 @@ class DashboardLayoutItem(BaseModel):
                 raise ValueError(f"Config '{k}' must be a boolean.")
             if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
                 raise ValueError("Invalid symptom_code.")
+            if k == "appearance" and val is not None:
+                if not isinstance(val, dict):
+                    raise ValueError("Invalid appearance config.")
+                if "borderWidth" in val and val["borderWidth"] not in ("none", "thin", "medium", "thick"):
+                    raise ValueError("Invalid appearance borderWidth.")
+                if "borderStyle" in val and val["borderStyle"] not in ("solid", "dashed", "dotted"):
+                    raise ValueError("Invalid appearance borderStyle.")
+                if "borderColorMode" in val and val["borderColorMode"] not in ("default", "accent", "secondary", "custom"):
+                    raise ValueError("Invalid appearance borderColorMode.")
+                if "cornerRadius" in val and val["cornerRadius"] not in ("sm", "md", "lg", "xl"):
+                    raise ValueError("Invalid appearance cornerRadius.")
+                if "shadow" in val and val["shadow"] not in ("none", "subtle", "prominent"):
+                    raise ValueError("Invalid appearance shadow.")
+                if "emphasis" in val and val["emphasis"] not in ("subtle", "standard", "prominent"):
+                    raise ValueError("Invalid appearance emphasis.")
             cleaned[k] = val
         return cleaned
 
@@ -876,6 +906,21 @@ class DashboardLayoutItem(BaseModel):
                 raise ValueError(f"Config '{k}' must be a boolean.")
             if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
                 raise ValueError("Invalid symptom_code.")
+            if k == "appearance" and val is not None:
+                if not isinstance(val, dict):
+                    raise ValueError("Invalid appearance config.")
+                if "borderWidth" in val and val["borderWidth"] not in ("none", "thin", "medium", "thick"):
+                    raise ValueError("Invalid appearance borderWidth.")
+                if "borderStyle" in val and val["borderStyle"] not in ("solid", "dashed", "dotted"):
+                    raise ValueError("Invalid appearance borderStyle.")
+                if "borderColorMode" in val and val["borderColorMode"] not in ("default", "accent", "secondary", "custom"):
+                    raise ValueError("Invalid appearance borderColorMode.")
+                if "cornerRadius" in val and val["cornerRadius"] not in ("sm", "md", "lg", "xl"):
+                    raise ValueError("Invalid appearance cornerRadius.")
+                if "shadow" in val and val["shadow"] not in ("none", "subtle", "prominent"):
+                    raise ValueError("Invalid appearance shadow.")
+                if "emphasis" in val and val["emphasis"] not in ("subtle", "standard", "prominent"):
+                    raise ValueError("Invalid appearance emphasis.")
             cleaned[k] = val
         return cleaned
 
@@ -1115,6 +1160,21 @@ class DashboardLayoutItem(BaseModel):
                 raise ValueError(f"Config '{k}' must be a boolean.")
             if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
                 raise ValueError("Invalid symptom_code.")
+            if k == "appearance" and val is not None:
+                if not isinstance(val, dict):
+                    raise ValueError("Invalid appearance config.")
+                if "borderWidth" in val and val["borderWidth"] not in ("none", "thin", "medium", "thick"):
+                    raise ValueError("Invalid appearance borderWidth.")
+                if "borderStyle" in val and val["borderStyle"] not in ("solid", "dashed", "dotted"):
+                    raise ValueError("Invalid appearance borderStyle.")
+                if "borderColorMode" in val and val["borderColorMode"] not in ("default", "accent", "secondary", "custom"):
+                    raise ValueError("Invalid appearance borderColorMode.")
+                if "cornerRadius" in val and val["cornerRadius"] not in ("sm", "md", "lg", "xl"):
+                    raise ValueError("Invalid appearance cornerRadius.")
+                if "shadow" in val and val["shadow"] not in ("none", "subtle", "prominent"):
+                    raise ValueError("Invalid appearance shadow.")
+                if "emphasis" in val and val["emphasis"] not in ("subtle", "standard", "prominent"):
+                    raise ValueError("Invalid appearance emphasis.")
             cleaned[k] = val
         return cleaned
 
@@ -1430,6 +1490,7 @@ ALLOWED_CONFIG_KEYS = {
     "show_appointments",
     "show_insights",
     "show_questions",
+    "appearance",
 }
 
 
@@ -1468,6 +1529,21 @@ class DashboardLayoutItem(BaseModel):
                 raise ValueError(f"Config '{k}' must be a boolean.")
             if k == "symptom_code" and val is not None and (not isinstance(val, str) or len(val) > 32):
                 raise ValueError("Invalid symptom_code.")
+            if k == "appearance" and val is not None:
+                if not isinstance(val, dict):
+                    raise ValueError("Invalid appearance config.")
+                if "borderWidth" in val and val["borderWidth"] not in ("none", "thin", "medium", "thick"):
+                    raise ValueError("Invalid appearance borderWidth.")
+                if "borderStyle" in val and val["borderStyle"] not in ("solid", "dashed", "dotted"):
+                    raise ValueError("Invalid appearance borderStyle.")
+                if "borderColorMode" in val and val["borderColorMode"] not in ("default", "accent", "secondary", "custom"):
+                    raise ValueError("Invalid appearance borderColorMode.")
+                if "cornerRadius" in val and val["cornerRadius"] not in ("sm", "md", "lg", "xl"):
+                    raise ValueError("Invalid appearance cornerRadius.")
+                if "shadow" in val and val["shadow"] not in ("none", "subtle", "prominent"):
+                    raise ValueError("Invalid appearance shadow.")
+                if "emphasis" in val and val["emphasis"] not in ("subtle", "standard", "prominent"):
+                    raise ValueError("Invalid appearance emphasis.")
             cleaned[k] = val
         return cleaned
 

@@ -24,10 +24,12 @@ import {
   EyeOff,
   GripVertical,
   LayoutGrid,
+  Palette,
   Plus,
   Redo2,
   RotateCcw,
   Save,
+  Sparkles,
   Trash2,
   Undo2,
   X,
@@ -41,6 +43,8 @@ import {
 } from '../pageRegistry';
 import { getColSpanClassForUnits, heightUnitsToPx, pxToHeightUnits } from '../resizeConfig';
 import { AdaptiveDimensionsContext, buildAdaptiveDimensions } from '../contentAdaptation';
+import { getAppearanceContainerStyle } from '../componentAppearance';
+import { ComponentAppearanceModal } from './ComponentAppearanceModal';
 
 interface PageSectionEditorProps {
   pageId: string;
@@ -60,6 +64,7 @@ const SortablePageSection: React.FC<{
   onRemove: () => void;
   onChangeWidth: (units: number) => void;
   onResizeHeight: (heightUnits: number) => void;
+  onOpenAppearance: () => void;
   children: React.ReactNode;
 }> = ({
   item,
@@ -72,6 +77,7 @@ const SortablePageSection: React.FC<{
   onRemove,
   onChangeWidth,
   onResizeHeight,
+  onOpenAppearance,
   children,
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -150,6 +156,12 @@ const SortablePageSection: React.FC<{
     hostRef.current = el;
   };
 
+  const appearanceStyle = useMemo(
+    () => getAppearanceContainerStyle(item.config?.appearance),
+    [item.config?.appearance]
+  );
+  const isHighlighted = Boolean(item.config?.appearance?.highlight);
+
   return (
     <div
       ref={setMergedRef}
@@ -164,10 +176,17 @@ const SortablePageSection: React.FC<{
     >
       <AdaptiveDimensionsContext.Provider value={adaptive}>
         <div
+          style={appearanceStyle}
           className={`relative flex-1 flex flex-col [&>*]:flex-1 rounded-2xl ${
             editMode ? 'ring-1 ring-[var(--primary)]/50 hover:ring-2 hover:ring-[var(--primary)]' : ''
           }`}
         >
+          {isHighlighted && (
+            <span className="absolute -top-2.5 left-4 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[10px] font-semibold shadow-sm pointer-events-none">
+              <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+              <span>Highlighted</span>
+            </span>
+          )}
           {editMode && (
             <div className="absolute top-2 right-2 z-20 flex items-center gap-1 rounded-xl bg-[var(--card-bg)]/95 backdrop-blur-sm border border-[var(--card-border)] px-2 py-1 shadow-sm">
               <button
@@ -230,6 +249,19 @@ const SortablePageSection: React.FC<{
                   )}
                   <button
                     type="button"
+                    onClick={onOpenAppearance}
+                    aria-label={`Style ${def.title}`}
+                    title="Customise highlight, border, radius & shadow"
+                    className={`h-6 w-6 rounded-lg border flex items-center justify-center ${
+                      isHighlighted
+                        ? 'bg-[var(--accent-soft)] border-[var(--primary)] text-[var(--primary)]'
+                        : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={onHide}
                     aria-label={`Hide ${def.title}`}
                     title="Hide section (can be restored anytime)"
@@ -286,6 +318,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
   const [editMode, setEditMode] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [appearanceItemId, setAppearanceItemId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -605,6 +638,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                       )
                     )
                   }
+                  onOpenAppearance={() => setAppearanceItemId(item.instance_id)}
                 >
                   {renderComponent(item)}
                 </SortablePageSection>
@@ -613,6 +647,30 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
           </div>
         </SortableContext>
       </DndContext>
+
+      {(() => {
+        const appItem = draftItems.find((i) => i.instance_id === appearanceItemId) || null;
+        const appDef = appItem ? defMap.get(appItem.component_id) : null;
+        return (
+          <ComponentAppearanceModal
+            isOpen={Boolean(appItem && appDef)}
+            componentTitle={appDef?.title || 'Section'}
+            initialAppearance={appItem?.config?.appearance}
+            onClose={() => setAppearanceItemId(null)}
+            onApply={(nextAppearance) => {
+              if (!appItem) return;
+              commitDraft((prev) =>
+                prev.map((p) =>
+                  p.instance_id === appItem.instance_id
+                    ? { ...p, config: { ...p.config, appearance: nextAppearance } }
+                    : p
+                )
+              );
+              setAppearanceItemId(null);
+            }}
+          />
+        );
+      })()}
 
       {/* Page-Specific Component Library Modal */}
       {libraryOpen && (
