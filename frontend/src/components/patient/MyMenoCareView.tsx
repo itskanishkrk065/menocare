@@ -322,7 +322,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       <div
         className="rounded-2xl p-5 border border-[var(--card-border)] flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{
-          background: 'linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%)',
+          background: 'var(--status-improving-bg)',
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >

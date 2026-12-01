@@ -11,30 +11,30 @@ export const OVERVIEW_COLORS = {
   textSecondary: 'var(--text-secondary, #5C5C57)',
   primary: 'var(--primary, #4A5F43)',
 
-  sageFill: '#E4EFE6',
-  sageStrong: '#5E8F6B',
-  sageText: '#264A30',
+  sageFill: 'var(--sage-fill, #E4EFE6)',
+  sageStrong: 'var(--sage-strong, #5E8F6B)',
+  sageText: 'var(--sage-text, #264A30)',
 
-  blushFill: '#F8DDD6',
-  blushStrong: '#D98C7A',
-  blushText: '#6E3528',
+  blushFill: 'var(--blush-fill, #F8DDD6)',
+  blushStrong: 'var(--blush-strong, #D98C7A)',
+  blushText: 'var(--blush-text, #6E3528)',
 
-  lavenderFill: '#E6DFF2',
-  lavenderStrong: '#8E7FB8',
-  lavenderText: '#463A66',
+  lavenderFill: 'var(--lavender-fill, #E6DFF2)',
+  lavenderStrong: 'var(--lavender-strong, #8E7FB8)',
+  lavenderText: 'var(--lavender-text, #463A66)',
 
-  butterFill: '#F9ECC9',
-  butterStrong: '#E0B04F',
-  butterText: '#634A12',
+  butterFill: 'var(--butter-fill, #F9ECC9)',
+  butterStrong: 'var(--butter-strong, #E0B04F)',
+  butterText: 'var(--butter-text, #634A12)',
 
-  powderBlueFill: '#DAE9F1',
-  powderBlueStrong: '#6FA3BF',
-  powderBlueText: '#295066',
+  powderBlueFill: 'var(--powder-blue-fill, #DAE9F1)',
+  powderBlueStrong: 'var(--powder-blue-strong, #6FA3BF)',
+  powderBlueText: 'var(--powder-blue-text, #295066)',
 
-  peachFill: '#FCEFE2',
-  peachAccent: '#E8A778',
+  peachFill: 'var(--peach-fill, #FCEFE2)',
+  peachAccent: 'var(--peach-accent, #E8A778)',
 
-  sandFill: '#F1EADD',
+  sandFill: 'var(--sand-fill, #F1EADD)',
 } as const;
 
 export const SYMPTOM_GROUP_COLORS: Record<

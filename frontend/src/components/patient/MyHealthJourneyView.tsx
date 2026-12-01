@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
+import { EMPTY_STATES, FEEDBACK_COPY } from '../../utils/microcopy';
 import type {
   JournalEntry,
   Milestone,
@@ -65,11 +66,40 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [journalSearch, setJournalSearch] = useState('');
   const [journalCategory, setJournalCategory] = useState('');
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteBody, setNoteBody] = useState('');
+  const [noteTitle, setNoteTitle] = useState(() => {
+    try {
+      const raw = localStorage.getItem('menocare_journal_draft_v1');
+      return raw ? JSON.parse(raw).title || '' : '';
+    } catch {
+      return '';
+    }
+  });
+  const [noteBody, setNoteBody] = useState(() => {
+    try {
+      const raw = localStorage.getItem('menocare_journal_draft_v1');
+      return raw ? JSON.parse(raw).body || '' : '';
+    } catch {
+      return '';
+    }
+  });
   const [noteDate, setNoteDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [noteCategory, setNoteCategory] = useState('');
   const [noteSavedMsg, setNoteSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      if (noteTitle || noteBody) {
+        localStorage.setItem(
+          'menocare_journal_draft_v1',
+          JSON.stringify({ title: noteTitle, body: noteBody })
+        );
+      } else {
+        localStorage.removeItem('menocare_journal_draft_v1');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [noteTitle, noteBody]);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editNoteTitle, setEditNoteTitle] = useState('');
   const [editNoteBody, setEditNoteBody] = useState('');
@@ -172,7 +202,12 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
       setNoteTitle('');
       setNoteBody('');
       setNoteCategory('');
-      setNoteSavedMsg('Note saved');
+      try {
+        localStorage.removeItem('menocare_journal_draft_v1');
+      } catch {
+        // ignore
+      }
+      setNoteSavedMsg(FEEDBACK_COPY.noteSaved);
       setTimeout(() => setNoteSavedMsg(null), 2500);
     } catch {
       // ignore
@@ -227,7 +262,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
       <div
         className="rounded-2xl p-5 border border-[var(--card-border)] flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{
-          background: 'linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%)',
+          background: 'var(--status-improving-bg)',
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
@@ -321,7 +356,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
           {timelineItems.length === 0 && !timelineLoading ? (
             <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
-              Your health journey will take shape as you use MenoCare.
+              {EMPTY_STATES.journey}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -526,7 +561,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
             {journalEntries.length === 0 ? (
               <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
-                Your personal notes will be kept here so you can revisit them whenever you need.
+                {EMPTY_STATES.journal}
               </div>
             ) : (
               <div className="space-y-3">
@@ -683,7 +718,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
           {savedInsights.length === 0 ? (
             <div className="p-6 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
-              Save an observation or resource to find it here later.
+              {EMPTY_STATES.savedInsights}
             </div>
           ) : (
             <div className="space-y-3">

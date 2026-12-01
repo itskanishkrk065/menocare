@@ -70,6 +70,14 @@ import {
 } from '../types/personalisation';
 import { applyVisualPreferences } from '../utils/themeManager';
 import {
+  getContextualGreeting,
+  getSecondaryGreeting,
+  pickCheckInAcknowledgement,
+  buildReturnContextMessage,
+  getUnseenMilestone,
+  markMilestoneSeen,
+} from '../utils/microcopy';
+import {
   type InsightStatus,
   type StoredInsightState,
   type CollapsePrefs,
@@ -183,6 +191,13 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   // Quick Flash feedback toast
   const [quickFlashCount, setQuickFlashCount] = useState<number>(0);
   const [quickFlashToast, setQuickFlashToast] = useState<string | null>(null);
+  const [checkInAck, setCheckInAck] = useState<string | null>(null);
+  const [milestoneNotice, setMilestoneNotice] = useState<{
+    milestone_key: string;
+    title: string;
+    description: string;
+  } | null>(null);
+  const [unansweredQuestionsCount, setUnansweredQuestionsCount] = useState<number>(0);
 
   const storageUserId = String(user?.id || profile?.id || 'default');
   const [collapsePrefs, setCollapsePrefs] = useState<CollapsePrefs>(() =>
@@ -403,7 +418,20 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
       .catch(() => {
         // Ignore if personalisation endpoint is unavailable
       });
-  }, [applyPersonalisation]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    api
+      .listMilestones()
+      .then((ms) => {
+        const unseen = getUnseenMilestone(storageUserId, ms);
+        if (unseen) setMilestoneNotice(unseen);
+      })
+      .catch(() => {});
+
+    api
+      .getCareCompanionOverview()
+      .then((cc) => setUnansweredQuestionsCount(cc.unanswered_questions_count || 0))
+      .catch(() => {});
+  }, [applyPersonalisation, storageUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectDays = useCallback((days: ReportingPeriodDays) => {
     setSelectedDays(days);
@@ -496,21 +524,48 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   }, [history, overview, quickFlashCount]);
 
   const displayName = (preferredDisplayName || profile?.full_name || user?.full_name || '').trim();
-
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  };
+  const greetingHeadline = getContextualGreeting(displayName);
+  const upcomingApptDate = useMemo(() => {
+    const upcoming = appointments.find(
+      (a) => a && (a.status === 'scheduled' || a.status === 'confirmed') && a.requested_date
+    );
+    return upcoming?.requested_date || null;
+  }, [appointments]);
+  const returnContextLine = useMemo(
+    () =>
+      buildReturnContextMessage({
+        latestRecordedDate: overview?.period.latest_recorded_date,
+        todayIso: overview?.period.end_date,
+        upcomingAppointmentDate: upcomingApptDate,
+        unansweredQuestionsCount,
+      }) || getSecondaryGreeting(hasCompletedCheckInToday),
+    [overview?.period.latest_recorded_date, overview?.period.end_date, upcomingApptDate, unansweredQuestionsCount, hasCompletedCheckInToday]
+  );
 
   return (
     <div className="w-full min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)] pb-28 md:pb-16">
-      {/* Toast Notification */}
+      {/* Toast Notifications */}
       {quickFlashToast && (
-        <div className="fixed top-20 right-6 z-50 bg-peach text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-warm-lg flex items-center space-x-2 border border-peach/50">
+        <div role="status" aria-live="polite" className="fixed top-20 right-6 z-50 bg-peach text-white font-medium text-xs px-4 py-2.5 rounded-xl shadow-warm-lg flex items-center space-x-2 border border-peach/50">
           <Flame className="w-4 h-4 text-white" />
           <span>{quickFlashToast}</span>
+        </div>
+      )}
+      {checkInAck && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 right-6 z-50 bg-[var(--card-bg)] text-[var(--text-primary)] font-medium text-xs px-4 py-3 rounded-xl shadow-warm-lg flex items-center gap-3 border border-[#78A684]"
+        >
+          <span>{checkInAck}</span>
+          <button
+            type="button"
+            onClick={() => setCheckInAck(null)}
+            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold"
+            aria-label="Dismiss acknowledgement"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -617,20 +672,22 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             <div
               className="rounded-2xl p-3.5 sm:p-4 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               style={{
-                background:
-                  'linear-gradient(135deg, rgba(248, 221, 214, 0.32) 0%, rgba(255, 253, 249, 0.96) 55%, rgba(228, 239, 230, 0.42) 100%)',
+                background: 'var(--greeting-bg)',
                 boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
               }}
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-baseline gap-2.5">
                   <h1 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
-                    {getGreeting()}{displayName ? `, ` : ''}{displayName && <span className="italic">{displayName}</span>}
+                    {greetingHeadline}
                   </h1>
                   <span className="text-xs text-[var(--text-secondary)]">
                     {translateStage(profile?.straw_stage || 'early_perimenopause', 'patient')}
                   </span>
                 </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {returnContextLine}
+                </p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
                   <span
@@ -707,7 +764,33 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             ) : overview ? (
               <div className="space-y-4">
-                {/* 2. Current Health Status (compact, visible above the fold at 1440x900) */}
+                {/* Subtle Milestone Acknowledgement (shown once per achieved milestone) */}
+            {milestoneNotice && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-2xl px-4 py-3 bg-[var(--card-bg)] border border-[#78A684]/50 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                  <span className="text-[var(--text-primary)]">
+                    <strong>{milestoneNotice.title}:</strong> {milestoneNotice.description}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markMilestoneSeen(storageUserId, milestoneNotice.milestone_key);
+                    setMilestoneNotice(null);
+                  }}
+                  className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* 2. Current Health Status (compact, visible above the fold at 1440x900) */}
                 <PatientOverviewHeader
                   overview={overview}
                   selectedDays={selectedDays}
@@ -1321,6 +1404,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           if (newAlerts && newAlerts.length > 0) {
             setAlerts((prev) => [...newAlerts, ...prev]);
           }
+          const msg = pickCheckInAcknowledgement();
+          setCheckInAck(msg);
+          setTimeout(() => setCheckInAck(null), 6500);
         }}
       />
       <MRSAssessmentModal

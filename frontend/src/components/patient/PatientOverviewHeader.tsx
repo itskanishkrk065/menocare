@@ -46,7 +46,7 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
           icon: TrendingDown,
           label: 'Easing',
           headline: 'You’re doing better',
-          cardBg: 'linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%)',
+          cardBg: 'var(--status-improving-bg, linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%))',
           pillBg: OVERVIEW_COLORS.cardBg,
           pillFg: OVERVIEW_COLORS.sageText,
           pillBorder: '#C7DFCD',

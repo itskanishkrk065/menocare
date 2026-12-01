@@ -38,6 +38,13 @@
     --peach-fill: #FCEFE2;
     --peach-accent: #E8A778;
     --sand-fill: #F1EADD;
+    --sage-text: #264A30;
+    --blush-text: #6E3528;
+    --lavender-text: #463A66;
+    --butter-text: #634A12;
+    --powder-blue-text: #295066;
+    --greeting-bg: linear-gradient(135deg, rgba(248, 221, 214, 0.32) 0%, rgba(255, 253, 249, 0.96) 55%, rgba(228, 239, 230, 0.42) 100%);
+    --status-improving-bg: linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%);
 
     /* Bento & custom chart variables */
     --color-foreground: #2E2924;
@@ -59,7 +66,7 @@
     --muted: #2B302D;
     --muted-foreground: #B8B7AF;
     --border: #383F3B;
-    --input: #232725;
+    --input: #2B302D;
 
     --page-bg: #1A1D1B;
     --card-bg: #232725;
@@ -68,6 +75,76 @@
     --text-secondary: #B8B7AF;
     --primary: #78A684;
     --ring: #78A684;
+
+    --sage-fill: #243429;
+    --sage-strong: #78A684;
+    --sage-text: #CBE4D1;
+    --blush-fill: #3A2723;
+    --blush-strong: #E09A89;
+    --blush-text: #F4CFC6;
+    --lavender-fill: #2D293A;
+    --lavender-strong: #A89AD0;
+    --lavender-text: #DCD4F0;
+    --butter-fill: #37301E;
+    --butter-strong: #E0B85C;
+    --butter-text: #F2DFB1;
+    --powder-blue-fill: #22313A;
+    --powder-blue-strong: #7FB3CE;
+    --powder-blue-text: #CDE2EE;
+    --peach-fill: #352920;
+    --peach-accent: #D99B6C;
+    --sand-fill: #2D2A24;
+    --greeting-bg: linear-gradient(135deg, rgba(58, 39, 35, 0.55) 0%, rgba(35, 39, 37, 0.98) 55%, rgba(36, 52, 41, 0.6) 100%);
+    --status-improving-bg: linear-gradient(135deg, #233328 0%, #232725 100%);
+    --color-foreground: #F1EFE9;
+    --color-muted-foreground: #B8B7AF;
+    --color-muted: #2B302D;
+  }
+
+  /* Ensure legacy Tailwind cream/ivory/charcoal utility classes adapt cleanly in Dark Mode */
+  html[data-theme="dark"] .bg-ivory,
+  html[data-theme="dark"] .bg-ivory\/85 {
+    background-color: #2B302D !important;
+  }
+  html[data-theme="dark"] .bg-cream,
+  html[data-theme="dark"] .bg-cream\/90,
+  html[data-theme="dark"] .bg-cream\/95 {
+    background-color: #232725 !important;
+  }
+  html[data-theme="dark"] .bg-oat-light,
+  html[data-theme="dark"] .hover\:bg-oat-light:hover {
+    background-color: #323834 !important;
+  }
+  html[data-theme="dark"] .bg-white {
+    background-color: #232725 !important;
+  }
+  html[data-theme="dark"] .text-charcoal {
+    color: #F1EFE9 !important;
+  }
+  html[data-theme="dark"] .text-charcoal-muted,
+  html[data-theme="dark"] .text-charcoal-light {
+    color: #B8B7AF !important;
+  }
+  html[data-theme="dark"] .border-\[\#E2DBD0\] {
+    border-color: #383F3B !important;
+  }
+  html[data-theme="dark"] .bg-sage-soft {
+    background-color: #243429 !important;
+  }
+  html[data-theme="dark"] .text-sage-dark {
+    color: #CBE4D1 !important;
+  }
+  html[data-theme="dark"] .bg-\[\#E4EFE6\] {
+    background-color: #243429 !important;
+  }
+  html[data-theme="dark"] .text-\[\#264A30\] {
+    color: #CBE4D1 !important;
+  }
+  html[data-theme="dark"] .border-\[\#C7DFCD\] {
+    border-color: #3E5B46 !important;
+  }
+  html[data-theme="dark"] ::placeholder {
+    color: #9A9990 !important;
   }
 
   /* Phase 5: Accessible Accent Palettes */

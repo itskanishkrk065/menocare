@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
+import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
 import type {
   CareCompanionOverview,
   DoctorQuestion,
@@ -137,7 +138,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
         qs.filter((q) => q.status === 'unanswered').map((q) => q.id)
       );
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Unable to load Care Companion data.');
+      setErrorMsg(toFriendlyErrorMessage(err, 'Unable to load Care Companion data.'));
     } finally {
       setLoading(false);
     }
@@ -246,7 +247,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
       });
       setSavedPreps((prev) => [saved, ...prev]);
       setPreviewPayload(saved.report_payload);
-      setShareFeedback('Preparation report saved privately to your Care Companion & Health Journey.');
+      setShareFeedback(FEEDBACK_COPY.prepReady);
       setTimeout(() => setShareFeedback(null), 4000);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not save preparation report.');
@@ -304,7 +305,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
       <div
         className="rounded-2xl p-5 border border-[var(--card-border)] flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{
-          background: 'linear-gradient(135deg, #E4EFE6 0%, #F4F8F2 100%)',
+          background: 'var(--status-improving-bg)',
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
@@ -612,7 +613,9 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
 
             {visibleQuestions.length === 0 ? (
               <div className="p-5 rounded-xl bg-ivory border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)] text-center">
-                No {questionTab} questions right now.
+                {questionTab === 'unanswered'
+                  ? EMPTY_STATES.doctorQuestions
+                  : `No ${questionTab} questions right now.`}
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -1000,7 +1003,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
             </div>
             {(overview?.active_medications || []).length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">
-                You haven&apos;t added medication information yet.
+                {EMPTY_STATES.medications}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
