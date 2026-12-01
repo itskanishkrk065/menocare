@@ -25,14 +25,94 @@ const CATEGORIES: { id: 'all' | DashboardComponentCategory; label: string }[] = 
 ];
 
 function LibraryThumbnail({ id }: { id: string }) {
-  if (id === 'symptom_trends' || id === 'mood_energy') {
+  if (id === 'current_health_status') {
     return (
-      <div className="h-10 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2 flex items-end gap-1 pb-1.5">
-        {[35, 60, 45, 75, 55, 70].map((h, i) => (
+      <div className="h-12 rounded-lg bg-[var(--sage-fill)] border border-[var(--card-border)] px-3 py-2 flex items-center justify-between gap-3">
+        <div className="space-y-1 flex-1">
+          <span className="block h-2 w-24 rounded bg-[var(--sage-text)]/70" />
+          <span className="block h-1.5 w-32 rounded bg-[var(--sage-text)]/35" />
+        </div>
+        <div className="w-24 space-y-1">
+          <span className="block h-2 w-10 rounded bg-[var(--sage-text)]/70 ml-auto" />
+          <div className="h-1.5 w-full rounded-full overflow-hidden flex gap-0.5">
+            <span className="flex-1 bg-[#5E8F6B]/70" />
+            <span className="flex-1 bg-[#E0B04F]/70" />
+            <span className="flex-1 bg-[#D98C7A]/70" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (id === 'important_observations') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--peach-fill)] border border-[var(--card-border)] border-l-4 border-l-[#E8A778] px-3 py-2 flex flex-col justify-center gap-1.5">
+        <span className="block h-2 w-28 rounded bg-[var(--blush-text)]/70" />
+        <div className="flex items-center gap-1">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <span
+              key={i}
+              className={`w-2 h-2 rounded-full ${i % 2 === 0 ? 'bg-[#D98C7A]' : 'border border-[#E8A778]'}`}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (id === 'next_steps' || id === 'personal_health_goals' || id === 'appointments_insights') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-2 grid grid-cols-2 gap-2">
+        <div className="rounded bg-[var(--card-bg)] border border-[var(--card-border)] px-1.5 py-1 space-y-1">
+          <span className="block h-1.5 w-12 rounded bg-[var(--primary)]/70" />
+          <span className="block h-1 w-16 rounded bg-[var(--text-secondary)]/30" />
+        </div>
+        <div className="rounded bg-[var(--card-bg)] border border-[var(--card-border)] px-1.5 py-1 space-y-1">
+          <span className="block h-1.5 w-10 rounded bg-[var(--primary)]/50" />
+          <span className="block h-1 w-14 rounded bg-[var(--text-secondary)]/30" />
+        </div>
+      </div>
+    );
+  }
+  if (id === 'symptom_trends') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-1.5 flex items-center">
+        <svg viewBox="0 0 120 28" className="w-full h-full" aria-hidden="true">
+          <polyline
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points="4,22 24,14 44,18 64,9 84,12 104,6 116,10"
+          />
+          <circle cx="116" cy="10" r="2.5" fill="var(--primary)" />
+        </svg>
+      </div>
+    );
+  }
+  if (id === 'mood_energy' || id === 'hot_flashes_night_sweats' || id === 'symptom_comparison') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-1.5 flex items-end gap-1">
+        {[35, 65, 45, 80, 55, 70, 40, 60].map((h, i) => (
           <span
             key={i}
             className="flex-1 rounded-t-sm bg-[var(--primary)]"
-            style={{ height: `${h}%`, opacity: 0.6 + i * 0.06 }}
+            style={{ height: `${h}%`, opacity: 0.5 + i * 0.06 }}
+          />
+        ))}
+      </div>
+    );
+  }
+  if (id === 'symptom_calendar' || id === 'sleep_recovery') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-1.5 grid grid-cols-7 gap-1 items-center">
+        {Array.from({ length: 14 }).map((_, i) => (
+          <span
+            key={i}
+            className="h-2.5 rounded-sm"
+            style={{
+              backgroundColor: i % 3 === 0 ? 'var(--primary)' : i % 3 === 1 ? 'var(--butter-strong)' : 'var(--card-border)',
+              opacity: i % 3 === 2 ? 0.35 : 0.8,
+            }}
           />
         ))}
       </div>
@@ -40,19 +120,19 @@ function LibraryThumbnail({ id }: { id: string }) {
   }
   if (id === 'symptom_distribution' || id === 'todays_checkin' || id === 'cycle_period') {
     return (
-      <div className="h-10 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2 flex items-center gap-2">
-        <span className="w-6 h-6 rounded-full border-4 border-[var(--primary)] border-t-transparent shrink-0" />
-        <div className="flex-1 space-y-1">
-          <span className="block h-1.5 w-3/4 rounded bg-[var(--text-secondary)]/30" />
-          <span className="block h-1.5 w-1/2 rounded bg-[var(--text-secondary)]/20" />
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 flex items-center gap-2.5">
+        <span className="w-7 h-7 rounded-full border-4 border-[var(--primary)] border-t-transparent shrink-0" />
+        <div className="flex-1 space-y-1.5">
+          <span className="block h-1.5 w-3/4 rounded bg-[var(--text-primary)]/40" />
+          <span className="block h-1.5 w-1/2 rounded bg-[var(--text-secondary)]/30" />
         </div>
       </div>
     );
   }
   return (
-    <div className="h-10 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2 py-1.5 space-y-1.5">
-      <span className="block h-2 w-1/2 rounded bg-[var(--primary)]/50" />
-      <span className="block h-1.5 w-full rounded bg-[var(--text-secondary)]/20" />
+    <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 space-y-1.5">
+      <span className="block h-2 w-1/2 rounded bg-[var(--primary)]/60" />
+      <span className="block h-1.5 w-full rounded bg-[var(--text-secondary)]/25" />
     </div>
   );
 }

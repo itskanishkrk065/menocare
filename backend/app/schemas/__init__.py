@@ -1151,32 +1151,32 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "current_health_status": {
         "required": True,
         "multi_instance": False,
-        "supported_sizes": ("L", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "L",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
         "protected_index": 1,
     },
     "important_observations": {
-        "required": True,
+        "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "L",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
     },
     "next_steps": {
-        "required": True,
+        "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "L",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
     },
     "todays_checkin": {
-        "required": True,
+        "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1184,7 +1184,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "personal_health_goals": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1192,7 +1192,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "symptom_trends": {
         "required": False,
         "multi_instance": True,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "L",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1200,7 +1200,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "symptom_distribution": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "S",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1208,7 +1208,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "symptom_comparison": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1216,7 +1216,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "symptom_calendar": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1224,7 +1224,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "sleep_recovery": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "S",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1232,7 +1232,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "hot_flashes_night_sweats": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "S",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1240,7 +1240,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "mood_energy": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M",),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1248,7 +1248,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "cycle_period": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "S",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1256,7 +1256,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "medication_care_plan": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("S", "M"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "S",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",
@@ -1264,7 +1264,7 @@ DASHBOARD_COMPONENT_RULES: Dict[str, Dict[str, Any]] = {
     "appointments_insights": {
         "required": False,
         "multi_instance": False,
-        "supported_sizes": ("M", "L"),
+        "supported_sizes": ("S", "M", "L"),
         "default_size": "M",
         "supported_views": ("chart", "summary"),
         "default_view": "chart",

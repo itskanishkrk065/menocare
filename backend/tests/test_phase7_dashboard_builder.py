@@ -68,22 +68,33 @@ async def test_phase7_layout_validation_persistence_and_reset():
         ]
         assert (await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=bad_comp)).status_code == 422
 
-        # 3. Reject unsupported size for mood_energy (only M supported)
+        # 3. Reject unsupported size ("XL")
         bad_size = {
             "version": 1,
             "items": [
-                it if it["component_id"] != "mood_energy" else {**it, "size": "S"}
+                it if it["component_id"] != "mood_energy" else {**it, "size": "XL"}
                 for it in default_layout["items"]
             ],
         }
         assert (await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=bad_size)).status_code == 422
 
-        # 4. Reject removing mandatory component (todays_checkin)
+        # 4. Reject removing mandatory component (current_health_status)
         missing_req = {
             "version": 1,
-            "items": [it for it in default_layout["items"] if it["component_id"] != "todays_checkin"],
+            "items": [it for it in default_layout["items"] if it["component_id"] != "current_health_status"],
         }
         assert (await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=missing_req)).status_code == 422
+
+        # 4b. Allow removing optional components (next_steps, todays_checkin, important_observations)
+        removed_opt = {
+            "version": 1,
+            "items": [
+                it
+                for it in default_layout["items"]
+                if it["component_id"] not in ("next_steps", "todays_checkin")
+            ],
+        }
+        assert (await client.put("/api/v1/patients/dashboard-layout", headers=h1, json=removed_opt)).status_code == 200
 
         # 5. Reject duplicating non-multi-instance component (sleep_recovery)
         dup_single = {

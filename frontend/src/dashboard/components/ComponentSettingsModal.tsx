@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Info } from 'lucide-react';
 import type {
   DashboardComponentConfig,
   DashboardComponentView,
@@ -7,6 +7,7 @@ import type {
   DashboardRegistryEntry,
 } from '../types';
 import type { SymptomRankingItem } from '../../types/patientOverview';
+import { DASHBOARD_STRINGS } from '../dashboardStrings';
 
 interface ComponentSettingsModalProps {
   item: DashboardLayoutItem | null;
@@ -25,6 +26,13 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
 }) => {
   const [view, setView] = useState<DashboardComponentView>(item?.view || 'chart');
   const [config, setConfig] = useState<DashboardComponentConfig>(item?.config || {});
+
+  useEffect(() => {
+    if (item) {
+      setView(item.view);
+      setConfig(item.config || {});
+    }
+  }, [item]);
 
   if (!item || !entry) return null;
 
@@ -166,7 +174,12 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="p-3 rounded-xl bg-ivory border border-[var(--card-border)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+          <Info className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{DASHBOARD_STRINGS.common.caveatText}</span>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onClose}

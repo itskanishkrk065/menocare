@@ -36,7 +36,7 @@ import type {
 } from './types';
 import { DASHBOARD_COMPONENT_REGISTRY } from './DashboardComponentRegistry';
 import { DASHBOARD_STRINGS } from './dashboardStrings';
-import { ComponentWrapper } from './components/ComponentWrapper';
+import { ComponentWrapper, SIZE_COL_SPAN } from './components/ComponentWrapper';
 import { ComponentLibraryPanel } from './components/ComponentLibraryPanel';
 import { ComponentSettingsModal } from './components/ComponentSettingsModal';
 
@@ -45,13 +45,8 @@ interface SortableCardProps {
   entry: DashboardRegistryEntry;
   ctx: DashboardRuntimeContext;
   editMode: boolean;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
   isFirstFixed: boolean;
-  onChangeView: (view: DashboardComponentView) => void;
   onChangeSize: (size: DashboardComponentSize) => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
   onRemove: () => void;
   onOpenSettings: () => void;
 }
@@ -61,13 +56,8 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   entry,
   ctx,
   editMode,
-  canMoveUp,
-  canMoveDown,
   isFirstFixed,
-  onChangeView,
   onChangeSize,
-  onMoveUp,
-  onMoveDown,
   onRemove,
   onOpenSettings,
 }) => {
@@ -84,22 +74,18 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.65 : 1,
+    zIndex: isDragging ? 30 : undefined,
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="contents">
+    <div ref={setNodeRef} style={style} className={SIZE_COL_SPAN[item.size]}>
       <ComponentWrapper
         entry={entry}
         item={item}
         editMode={editMode}
-        canMoveUp={canMoveUp}
-        canMoveDown={canMoveDown}
         isFirstFixed={isFirstFixed}
         dragHandleProps={{ ...attributes, ...listeners }}
-        onChangeView={onChangeView}
         onChangeSize={onChangeSize}
-        onMoveUp={onMoveUp}
-        onMoveDown={onMoveDown}
         onRemove={onRemove}
         onOpenSettings={onOpenSettings}
       >
@@ -357,7 +343,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           strategy={rectSortingStrategy}
         >
           <div className="grid grid-cols-12 gap-4 items-start">
-            {activeLayout.items.map((item, idx) => {
+            {activeLayout.items.map((item) => {
               const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
               if (!entry) return null;
               const isProtectedTop =
@@ -372,26 +358,6 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   ctx={ctx}
                   editMode={effectiveEditMode}
                   isFirstFixed={isProtectedTop}
-                  canMoveUp={!isProtectedTop && idx > 2}
-                  canMoveDown={!isProtectedTop && idx < activeLayout.items.length - 1}
-                  onChangeView={(vw) => {
-                    if (editMode) {
-                      setDraft((prev) => ({
-                        ...prev,
-                        items: prev.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, view: vw } : it
-                        ),
-                      }));
-                    } else {
-                      const next = {
-                        ...layout,
-                        items: layout.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, view: vw } : it
-                        ),
-                      };
-                      onQuickViewChange(next);
-                    }
-                  }}
                   onChangeSize={(sz) => {
                     setDraft((prev) => ({
                       ...prev,
@@ -400,8 +366,6 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                       ),
                     }));
                   }}
-                  onMoveUp={() => handleMove(idx, -1)}
-                  onMoveDown={() => handleMove(idx, 1)}
                   onRemove={() => {
                     if (entry.required) return;
                     setDraft((prev) => ({
