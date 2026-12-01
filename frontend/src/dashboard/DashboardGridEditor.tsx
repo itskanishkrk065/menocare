@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -18,6 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   LayoutGrid,
+  Move,
   Plus,
   Eye,
   Save,
@@ -26,9 +27,7 @@ import {
   Check,
 } from 'lucide-react';
 import type {
-  DashboardComponentConfig,
   DashboardComponentSize,
-  DashboardComponentView,
   DashboardLayout,
   DashboardLayoutItem,
   DashboardRegistryEntry,
@@ -39,6 +38,13 @@ import { DASHBOARD_STRINGS } from './dashboardStrings';
 import { ComponentWrapper, SIZE_COL_SPAN } from './components/ComponentWrapper';
 import { ComponentLibraryPanel } from './components/ComponentLibraryPanel';
 import { ComponentSettingsModal } from './components/ComponentSettingsModal';
+import {
+  SIZE_WIDTH_PCT,
+  hasAnyOverlap,
+  initializeFreePositions,
+  resolveNonOverlappingPosition,
+  type CanvasRect,
+} from './freeCanvasLayout';
 
 interface SortableCardProps {
   item: DashboardLayoutItem;
@@ -121,7 +127,147 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const activeLayout = editMode ? draft : layout;
+  const layoutMode: 'grid' | 'free' = activeLayout.layout_mode === 'free' ? 'free' : 'grid';
   const effectiveEditMode = editMode && !previewMode;
+
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
+  const [canvasWidthPx, setCanvasWidthPx] = useState<number>(1120);
+  const [freeDrag, setFreeDrag] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    hasOverlap: boolean;
+  } | null>(null);
+
+  // Measure card heights and canvas width for accurate non-overlapping free layout
+  useEffect(() => {
+    const updateMeasurements = () => {
+      if (canvasRef.current && canvasRef.current.offsetWidth > 0) {
+        setCanvasWidthPx(canvasRef.current.offsetWidth);
+      }
+      const next: Record<string, number> = {};
+      let changed = false;
+      for (const [id, el] of Object.entries(cardRefs.current)) {
+        if (el && el.offsetHeight > 0) {
+          next[id] = el.offsetHeight;
+          if (measuredHeights[id] !== el.offsetHeight) changed = true;
+        }
+      }
+      if (changed) {
+        setMeasuredHeights((prev) => ({ ...prev, ...next }));
+      }
+    };
+
+    updateMeasurements();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateMeasurements);
+    if (canvasRef.current) ro.observe(canvasRef.current);
+    Object.values(cardRefs.current).forEach((el) => {
+      if (el) ro.observe(el);
+    });
+    return () => ro.disconnect();
+  }, [activeLayout.items, layoutMode, effectiveEditMode]);
+
+  const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 220;
+
+  const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {
+    return items
+      .slice(2)
+      .filter((it) => it.instance_id !== excludeId)
+      .map((it) => ({
+        id: it.instance_id,
+        leftPct: typeof it.x === 'number' ? it.x : 0,
+        widthPct: SIZE_WIDTH_PCT[it.size],
+        topPx: typeof it.y === 'number' ? it.y : 0,
+        heightPx: getCardHeight(it.instance_id),
+      }));
+  };
+
+  const handleSetLayoutMode = (nextMode: 'grid' | 'free') => {
+    if (nextMode === layoutMode) return;
+    if (nextMode === 'free') {
+      const currentHeights: Record<string, number> = {};
+      draft.items.forEach((it) => {
+        currentHeights[it.instance_id] = getCardHeight(it.instance_id);
+      });
+      const initialized = initializeFreePositions(
+        enforceProtectedOrder(draft.items),
+        currentHeights,
+        canvasRef.current?.offsetWidth || canvasWidthPx,
+        16
+      );
+      setDraft((prev) => ({
+        ...prev,
+        layout_mode: 'free',
+        items: initialized,
+      }));
+    } else {
+      setDraft((prev) => ({
+        ...prev,
+        layout_mode: 'grid',
+      }));
+    }
+  };
+
+  const handleFreePointerDown = (e: React.PointerEvent, item: DashboardLayoutItem) => {
+    if (!effectiveEditMode || layoutMode !== 'free') return;
+    if (e.button !== 0) return;
+    const containerW = canvasRef.current?.offsetWidth || canvasWidthPx || 1120;
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const origX = typeof item.x === 'number' ? item.x : 0;
+    const origY = typeof item.y === 'number' ? item.y : 0;
+    const widthPct = SIZE_WIDTH_PCT[item.size];
+    const heightPx = getCardHeight(item.instance_id);
+    const others = getOtherRects(draft.items, item.instance_id);
+    const maxX = Math.max(0, 100 - widthPct);
+
+    const computeCandidate = (clientX: number, clientY: number) => {
+      const dxPct = ((clientX - startClientX) / Math.max(containerW, 320)) * 100;
+      const dyPx = clientY - startClientY;
+      const candX = Math.max(0, Math.min(maxX, origX + dxPct));
+      const candY = Math.max(0, origY + dyPx);
+      const overlap = hasAnyOverlap(
+        { id: item.instance_id, leftPct: candX, widthPct, topPx: candY, heightPx },
+        others,
+        containerW,
+        12
+      );
+      return { candX, candY, overlap };
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      const { candX, candY, overlap } = computeCandidate(ev.clientX, ev.clientY);
+      setFreeDrag({ id: item.instance_id, x: candX, y: candY, hasOverlap: overlap });
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      const { candX, candY } = computeCandidate(ev.clientX, ev.clientY);
+      const resolved = resolveNonOverlappingPosition({
+        candidateXPct: candX,
+        candidateYPx: candY,
+        widthPct,
+        heightPx,
+        others,
+        containerWidthPx: containerW,
+        gapPx: 12,
+      });
+      setFreeDrag(null);
+      setDraft((prev) => ({
+        ...prev,
+        items: prev.items.map((it) =>
+          it.instance_id === item.instance_id ? { ...it, x: resolved.x, y: resolved.y } : it
+        ),
+      }));
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -215,17 +361,34 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     const instanceId = entry.multiInstance
       ? `${entry.id}_${Date.now().toString(36)}`
       : entry.id;
-    const newItem: DashboardLayoutItem = {
+    const baseItem: DashboardLayoutItem = {
       instance_id: instanceId,
       component_id: entry.id,
       size: entry.defaultSize,
       view: entry.defaultView,
       config: { ...entry.defaultConfig },
     };
-    setDraft((prev) => ({
-      ...prev,
-      items: enforceProtectedOrder([...prev.items, newItem]),
-    }));
+    setDraft((prev) => {
+      let nextItem = baseItem;
+      if (prev.layout_mode === 'free') {
+        const others = getOtherRects(prev.items, instanceId);
+        const maxBottom = others.reduce((acc, o) => Math.max(acc, o.topPx + o.heightPx), 0);
+        const resolved = resolveNonOverlappingPosition({
+          candidateXPct: 0,
+          candidateYPx: maxBottom > 0 ? maxBottom + 16 : 0,
+          widthPct: SIZE_WIDTH_PCT[baseItem.size],
+          heightPx: 220,
+          others,
+          containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
+          gapPx: 12,
+        });
+        nextItem = { ...baseItem, x: resolved.x, y: resolved.y };
+      }
+      return {
+        ...prev,
+        items: enforceProtectedOrder([...prev.items, nextItem]),
+      };
+    });
   };
 
   const settingsItem = settingsItemId
@@ -276,10 +439,44 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 {DASHBOARD_STRINGS.editor.bannerTitle}
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                {DASHBOARD_STRINGS.editor.bannerHint}
+                {layoutMode === 'free'
+                  ? 'Free Move active: drag any card into open space. Cards automatically avoid overlapping.'
+                  : DASHBOARD_STRINGS.editor.bannerHint}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] p-0.5"
+                role="group"
+                aria-label="Layout placement mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSetLayoutMode('grid')}
+                  aria-pressed={layoutMode === 'grid'}
+                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    layoutMode === 'grid'
+                      ? 'bg-[var(--primary)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Snap to Grid</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetLayoutMode('free')}
+                  aria-pressed={layoutMode === 'free'}
+                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    layoutMode === 'free'
+                      ? 'bg-[var(--primary)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Move className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Free Move</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsLibraryOpen(true)}
@@ -332,54 +529,218 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         )}
       </div>
 
-      {/* 12-Column Responsive Grid (align-items: start so cards stay compact) */}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={activeLayout.items.map((i) => i.instance_id)}
-          strategy={rectSortingStrategy}
-        >
-          <div className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
-            {activeLayout.items.map((item) => {
+      {/* Dashboard Layout: Free Move Canvas or 12-Column Responsive Grid */}
+      {layoutMode === 'free' ? (
+        <div className="space-y-4">
+          {/* Protected Top Cards (always full width at top) */}
+          <div className="space-y-4">
+            {activeLayout.items.slice(0, 2).map((item) => {
               const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
               if (!entry) return null;
-              const isProtectedTop =
-                item.component_id === 'greeting_today' ||
-                item.component_id === 'current_health_status';
-
               return (
-                <SortableDashboardCard
-                  key={item.instance_id}
-                  item={item}
-                  entry={entry}
-                  ctx={ctx}
-                  editMode={effectiveEditMode}
-                  isFirstFixed={isProtectedTop}
-                  onChangeSize={(sz) => {
-                    setDraft((prev) => ({
-                      ...prev,
-                      items: prev.items.map((it) =>
-                        it.instance_id === item.instance_id ? { ...it, size: sz } : it
-                      ),
-                    }));
-                  }}
-                  onRemove={() => {
-                    if (entry.required) return;
-                    setDraft((prev) => ({
-                      ...prev,
-                      items: prev.items.filter((it) => it.instance_id !== item.instance_id),
-                    }));
-                  }}
-                  onOpenSettings={() => setSettingsItemId(item.instance_id)}
-                />
+                <div key={item.instance_id} className="w-full">
+                  <ComponentWrapper
+                    entry={entry}
+                    item={item}
+                    editMode={effectiveEditMode}
+                    isFirstFixed
+                    onChangeSize={(sz) => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.map((it) =>
+                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
+                        ),
+                      }));
+                    }}
+                    onRemove={() => {}}
+                    onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                  >
+                    {entry.render(ctx, item, item.view)}
+                  </ComponentWrapper>
+                </div>
               );
             })}
           </div>
-        </SortableContext>
-      </DndContext>
+
+          {/* Mobile fallback stack (< 768px) */}
+          <div className="space-y-4 md:hidden">
+            {activeLayout.items.slice(2).map((item) => {
+              const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+              if (!entry) return null;
+              return (
+                <div key={item.instance_id} className="w-full">
+                  <ComponentWrapper
+                    entry={entry}
+                    item={item}
+                    editMode={effectiveEditMode}
+                    onChangeSize={(sz) => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.map((it) =>
+                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
+                        ),
+                      }));
+                    }}
+                    onRemove={() => {
+                      if (entry.required) return;
+                      setDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.filter((it) => it.instance_id !== item.instance_id),
+                      }));
+                    }}
+                    onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                  >
+                    {entry.render(ctx, item, item.view)}
+                  </ComponentWrapper>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Free-Move Non-Overlapping Canvas (>= 768px) */}
+          {(() => {
+            const freeItems = activeLayout.items.slice(2);
+            const canvasBottom = freeItems.reduce((max, item) => {
+              const isDraggingThis = freeDrag?.id === item.instance_id;
+              const top = isDraggingThis ? freeDrag.y : typeof item.y === 'number' ? item.y : 0;
+              const h = getCardHeight(item.instance_id);
+              return Math.max(max, top + h);
+            }, 400);
+
+            return (
+              <div
+                ref={canvasRef}
+                className="hidden md:block relative w-full transition-[min-height] duration-150"
+                style={{ minHeight: `${Math.max(420, canvasBottom + 48)}px` }}
+              >
+                {freeItems.map((item) => {
+                  const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+                  if (!entry) return null;
+                  const isDraggingThis = freeDrag?.id === item.instance_id;
+                  const xPct = isDraggingThis ? freeDrag.x : typeof item.x === 'number' ? item.x : 0;
+                  const yPx = isDraggingThis ? freeDrag.y : typeof item.y === 'number' ? item.y : 0;
+                  const widthPct = SIZE_WIDTH_PCT[item.size];
+
+                  return (
+                    <div
+                      key={item.instance_id}
+                      ref={(el) => {
+                        cardRefs.current[item.instance_id] = el;
+                      }}
+                      onPointerDown={(e) => handleFreePointerDown(e, item)}
+                      style={{
+                        left: `${xPct}%`,
+                        top: `${yPx}px`,
+                        width: `${widthPct}%`,
+                        zIndex: isDraggingThis ? 40 : 10,
+                      }}
+                      className={`absolute select-none ${
+                        isDraggingThis
+                          ? 'transition-none opacity-95'
+                          : 'transition-[left,top,width] duration-150 ease-out'
+                      } ${
+                        isDraggingThis && freeDrag?.hasOverlap
+                          ? 'ring-2 ring-amber-500 rounded-2xl'
+                          : ''
+                      }`}
+                    >
+                      {isDraggingThis && freeDrag?.hasOverlap && (
+                        <div className="absolute -top-7 left-2 z-50 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-semibold shadow">
+                          Will adjust to avoid overlap
+                        </div>
+                      )}
+                      <ComponentWrapper
+                        entry={entry}
+                        item={item}
+                        editMode={effectiveEditMode}
+                        onChangeSize={(sz) => {
+                          const newWidthPct = SIZE_WIDTH_PCT[sz];
+                          const others = getOtherRects(draft.items, item.instance_id);
+                          const resolved = resolveNonOverlappingPosition({
+                            candidateXPct: typeof item.x === 'number' ? item.x : 0,
+                            candidateYPx: typeof item.y === 'number' ? item.y : 0,
+                            widthPct: newWidthPct,
+                            heightPx: getCardHeight(item.instance_id),
+                            others,
+                            containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
+                            gapPx: 12,
+                          });
+                          setDraft((prev) => ({
+                            ...prev,
+                            items: prev.items.map((it) =>
+                              it.instance_id === item.instance_id
+                                ? { ...it, size: sz, x: resolved.x, y: resolved.y }
+                                : it
+                            ),
+                          }));
+                        }}
+                        onRemove={() => {
+                          if (entry.required) return;
+                          setDraft((prev) => ({
+                            ...prev,
+                            items: prev.items.filter((it) => it.instance_id !== item.instance_id),
+                          }));
+                        }}
+                        onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                      >
+                        {entry.render(ctx, item, item.view)}
+                      </ComponentWrapper>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={activeLayout.items.map((i) => i.instance_id)}
+            strategy={rectSortingStrategy}
+          >
+            <div className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
+              {activeLayout.items.map((item) => {
+                const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+                if (!entry) return null;
+                const isProtectedTop =
+                  item.component_id === 'greeting_today' ||
+                  item.component_id === 'current_health_status';
+
+                return (
+                  <SortableDashboardCard
+                    key={item.instance_id}
+                    item={item}
+                    entry={entry}
+                    ctx={ctx}
+                    editMode={effectiveEditMode}
+                    isFirstFixed={isProtectedTop}
+                    onChangeSize={(sz) => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.map((it) =>
+                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
+                        ),
+                      }));
+                    }}
+                    onRemove={() => {
+                      if (entry.required) return;
+                      setDraft((prev) => ({
+                        ...prev,
+                        items: prev.items.filter((it) => it.instance_id !== item.instance_id),
+                      }));
+                    }}
+                    onOpenSettings={() => setSettingsItemId(item.instance_id)}
+                  />
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
 
       <ComponentLibraryPanel
         isOpen={isLibraryOpen}

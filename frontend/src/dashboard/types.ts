@@ -22,10 +22,13 @@ export interface DashboardLayoutItem {
   size: DashboardComponentSize;
   view: DashboardComponentView;
   config: DashboardComponentConfig;
+  x?: number;
+  y?: number;
 }
 
 export interface DashboardLayout {
   version: number;
+  layout_mode?: 'grid' | 'free';
   items: DashboardLayoutItem[];
 }
 

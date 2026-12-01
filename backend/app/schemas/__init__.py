@@ -481,6 +481,8 @@ class DashboardLayoutItem(BaseModel):
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
 
     @field_validator("component_id")
     @classmethod
@@ -510,6 +512,7 @@ class DashboardLayoutItem(BaseModel):
 
 class DashboardLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -556,6 +559,7 @@ def get_default_dashboard_layout() -> Dict[str, Any]:
     """Returns the default approved MenoCare dashboard layout (version 1)."""
     return {
         "version": 1,
+        "layout_mode": "grid",
         "items": [
             {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
             {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
@@ -628,6 +632,8 @@ class DashboardLayoutItem(BaseModel):
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
 
     @field_validator("component_id")
     @classmethod
@@ -657,6 +663,7 @@ class DashboardLayoutItem(BaseModel):
 
 class DashboardLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -703,6 +710,7 @@ def get_default_dashboard_layout() -> Dict[str, Any]:
     """Returns the default approved MenoCare dashboard layout (version 1)."""
     return {
         "version": 1,
+        "layout_mode": "grid",
         "items": [
             {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
             {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
@@ -770,6 +778,8 @@ class DashboardLayoutItem(BaseModel):
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
 
     @field_validator("component_id")
     @classmethod
@@ -799,6 +809,7 @@ class DashboardLayoutItem(BaseModel):
 
 class DashboardLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -845,6 +856,7 @@ def get_default_dashboard_layout() -> Dict[str, Any]:
     """Returns the default approved MenoCare dashboard layout (version 1)."""
     return {
         "version": 1,
+        "layout_mode": "grid",
         "items": [
             {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
             {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
@@ -997,6 +1009,8 @@ class DashboardLayoutItem(BaseModel):
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
 
     @field_validator("component_id")
     @classmethod
@@ -1026,6 +1040,7 @@ class DashboardLayoutItem(BaseModel):
 
 class DashboardLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -1072,6 +1087,7 @@ def get_default_dashboard_layout() -> Dict[str, Any]:
     """Returns the default approved MenoCare dashboard layout (version 1)."""
     return {
         "version": 1,
+        "layout_mode": "grid",
         "items": [
             {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
             {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},
@@ -1288,6 +1304,8 @@ class DashboardLayoutItem(BaseModel):
     size: DashboardComponentSize
     view: DashboardComponentView = "chart"
     config: Dict[str, Any] = Field(default_factory=dict)
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
 
     @field_validator("component_id")
     @classmethod
@@ -1317,6 +1335,7 @@ class DashboardLayoutItem(BaseModel):
 
 class DashboardLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[DashboardLayoutItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -1363,6 +1382,7 @@ def get_default_dashboard_layout() -> Dict[str, Any]:
     """Returns the default approved MenoCare dashboard layout (version 1)."""
     return {
         "version": 1,
+        "layout_mode": "grid",
         "items": [
             {"instance_id": "greeting_today", "component_id": "greeting_today", "size": "L", "view": "chart", "config": {}},
             {"instance_id": "current_health_status", "component_id": "current_health_status", "size": "L", "view": "chart", "config": {}},

@@ -347,6 +347,7 @@ export const DASHBOARD_COMPONENT_REGISTRY: Record<string, DashboardRegistryEntry
 
 export function getDefaultLayoutClient(): {
   version: number;
+  layout_mode: 'grid' | 'free';
   items: {
     instance_id: string;
     component_id: string;
@@ -357,6 +358,7 @@ export function getDefaultLayoutClient(): {
 } {
   return {
     version: 1,
+    layout_mode: 'grid',
     items: [
       { instance_id: 'greeting_today', component_id: 'greeting_today', size: 'L', view: 'chart', config: {} },
       { instance_id: 'current_health_status', component_id: 'current_health_status', size: 'L', view: 'chart', config: {} },
