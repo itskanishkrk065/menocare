@@ -168,11 +168,6 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
             </p>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-              {period.logged_days > 0 && (
-                <span>
-                  Logged on <strong className="text-[var(--text-primary)]">{period.logged_days}</strong> {period.logged_days === 1 ? 'day' : 'days'} this period.
-                </span>
-              )}
               <button
                 type="button"
                 aria-expanded={showLearnMore}
@@ -191,51 +186,54 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
             )}
           </div>
 
-          {/* Score + Segmented Bar + Legend in one compact row/block */}
-          <div className="shrink-0 bg-[var(--card-bg)] px-4 py-2.5 rounded-xl border border-[var(--card-border)] flex flex-wrap sm:flex-nowrap items-center gap-4">
-            <div>
-              <div className="text-[11px] text-[var(--text-secondary)] font-medium">
-                Average daily symptom score
-              </div>
-              <div className="flex items-center gap-2 mt-0.5">
+          {/* Score box: number + pill on top, full-width segmented bar underneath, legend below */}
+          <div className="shrink-0 bg-[var(--card-bg)] px-4 py-3 rounded-xl border border-[var(--card-border)] min-w-[230px] space-y-2">
+            <div className="text-[11px] text-[var(--text-secondary)] font-medium">
+              Average daily symptom score
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-1">
                 <span className="font-serif text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                   {score !== null ? score : '—'}
                 </span>
                 <span className="text-xs text-[var(--text-secondary)]">/ 24</span>
-                {score !== null && (
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                    style={{ backgroundColor: severity.fill, color: severity.text }}
-                  >
-                    {severity.label}
-                  </span>
-                )}
               </div>
+              {score !== null && (
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                  style={{ backgroundColor: severity.fill, color: severity.text }}
+                >
+                  {severity.label}
+                </span>
+              )}
             </div>
 
-            <div className="min-w-[140px] space-y-1">
-              <div className="relative pt-1">
-                <div className="flex h-1.5 w-full rounded-full overflow-hidden gap-0.5">
-                  <div className="flex-1 bg-[#5E8F6B]/45" />
-                  <div className="flex-1 bg-[#E0B04F]/55" />
-                  <div className="flex-1 bg-[#D98C7A]/55" />
-                </div>
-                {markerPct !== null && (
-                  <div
-                    className="absolute top-0.5 w-2.5 h-2.5 rounded-full bg-[var(--text-primary)] border-2 border-[var(--card-bg)] -translate-x-1/2"
-                    style={{ left: `${markerPct}%` }}
-                    aria-hidden="true"
-                  />
-                )}
+            <div className="relative pt-1 w-full">
+              <div className="flex h-2 w-full rounded-full overflow-hidden gap-0.5">
+                <div className="flex-1 bg-[#5E8F6B]/45" />
+                <div className="flex-1 bg-[#E0B04F]/55" />
+                <div className="flex-1 bg-[#D98C7A]/55" />
               </div>
-              <div className="text-[10px] text-[var(--text-secondary)] tabular-nums">
-                {overall_summary.prev_avg_daily_burden !== null
-                  ? `Prior ${selectedDays}d: ${overall_summary.prev_avg_daily_burden}/24`
-                  : 'No prior baseline'}
-              </div>
-              <div className="text-[10px] text-[var(--text-secondary)]">
-                0–8 Mild · 8–16 Mod · 16–24 High
-              </div>
+              {markerPct !== null && (
+                <div
+                  className="absolute top-0.5 w-3 h-3 rounded-full bg-[var(--text-primary)] border-2 border-[var(--card-bg)] -translate-x-1/2"
+                  style={{ left: `${markerPct}%` }}
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+
+            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+              {overall_summary.prev_avg_daily_burden !== null
+                ? `Prior ${selectedDays}d: ${overall_summary.prev_avg_daily_burden}/24${
+                    overall_summary.burden_delta !== null && overall_summary.burden_delta !== 0
+                      ? ` (${overall_summary.burden_delta < 0 ? 'down' : 'up'} ${Math.abs(overall_summary.burden_delta)})`
+                      : ''
+                  }`
+                : 'No prior baseline'}
+            </div>
+            <div className="text-[10px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)]">
+              0–8 Mild · 8–16 Moderate · 16–24 Higher
             </div>
           </div>
         </div>

@@ -20,6 +20,7 @@ import {
   ChevronRight,
   ChevronDown,
   ChevronUp,
+  Sparkles,
 } from 'lucide-react';
 import { api, clearAuthToken } from '../api/client';
 import type {
@@ -45,7 +46,21 @@ import { getPatientBentoData } from '@/lib/bento-adapters';
 import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawer';
 import { ReportPreviewModal } from '../components/patient/ReportPreviewModal';
 import { RankedSymptomBreakdown } from '../components/patient/RankedSymptomBreakdown';
-import { PatientNextActionsCard } from '../components/patient/PatientNextActionsCard';
+import {
+  PatientNextActionsCard,
+  filterAndFormatNextActions,
+} from '../components/patient/PatientNextActionsCard';
+import { PatientInsightsView } from '../components/patient/PatientInsightsView';
+import {
+  type InsightStatus,
+  type StoredInsightState,
+  type CollapsePrefs,
+  loadInsightStates,
+  saveInsightStates,
+  reconcileInsightState,
+  loadCollapsePrefs,
+  saveCollapsePrefs,
+} from '../utils/insightsStore';
 import {
   PatientOverviewHeader,
   HealthAtAGlanceSection,
@@ -76,7 +91,14 @@ function getFirstName(fullName?: string | null): string {
 
 export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'symptoms_factors' | 'analytics' | 'calendar' | 'medications' | 'labs' | 'telehealth'
+    | 'overview'
+    | 'symptoms_factors'
+    | 'analytics'
+    | 'calendar'
+    | 'medications'
+    | 'labs'
+    | 'telehealth'
+    | 'insights'
   >('overview');
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'labs'>('visits');
@@ -109,6 +131,146 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   // Quick Flash feedback toast
   const [quickFlashCount, setQuickFlashCount] = useState<number>(0);
   const [quickFlashToast, setQuickFlashToast] = useState<string | null>(null);
+
+  const storageUserId = String(user?.id || profile?.id || 'default');
+  const [collapsePrefs, setCollapsePrefs] = useState<CollapsePrefs>(() =>
+    loadCollapsePrefs(storageUserId)
+  );
+  const [insightStates, setInsightStates] = useState<Record<string, StoredInsightState>>(() =>
+    loadInsightStates(storageUserId)
+  );
+  const [isNewPattern, setIsNewPattern] = useState<boolean>(false);
+
+  useEffect(() => {
+    setCollapsePrefs(loadCollapsePrefs(storageUserId));
+    setInsightStates(loadInsightStates(storageUserId));
+  }, [storageUserId]);
+
+  const formattedOverviewActions = useMemo(
+    () =>
+      filterAndFormatNextActions(
+        overview?.next_actions || [],
+        Boolean(alerts && alerts.length > 0),
+        appointments
+      ),
+    [overview?.next_actions, alerts, appointments]
+  );
+
+  // Reconcile Insights tab item states & auto-expand Overview sections on new/worsening changes
+  useEffect(() => {
+    if (!overview) return;
+
+    setInsightStates((prev) => {
+      const next = { ...prev };
+      let changed = false;
+
+      for (const alert of alerts) {
+        const id = `pattern:${alert.condition_code || alert.id}`;
+        const sig = `${alert.id}:${alert.condition_code || ''}`;
+        const reconciled = reconcileInsightState(next, id, sig);
+        if (reconciled !== next[id]) {
+          next[id] = reconciled;
+          changed = true;
+        }
+      }
+
+      for (const act of formattedOverviewActions) {
+        const id = `step:${act.id}`;
+        const sig = `${act.id}:${act.description}`;
+        const reconciled = reconcileInsightState(next, id, sig);
+        if (reconciled !== next[id]) {
+          next[id] = reconciled;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        saveInsightStates(storageUserId, next);
+        return next;
+      }
+      return prev;
+    });
+
+    const currentPatternSig = alerts.map((a) => `${a.id}:${a.condition_code || ''}`).join('|');
+    const currentDirection = overview.overall_summary?.direction || null;
+
+    setCollapsePrefs((prev) => {
+      const patternChanged =
+        alerts.length > 0 &&
+        currentPatternSig !== '' &&
+        currentPatternSig !== prev.lastPatternSignature;
+      const turnedHigher =
+        currentDirection === 'worsening' && prev.lastDirection !== 'worsening';
+
+      if (!patternChanged && !turnedHigher && currentPatternSig === prev.lastPatternSignature && currentDirection === prev.lastDirection) {
+        return prev;
+      }
+
+      if (patternChanged) {
+        setIsNewPattern(true);
+      }
+
+      const updated: CollapsePrefs = {
+        ...prev,
+        patternCollapsed: patternChanged || turnedHigher ? false : prev.patternCollapsed,
+        lastPatternSignature: currentPatternSig,
+        lastDirection: currentDirection,
+      };
+      saveCollapsePrefs(storageUserId, updated);
+      return updated;
+    });
+  }, [overview, alerts, formattedOverviewActions, storageUserId]);
+
+  const handleTogglePatternCollapse = useCallback(() => {
+    setCollapsePrefs((prev) => {
+      const updated = { ...prev, patternCollapsed: !prev.patternCollapsed };
+      saveCollapsePrefs(storageUserId, updated);
+      return updated;
+    });
+    setIsNewPattern(false);
+  }, [storageUserId]);
+
+  const handleToggleNextStepsCollapse = useCallback(() => {
+    setCollapsePrefs((prev) => {
+      const updated = { ...prev, nextStepsCollapsed: !prev.nextStepsCollapsed };
+      saveCollapsePrefs(storageUserId, updated);
+      return updated;
+    });
+  }, [storageUserId]);
+
+  const handleUpdateInsightStatus = useCallback(
+    (id: string, status: InsightStatus, signature: string) => {
+      const now = new Date().toISOString();
+      setInsightStates((prev) => {
+        const existing = prev[id];
+        const next = {
+          ...prev,
+          [id]: {
+            id,
+            status,
+            firstNoticedAt: existing?.firstNoticedAt || now,
+            updatedAt: now,
+            signature,
+          },
+        };
+        saveInsightStates(storageUserId, next);
+        return next;
+      });
+    },
+    [storageUserId]
+  );
+
+  const activeInsightCount = useMemo(() => {
+    const activePatterns = alerts.filter((a) => {
+      const id = `pattern:${a.condition_code || a.id}`;
+      return (insightStates[id]?.status || 'active') === 'active';
+    }).length;
+    const activeSteps = formattedOverviewActions.filter((act) => {
+      const id = `step:${act.id}`;
+      return (insightStates[id]?.status || 'active') === 'active';
+    }).length;
+    return activePatterns + activeSteps;
+  }, [alerts, formattedOverviewActions, insightStates]);
 
   const rankingSectionRef = useRef<HTMLDivElement | null>(null);
   const trendSectionRef = useRef<HTMLDivElement | null>(null);
@@ -283,11 +445,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           <div className="flex items-center justify-between overflow-x-auto py-2.5 gap-2 scrollbar-none">
             <nav className="flex items-center gap-1 overflow-x-auto scrollbar-none" aria-label="Patient Portal Navigation">
               {[
-                { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'] },
-                { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'] },
-                { id: 'analytics', label: 'Your Health Details', icon: TrendingUp, activeWhen: ['analytics'] },
-                { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'] },
-                { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'] },
+                { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
+                { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
+                { id: 'analytics', label: 'Your Health Details', icon: TrendingUp, activeWhen: ['analytics'], badgeCount: 0 },
+                { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
+                { id: 'telehealth', label: 'Care & Labs', icon: Video, activeWhen: ['telehealth', 'labs'], badgeCount: 0 },
+                { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = tab.activeWhen.includes(activeTab);
@@ -305,6 +468,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   >
                     <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-sage-dark' : 'text-charcoal-light'}`} />
                     <span>{tab.label}</span>
+                    {tab.badgeCount > 0 && (
+                      <span
+                        className={`ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold ${
+                          isActive
+                            ? 'bg-sage-dark text-white'
+                            : 'bg-sage/20 text-sage-dark'
+                        }`}
+                      >
+                        {tab.badgeCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -343,6 +517,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 ? 'Calendar & Meds'
                 : activeTab === 'symptoms_factors'
                 ? 'Symptoms & Factors'
+                : activeTab === 'insights'
+                ? 'Insights'
                 : 'Care & Labs'}
             </span>
           </div>
@@ -461,6 +637,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     alerts={alerts}
                     history={history}
                     onAppointmentBooked={() => loadAllData(selectedDays)}
+                    collapsed={collapsePrefs.patternCollapsed}
+                    onToggleCollapse={handleTogglePatternCollapse}
+                    isNew={isNewPattern}
                   />
                 )}
 
@@ -470,6 +649,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   hasActiveObservation={Boolean(alerts && alerts.length > 0)}
                   appointments={appointments}
                   onTriggerAction={handleNextActionTrigger}
+                  collapsed={collapsePrefs.nextStepsCollapsed}
+                  onToggleCollapse={handleToggleNextStepsCollapse}
                 />
 
                 {/* 5. Symptom Trend Chart */}
@@ -527,6 +708,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <div className="lg:col-span-8">
                     <DailyLifeConnectionsCard
                       dailyLife={overview.daily_life}
+                      timeSeries={overview.time_series}
                       days={overview.period.days}
                       onOpenMedications={() => {
                         setCareSubTab('medications');
@@ -940,6 +1122,32 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             )}
           </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* LEVEL 6: INSIGHTS TAB                                        */}
+        {/* ============================================================ */}
+        {activeTab === 'insights' && (
+          <PatientInsightsView
+            alerts={alerts}
+            history={history}
+            actions={overview?.next_actions || []}
+            appointments={appointments}
+            insightStates={insightStates}
+            onUpdateInsightStatus={handleUpdateInsightStatus}
+            onTriggerAction={(target) => {
+              if (target.startsWith('trend:')) {
+                setActiveTab('overview');
+                setTimeout(() => handleNextActionTrigger(target), 50);
+              } else {
+                handleNextActionTrigger(target);
+              }
+            }}
+            onDiscussAlert={() => {
+              setCareTeamSubTab('visits');
+              setActiveTab('telehealth');
+            }}
+          />
         )}
       </div>
 

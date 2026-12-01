@@ -317,7 +317,14 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
                   />
                 </>
               )}
-              {overall_summary.prev_avg_daily_burden !== null && (
+              <span className="inline-flex items-center gap-1.5">
+          <span
+            className="w-0.5 h-2.5 inline-block"
+            style={{ backgroundColor: OVERVIEW_COLORS.textSecondary, opacity: 0.45 }}
+          />
+          <span>No check-in</span>
+        </span>
+        {overall_summary.prev_avg_daily_burden !== null && (
                 <ReferenceLine
                   y={overall_summary.prev_avg_daily_burden}
                   stroke={OVERVIEW_COLORS.blushStrong}
@@ -375,6 +382,13 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
             <span>Incomplete check-in</span>
           </span>
         )}
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="w-0.5 h-2.5 inline-block"
+            style={{ backgroundColor: OVERVIEW_COLORS.textSecondary, opacity: 0.45 }}
+          />
+          <span>No check-in</span>
+        </span>
         {overall_summary.prev_avg_daily_burden !== null && (
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 h-0.5 border-t-2 border-dashed" style={{ borderColor: OVERVIEW_COLORS.blushStrong }} />

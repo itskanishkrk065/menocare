@@ -167,6 +167,7 @@ def _compute_window_symptom_stats(
         "reporting_frequency_pct": round((reported_days / assessed_days) * 100.0, 1),
         "avg_severity_when_reported": round(sum(positive_vals) / reported_days, 2) if reported_days > 0 else 0.0,
         "avg_intensity_across_assessed": round(total_points / assessed_days, 2),
+        "raw_avg_intensity_across_assessed": total_points / assessed_days,
         "total_intensity_points": total_points,
         "values": assessed_vals,
     }
@@ -186,9 +187,10 @@ def _classify_symptom_trend(
     curr_rep = curr_stats["reported_days"]
     prev_rep = prev_stats["reported_days"]
 
-    delta_avg = round(
-        curr_stats["avg_intensity_across_assessed"] - prev_stats["avg_intensity_across_assessed"], 2
-    )
+    raw_curr = curr_stats.get("raw_avg_intensity_across_assessed", curr_stats["avg_intensity_across_assessed"])
+    raw_prev = prev_stats.get("raw_avg_intensity_across_assessed", prev_stats["avg_intensity_across_assessed"])
+    raw_delta_avg = raw_curr - raw_prev
+    delta_avg = round(raw_delta_avg, 2)
     delta_freq = round(
         curr_stats["reporting_frequency_pct"] - prev_stats["reporting_frequency_pct"], 1
     )
@@ -219,11 +221,11 @@ def _classify_symptom_trend(
     elif prev_rep == 0 and curr_rep >= 2:
         direction = "newly_reported"
         reason = f"Absent across {prev_n} assessed days in prior period; reported on {curr_rep} of {curr_n} assessed days in current period."
-    # 5. Meaningful worsening or improving (effect-size threshold required)
-    elif delta_avg >= 0.35 or delta_freq >= 15.0:
+    # 5. Meaningful worsening or improving (unified 0.3 threshold on unrounded values)
+    elif raw_delta_avg >= 0.3 or delta_freq >= 15.0:
         direction = "worsening"
         reason = f"Average intensity shifted {delta_avg:+.2f} and frequency {delta_freq:+.1f} percentage points ({curr_n} vs {prev_n} assessed days)."
-    elif delta_avg <= -0.35 or delta_freq <= -15.0:
+    elif raw_delta_avg <= -0.3 or delta_freq <= -15.0:
         direction = "improving"
         reason = f"Average intensity shifted {delta_avg:+.2f} and frequency {delta_freq:+.1f} percentage points ({curr_n} vs {prev_n} assessed days)."
     # 6. Stable

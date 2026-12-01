@@ -166,10 +166,10 @@ export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
             return (
               <div key={idx} className="space-y-1.5">
                 {bars && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-[var(--text-primary)] font-medium">
-                        <span>With night sweats</span>
+                        <span>Days with night sweats</span>
                         <span className="tabular-nums font-semibold">{bars.withVal}/4</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-[var(--card-border)] overflow-hidden">
@@ -184,7 +184,7 @@ export const TrendDirectionSummary: React.FC<TrendDirectionSummaryProps> = ({
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-[var(--text-secondary)] font-medium">
-                        <span>Without</span>
+                        <span>Days without</span>
                         <span className="tabular-nums font-semibold">{bars.withoutVal}/4</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-[var(--card-border)] overflow-hidden">

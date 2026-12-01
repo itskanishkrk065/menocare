@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Moon, Smile, Zap, Pill, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
-import type { DailyLifePatterns } from '../../types/patientOverview';
+import type { DailyLifePatterns, TimeSeriesPoint } from '../../types/patientOverview';
 import { OVERVIEW_COLORS, scoreToSeverity } from '../../theme/overviewTokens';
 
 interface DailyLifeConnectionsCardProps {
   dailyLife: DailyLifePatterns;
+  timeSeries?: Record<string, TimeSeriesPoint[]>;
   days: number;
   onOpenMedications: () => void;
 }
@@ -14,8 +15,39 @@ function countFromPct(pct: number, assessedDays: number): number {
   return Math.round((pct / 100) * assessedDays);
 }
 
+const PatternDotStrip: React.FC<{
+  points?: TimeSeriesPoint[];
+  strongColor: string;
+}> = ({ points, strongColor }) => {
+  if (!points || points.length === 0) return null;
+  const slice = points.slice(-30);
+  return (
+    <div className="flex flex-wrap gap-[3px] pt-1.5" aria-hidden="true">
+      {slice.map((pt) => {
+        const isMissing = pt.intensity === null || pt.intensity === undefined;
+        const isAffected = !isMissing && (pt.intensity ?? 0) > 0;
+        return (
+          <span
+            key={pt.date}
+            title={`${pt.date}: ${isMissing ? 'No check-in' : isAffected ? 'Affected' : 'Not affected'}`}
+            className="w-1.5 h-1.5 rounded-full"
+            style={
+              isMissing
+                ? { backgroundColor: '#D8CFC2', opacity: 0.45 }
+                : isAffected
+                ? { backgroundColor: strongColor }
+                : { border: `1px solid ${strongColor}`, backgroundColor: 'transparent' }
+            }
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> = ({
   dailyLife,
+  timeSeries = {},
   days,
   onOpenMedications,
 }) => {
@@ -46,7 +78,7 @@ export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> =
 
   return (
     <div
-      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3"
+      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3 h-full flex flex-col justify-between"
       style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -82,69 +114,98 @@ export const DailyLifeConnectionsCard: React.FC<DailyLifeConnectionsCardProps> =
       {/* Collapsible on mobile, always expanded on desktop (md:grid) */}
       <div className={`${mobileExpanded ? 'grid' : 'hidden md:grid'} grid-cols-2 lg:grid-cols-4 gap-3`}>
         <div
-          className="p-3 rounded-xl border border-[#D8CEEA]"
+          className="p-3 rounded-xl border border-[#D8CEEA] flex flex-col justify-between"
           style={{ backgroundColor: OVERVIEW_COLORS.lavenderFill }}
         >
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.lavenderText }}>
-            <Moon className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.lavenderStrong }} aria-hidden="true" />
-            <span className="truncate">Sleep disrupted</span>
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.lavenderText }}>
+              <Moon className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.lavenderStrong }} aria-hidden="true" />
+              <span className="truncate">Sleep disrupted</span>
+            </div>
+            <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
+              {sleep.assessed_days > 0 ? `${sleep.reported_days} of ${sleep.assessed_days} days` : 'Not logged'}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {sleepCaption}
+            </div>
           </div>
-          <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
-            {sleep.assessed_days > 0 ? `${sleep.reported_days} of ${sleep.assessed_days} days` : 'Not logged'}
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-            {sleepCaption}
-          </div>
+          <PatternDotStrip points={timeSeries['SL_SQ']} strongColor={OVERVIEW_COLORS.lavenderStrong} />
         </div>
 
         <div
-          className="p-3 rounded-xl border border-[#EBDBA8]"
+          className="p-3 rounded-xl border border-[#EBDBA8] flex flex-col justify-between"
           style={{ backgroundColor: OVERVIEW_COLORS.butterFill }}
         >
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.butterText }}>
-            <Smile className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.butterStrong }} aria-hidden="true" />
-            <span className="truncate">Mood affected</span>
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.butterText }}>
+              <Smile className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.butterStrong }} aria-hidden="true" />
+              <span className="truncate">Mood affected</span>
+            </div>
+            <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
+              {mood.assessed_days > 0 ? `${moodDays} of ${mood.assessed_days} days` : 'Not logged'}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {moodCaption}
+            </div>
           </div>
-          <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
-            {mood.assessed_days > 0 ? `${moodDays} of ${mood.assessed_days} days` : 'Not logged'}
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-            {moodCaption}
-          </div>
+          <PatternDotStrip points={timeSeries['PS_MD']} strongColor={OVERVIEW_COLORS.butterStrong} />
         </div>
 
-        {/* Fatigue uses Physical blue consistently across symptom list, Patterns cards, and donut */}
         <div
-          className="p-3 rounded-xl border border-[#C1D9E6]"
+          className="p-3 rounded-xl border border-[#C1D9E6] flex flex-col justify-between"
           style={{ backgroundColor: OVERVIEW_COLORS.powderBlueFill }}
         >
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.powderBlueText }}>
-            <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.powderBlueStrong }} aria-hidden="true" />
-            <span className="truncate">Fatigue</span>
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.powderBlueText }}>
+              <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.powderBlueStrong }} aria-hidden="true" />
+              <span className="truncate">Fatigue</span>
+            </div>
+            <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
+              {energy.assessed_days > 0 ? `${energyDays} of ${energy.assessed_days} days` : 'Not logged'}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {energyCaption}
+            </div>
           </div>
-          <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
-            {energy.assessed_days > 0 ? `${energyDays} of ${energy.assessed_days} days` : 'Not logged'}
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-            {energyCaption}
-          </div>
+          <PatternDotStrip points={timeSeries['PH_FT']} strongColor={OVERVIEW_COLORS.powderBlueStrong} />
         </div>
 
         <div
-          className="p-3 rounded-xl border border-[#C7DFCD]"
+          className="p-3 rounded-xl border border-[#C7DFCD] flex flex-col justify-between"
           style={{ backgroundColor: OVERVIEW_COLORS.sageFill }}
         >
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.sageText }}>
-            <Pill className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.sageStrong }} aria-hidden="true" />
-            <span className="truncate">Medications taken</span>
+          <div>
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: OVERVIEW_COLORS.sageText }}>
+              <Pill className="w-3.5 h-3.5 shrink-0" style={{ color: OVERVIEW_COLORS.sageStrong }} aria-hidden="true" />
+              <span className="truncate">Medications taken</span>
+            </div>
+            <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
+              {medications.active_count === 0 ? 'None active' : `${medications.taken_doses} doses`}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {medCaption}
+            </div>
           </div>
-          <div className="font-serif text-base font-bold text-[var(--text-primary)] mt-1 truncate">
-            {medications.active_count === 0 ? 'None active' : `${medications.taken_doses} doses`}
-          </div>
-          <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-            {medCaption}
+          {/* TODO: Daily medication log time-series not in overview payload */}
+          <div className="text-[10px] text-[var(--text-secondary)] pt-1.5">
+            {medications.active_count > 0 ? `${medications.active_count} active` : 'No active'}
           </div>
         </div>
+      </div>
+
+      <div className="hidden md:flex items-center gap-4 text-[10px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)]">
+        <span className="inline-flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#5C5C57]" />
+          <span>Affected</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full border border-[#5C5C57]" />
+          <span>Not affected</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#D8CFC2] opacity-60" />
+          <span>No check-in</span>
+        </span>
       </div>
     </div>
   );
