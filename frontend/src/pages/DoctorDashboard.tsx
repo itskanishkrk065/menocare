@@ -21,6 +21,7 @@ import { ConsultationsHub } from '../components/doctor/ConsultationsHub';
 import { DiagnosticsHub } from '../components/doctor/DiagnosticsHub';
 import { PatientProfileView } from '../components/doctor/PatientProfileView';
 import { ScheduleMeetingModal } from '../components/doctor/ScheduleMeetingModal';
+import { PageSectionEditor } from '../dashboard/components/PageSectionEditor';
 import { DoctorChatHub } from '../components/doctor/DoctorChatHub';
 import { DoctorBottomNav } from '../components/navigation/DoctorBottomNav';
 
@@ -154,32 +155,132 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
           />
         ) : (
           <>
-            {/* Practice Pairing Code Card */}
-            <PracticeCodeCard
-              practiceCode={doctorProfile?.active_code || null}
-              doctorName={user.full_name}
-              clinicName={doctorProfile?.clinic_name || null}
-            />
-
-            {/* Tab 1: Overview / Daily Command Center */}
+            {/* Tab 1: Overview / Daily Command Center (Customisable Doctor Page) */}
             {activeTab === 'overview' && (
-              <DailyCommandCenter
-                overviewData={overviewData}
-                alerts={alerts}
-                patients={patients}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
-                onAcknowledgeAlert={handleAcknowledgeAlert}
-                onOpenScheduleModal={(pid) => openScheduleModal(pid)}
+              <PageSectionEditor
+                pageId="doctor_overview"
+                pageTitle="Doctor Overview"
+                renderComponent={(item) => {
+                  switch (item.component_id) {
+                    case 'doc_practice_code':
+                      return (
+                        <PracticeCodeCard
+                          practiceCode={doctorProfile?.active_code || null}
+                          doctorName={user.full_name}
+                          clinicName={doctorProfile?.clinic_name || null}
+                        />
+                      );
+                    case 'doc_kpi_metrics':
+                      return (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <div className="p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]">
+                            <span className="text-xs text-[var(--text-secondary)] block">Active Cohort</span>
+                            <strong className="font-serif text-2xl text-[var(--text-primary)] tabular-nums">
+                              {overviewData?.total_patients ?? patients.length}
+                            </strong>
+                          </div>
+                          <div className="p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]">
+                            <span className="text-xs text-[var(--text-secondary)] block">Critical Alerts</span>
+                            <strong className="font-serif text-2xl text-[var(--text-primary)] tabular-nums">
+                              {criticalCount}
+                            </strong>
+                          </div>
+                          <div className="p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]">
+                            <span className="text-xs text-[var(--text-secondary)] block">Today&apos;s Visits</span>
+                            <strong className="font-serif text-2xl text-[var(--text-primary)] tabular-nums">
+                              {overviewData?.today_appointments_count ?? 0}
+                            </strong>
+                          </div>
+                          <div className="p-4 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)]">
+                            <span className="text-xs text-[var(--text-secondary)] block">Active Alerts</span>
+                            <strong className="font-serif text-2xl text-[var(--text-primary)] tabular-nums">
+                              {alerts.length}
+                            </strong>
+                          </div>
+                        </div>
+                      );
+                    case 'doc_priority_triage':
+                      return (
+                        <DailyCommandCenter
+                          overviewData={overviewData}
+                          alerts={alerts}
+                          patients={patients}
+                          onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                          onAcknowledgeAlert={handleAcknowledgeAlert}
+                          onOpenScheduleModal={(pid) => openScheduleModal(pid)}
+                        />
+                      );
+                    case 'doc_todays_schedule':
+                      return (
+                        <div className="p-5 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                              Today&apos;s Schedule &amp; Follow-ups
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('consultations')}
+                              className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                            >
+                              Open Consultations
+                            </button>
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {overviewData?.today_appointments_count ?? 0} consultation(s) scheduled today.
+                          </p>
+                        </div>
+                      );
+                    case 'doc_recent_patients':
+                      return (
+                        <div className="p-5 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                              Cohort Quick-Access
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('patients')}
+                              className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                            >
+                              View Directory
+                            </button>
+                          </div>
+                          <div className="space-y-1.5">
+                            {patients.slice(0, 4).map((p: any) => (
+                              <button
+                                key={p.patient_id || p.id}
+                                type="button"
+                                onClick={() => setSelectedPatientId(p.patient_id || p.id)}
+                                className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] hover:border-[var(--primary)] text-xs text-left"
+                              >
+                                <span className="font-semibold text-[var(--text-primary)]">{p.full_name}</span>
+                                <span className="text-[var(--text-secondary)]">Open chart</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    default:
+                      return null;
+                  }
+                }}
               />
             )}
 
             {/* Tab 2: Patient Directory */}
             {activeTab === 'patients' && (
-              <PatientDirectoryView
-                patients={patients}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
-                onOpenScheduleModal={(pid) => openScheduleModal(pid)}
-              />
+              <>
+                <PracticeCodeCard
+                  practiceCode={doctorProfile?.active_code || null}
+                  doctorName={user.full_name}
+                  clinicName={doctorProfile?.clinic_name || null}
+                />
+                <PatientDirectoryView
+                  patients={patients}
+                  onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                  onOpenScheduleModal={(pid) => openScheduleModal(pid)}
+                />
+              </>
             )}
 
             {/* Tab 3: Consultations & Telehealth */}

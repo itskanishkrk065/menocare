@@ -640,3 +640,18 @@ class PatientConsultationPrep(Base):
 
     patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="consultation_preps")
 
+
+class UserPageLayout(Base):
+    __tablename__ = "user_page_layouts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "page_id", name="uq_user_page_layout"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    page_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    layout_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+

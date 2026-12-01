@@ -27,6 +27,7 @@ from backend.app.api.v1.clinical_anomalies import router as clinical_anomalies_r
 from backend.app.api.v1.doctor_triage import router as doctor_triage_router
 from backend.app.api.v1.journey import router as journey_router
 from backend.app.api.v1.care_companion import router as care_companion_router
+from backend.app.api.v1.page_layouts import router as page_layouts_router
 
 
 @asynccontextmanager
@@ -131,6 +132,7 @@ app.include_router(clinical_anomalies_router, prefix=f"{settings.API_V1_STR}/ano
 app.include_router(doctor_triage_router, prefix=f"{settings.API_V1_STR}/triage", tags=["Doctor Follow-up Prioritisation"])
 app.include_router(journey_router, prefix=f"{settings.API_V1_STR}/journey", tags=["Patient Health Journey & Journal"])
 app.include_router(care_companion_router, prefix=f"{settings.API_V1_STR}/care-companion", tags=["Care Companion & Doctor Prep"])
+app.include_router(page_layouts_router, prefix=f"{settings.API_V1_STR}/page-layouts", tags=["Application-Wide Page Personalisation"])
 
 
 @app.get("/health", tags=["System"])

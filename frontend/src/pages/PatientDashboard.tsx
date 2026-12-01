@@ -43,6 +43,7 @@ import { MedicationAdherenceCard } from '../components/patient/MedicationAdheren
 import { MRSAssessmentModal } from '../components/patient/MRSAssessmentModal';
 import { CareTeamChatModal } from '../components/patient/CareTeamChatModal';
 import { BiomarkerGaugesCard } from '../components/patient/BiomarkerGaugesCard';
+import { PageSectionEditor } from '../dashboard/components/PageSectionEditor';
 import { getPatientBentoData } from '@/lib/bento-adapters';
 import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawer';
 import { ReportPreviewModal } from '../components/patient/ReportPreviewModal';
@@ -1094,63 +1095,78 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           />
         )}
 
-        {/* Tab 2 & 3: Calendar & Medications (Unified with Segmented Switcher) */}
+        {/* Tab 2 & 3: Calendar & Medications (Customisable Page) */}
         {(activeTab === 'calendar' || activeTab === 'medications') && (
-          <div className="space-y-4">
-            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-lg font-semibold text-charcoal">
-                  Calendar &amp; Medications
-                </h2>
-                <p className="text-xs text-charcoal-muted">
-                  Track your cycle calendar alongside daily medications and supplements.
-                </p>
-              </div>
-              <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCareSubTab('calendar');
-                    setActiveTab('calendar');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    (activeTab === 'calendar' && careSubTab === 'calendar') || activeTab === 'calendar' && careSubTab !== 'medications'
-                      ? 'bg-[var(--primary)] text-white'
-                      : 'text-charcoal-muted hover:text-charcoal'
-                  }`}
-                >
-                  Cycle Calendar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCareSubTab('medications');
-                    setActiveTab('medications');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    activeTab === 'medications' || careSubTab === 'medications'
-                      ? 'bg-[var(--primary)] text-white'
-                      : 'text-charcoal-muted hover:text-charcoal'
-                  }`}
-                >
-                  Medications
-                </button>
-              </div>
-            </div>
-
-            {activeTab === 'medications' || careSubTab === 'medications' ? (
-              <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
-                <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
-              </div>
-            ) : (
-              <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
-                <CycleCalendarView
-                  history={history}
-                  strawStage={profile?.straw_stage || 'early_transition'}
-                />
-              </div>
-            )}
-          </div>
+          <PageSectionEditor
+            pageId="calendar_meds"
+            pageTitle="Calendar & Medications"
+            renderComponent={(item) => {
+              switch (item.component_id) {
+                case 'cm_subnav':
+                  return (
+                    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif text-lg font-semibold text-charcoal">
+                          Calendar &amp; Medications
+                        </h2>
+                        <p className="text-xs text-charcoal-muted">
+                          Track your cycle calendar alongside daily medications and supplements.
+                        </p>
+                      </div>
+                      <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCareSubTab('calendar');
+                            setActiveTab('calendar');
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                            (activeTab === 'calendar' && careSubTab === 'calendar') || (activeTab === 'calendar' && careSubTab !== 'medications')
+                              ? 'bg-[var(--primary)] text-white'
+                              : 'text-charcoal-muted hover:text-charcoal'
+                          }`}
+                        >
+                          Cycle Calendar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCareSubTab('medications');
+                            setActiveTab('medications');
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                            activeTab === 'medications' || careSubTab === 'medications'
+                              ? 'bg-[var(--primary)] text-white'
+                              : 'text-charcoal-muted hover:text-charcoal'
+                          }`}
+                        >
+                          Medications
+                        </button>
+                      </div>
+                    </div>
+                  );
+                case 'cm_cycle_calendar':
+                  if (activeTab === 'medications' || careSubTab === 'medications') return null;
+                  return (
+                    <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
+                      <CycleCalendarView
+                        history={history}
+                        strawStage={profile?.straw_stage || 'early_transition'}
+                      />
+                    </div>
+                  );
+                case 'cm_medication_adherence':
+                  if (!(activeTab === 'medications' || careSubTab === 'medications')) return null;
+                  return (
+                    <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
+                      <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
+                    </div>
+                  );
+                default:
+                  return null;
+              }
+            }}
+          />
         )}
 
         {/* Tab 5 & 6: Care & Visits (Unified: Visits, Prepare & Questions, Labs) */}
