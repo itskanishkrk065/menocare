@@ -9,7 +9,7 @@ import { LandingPage } from './pages/LandingPage';
 export function App() {
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [view, setView] = useState<'landing' | 'login' | 'register'>('landing');
+  const [view, setView] = useState<'landing' | 'login' | 'register'>('login');
   const [initialRole, setInitialRole] = useState<'patient' | 'doctor'>('patient');
 
   useEffect(() => {

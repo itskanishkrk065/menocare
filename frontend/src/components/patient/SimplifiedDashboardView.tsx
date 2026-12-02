@@ -133,7 +133,6 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
     return filteredSymptoms.slice(0, 6);
   }, [filteredSymptoms, searchQuery, showAllSymptoms]);
 
-  const topAlert = alerts[0] || null;
   const topAction = nextActions[0] || null;
 
   return (
@@ -300,29 +299,56 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
       {/* Row 2: Care, Appointments, Messages & MRS Assessment */}
       <section aria-label="Care & Health Summary" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Observations */}
-        <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
+        <div
+          className={`rounded-2xl p-5 border flex flex-col justify-between gap-3 ${
+            alerts.length > 0
+              ? 'bg-red-50/70 border-red-300/80 dark:bg-red-950/25 dark:border-red-800/60'
+              : 'bg-[var(--card-bg)] border-[var(--card-border)]'
+          }`}
+        >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <span
+                className={`text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${
+                  alerts.length > 0
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                <AlertCircle
+                  className={`w-3.5 h-3.5 ${
+                    alerts.length > 0 ? 'text-red-600 dark:text-red-400' : 'text-[var(--primary)]'
+                  }`}
+                  aria-hidden="true"
+                />
                 Observations
               </span>
-              <span className="text-xs font-semibold text-[var(--primary)] tabular-nums">
-                {alerts.length + nextActions.length}
+              <span
+                className={`text-xs font-semibold tabular-nums ${
+                  alerts.length > 0 ? 'text-red-700 dark:text-red-400' : 'text-[var(--primary)]'
+                }`}
+              >
+                {alerts.length > 0 ? alerts.length : nextActions.length}
               </span>
             </div>
-            <p className="text-sm font-semibold text-[var(--text-primary)] line-clamp-2">
-              {topAlert
-                ? topAlert.condition_name || topAlert.title || 'Health pattern noticed'
-                : topAction
-                ? topAction.title || topAction.label || 'Next step ready'
-                : 'Logs steady'}
-            </p>
+            {alerts.length > 0 ? (
+              <p className="text-sm font-semibold text-red-700 dark:text-red-400">
+                Clinical pattern found
+              </p>
+            ) : (
+              <p className="text-sm font-semibold text-[var(--text-primary)] line-clamp-2">
+                {topAction
+                  ? topAction.title || topAction.label || 'Next step ready'
+                  : 'Logs steady'}
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={() => onOpenTab('insights')}
-            className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+            className={`text-left text-xs font-semibold hover:underline ${
+              alerts.length > 0 ? 'text-red-700 dark:text-red-400' : 'text-[var(--primary)]'
+            }`}
           >
             View Insights
           </button>

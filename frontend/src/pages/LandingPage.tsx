@@ -42,14 +42,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => handleLogin()}
-              className="px-4 py-2 text-sm font-semibold text-charcoal hover:text-sage-dark transition-colors"
-            >
-              Sign In
-            </button>
-
-            <button
-              type="button"
               onClick={handleStart}
               className="px-5 py-2.5 rounded-xl bg-sage-dark hover:bg-charcoal text-cream text-sm font-semibold shadow-warm-sm transition-all duration-200 active:scale-[0.98] flex items-center gap-2"
             >

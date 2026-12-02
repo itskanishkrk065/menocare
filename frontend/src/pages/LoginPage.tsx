@@ -178,10 +178,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <span>Back to Overview</span>
             </button>
           )}
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream border border-[var(--card-border)] text-xs font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)]" />
-            Private & Doctor-Reviewed
-          </span>
         </div>
       </header>
 
@@ -646,7 +642,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
       {/* Footer */}
       <footer className="relative z-10 w-full px-6 py-4 border-t border-[var(--card-border)] text-center text-xs text-charcoal-light bg-[var(--surface-secondary)]">
-        <p>© 2026 MenoCare Clinical Health. Validated Menopause Rating Scale (MRS) & STRAW+10 Deterministic Architecture.</p>
+        <p>© 2026 MenoCare Clinical Health.</p>
       </footer>
     </div>
   );
