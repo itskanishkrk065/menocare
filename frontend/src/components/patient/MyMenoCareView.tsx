@@ -53,7 +53,10 @@ import {
   DEFAULT_DASHBOARD_SECTION_ORDER,
 } from '../../types/personalisation';
 
+export type SettingsTabId = 'profile' | 'goals' | 'preferences' | 'notifications' | 'privacy_learning' | 'appearance';
+
 interface MyMenoCareViewProps {
+  initialTab?: SettingsTabId;
   onPersonalisationUpdated?: (profile: PersonalisationProfile) => void;
   onOpenReport?: () => void;
 }
@@ -68,6 +71,7 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
+  initialTab = 'profile',
   onPersonalisationUpdated,
   onOpenReport,
 }) => {
@@ -75,10 +79,12 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
   const [goals, setGoals] = useState<PersonalGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [activeSettingsTab, setActiveSettingsTab] = useState<
-    'profile' | 'goals' | 'preferences' | 'notifications' | 'privacy_learning' | 'appearance'
-  >('profile');
+  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTabId>(initialTab);
   const [showSetupWizard, setShowSetupWizard] = useState(false);
+
+  useEffect(() => {
+    setActiveSettingsTab(initialTab);
+  }, [initialTab]);
 
   // Form states
   const [displayNameInput, setDisplayNameInput] = useState('');
@@ -370,11 +376,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       >
         <div className="space-y-1">
           <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
-            My MenoCare
+            {activeSettingsTab === 'profile' ? 'Profile' : 'Settings'}
           </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Shape MenoCare around what matters most to you — your health priorities, personal goals, and reading preferences.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
@@ -410,20 +413,19 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
       )}
 
-      {/* Organized Settings Sub-navigation */}
+      {/* Simplified Settings Sub-navigation */}
       <div
         className="flex flex-wrap items-center gap-2"
         role="tablist"
-        aria-label="My MenoCare sections"
+        aria-label="Settings sections"
       >
         {(
           [
-            { id: 'profile', label: 'Profile & Priorities', icon: User },
-            { id: 'goals', label: `My Goals (${activeGoals.length})`, icon: Target },
-            { id: 'preferences', label: 'Health & Dashboard', icon: SlidersHorizontal },
+            { id: 'profile', label: 'Profile', icon: User },
+            { id: 'preferences', label: 'Health', icon: SlidersHorizontal },
             { id: 'notifications', label: 'Notifications', icon: Bell },
-            { id: 'privacy_learning', label: 'Privacy & Learning', icon: Lock },
-            { id: 'appearance', label: 'Appearance & Accessibility', icon: Palette },
+            { id: 'privacy_learning', label: 'Privacy', icon: Lock },
+            { id: 'appearance', label: 'Appearance', icon: Palette },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;

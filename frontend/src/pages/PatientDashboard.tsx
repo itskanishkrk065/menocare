@@ -23,6 +23,7 @@ import {
   Sparkles,
   User,
   ClipboardList,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { api, clearAuthToken } from '../api/client';
 import type {
@@ -129,12 +130,15 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
     | 'labs'
     | 'telehealth'
     | 'insights'
+    | 'reports'
+    | 'settings'
     | 'my_menocare'
     | 'journey'
     | 'care_companion'
   >('overview');
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'prepare' | 'labs'>('visits');
+  const [insightsSubTab, setInsightsSubTab] = useState<'summary' | 'history'>('summary');
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
   const [preferredDisplayName, setPreferredDisplayName] = useState<string | null>(null);
@@ -614,15 +618,14 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
           (sidebarMode === 'collapsible' && Boolean(expSettings?.sidebar_collapsed));
 
         const visibleNavTabs = [
-          { id: 'overview', label: 'Overview', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
-          { id: 'symptoms_factors', label: 'Symptoms & Factors', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
-          { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
-          { id: 'telehealth', label: 'Care & Visits', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: 0 },
-          { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
-          { id: 'journey', label: 'My Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
-          { id: 'my_menocare', label: 'My MenoCare', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
+          { id: 'overview', label: 'Dashboard', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
+          { id: 'symptoms_factors', label: 'Check-in', icon: ClipboardList, activeWhen: ['symptoms_factors', 'calendar', 'medications'], badgeCount: 0 },
+          { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights', 'journey'], badgeCount: activeInsightCount },
+          { id: 'reports', label: 'Reports', icon: FileText, activeWhen: ['reports', 'telehealth', 'labs', 'care_companion'], badgeCount: 0 },
+          { id: 'settings', label: 'Settings', icon: SlidersHorizontal, activeWhen: ['settings'], badgeCount: 0 },
+          { id: 'my_menocare', label: 'Profile', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
         ].filter((tab) => {
-          if (tab.id === 'overview' || tab.id === 'my_menocare') return true;
+          if (tab.id === 'overview' || tab.id === 'my_menocare' || tab.id === 'settings') return true;
           const hidden = expSettings?.hidden_tabs || [];
           return !hidden.includes(tab.id);
         });
@@ -686,17 +689,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         );
                       })}
                     </nav>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setIsReportPreviewOpen(true)}
-                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-hover)] border border-[var(--card-border)] transition-all"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                        <span>Clinician Report</span>
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -1107,11 +1099,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <h2 className="font-serif text-lg font-semibold text-charcoal">
-                          Calendar &amp; Medications
+                          Calendar &amp; Meds
                         </h2>
-                        <p className="text-xs text-charcoal-muted">
-                          Track your cycle calendar alongside daily medications and supplements.
-                        </p>
                       </div>
                       <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
                         <button
@@ -1175,11 +1164,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-lg font-semibold text-charcoal">
-                  Care Team, Visit Prep &amp; Labs
+                  Care &amp; Visits
                 </h2>
-                <p className="text-xs text-charcoal-muted">
-                  Manage appointments, prepare questions for your doctor, message your team, and review lab reports.
-                </p>
               </div>
               <div className="inline-flex flex-wrap items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto gap-0.5">
                 <button
@@ -1313,63 +1299,215 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         )}
 
         {/* ============================================================ */}
-        {/* LEVEL 6: INSIGHTS TAB                                        */}
+        {/* INSIGHTS & HEALTH HISTORY (CONSOLIDATED)                     */}
         {/* ============================================================ */}
-        {activeTab === 'insights' && (
-          <PatientInsightsView
-            alerts={alerts}
-            history={history}
-            overview={overview}
-            actions={overview?.next_actions || []}
-            appointments={appointments}
-            insightStates={insightStates}
-            onUpdateInsightStatus={handleUpdateInsightStatus}
-            onTriggerAction={(target) => {
-              if (target.startsWith('trend:')) {
-                setActiveTab('overview');
-                setTimeout(() => handleNextActionTrigger(target), 50);
-              } else {
-                handleNextActionTrigger(target);
-              }
-            }}
-            onDiscussAlert={() => {
-              setCareTeamSubTab('prepare');
-              setActiveTab('telehealth');
-            }}
-            onOpenReport={() => setIsReportPreviewOpen(true)}
-            onMessageDoctor={() => {
-              setCareTeamSubTab('visits');
-              setActiveTab('telehealth');
-            }}
-          />
+        {(activeTab === 'insights' || activeTab === 'journey') && (
+          <div className="space-y-4">
+            <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
+              <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
+                Insights
+              </h1>
+              <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsightsSubTab('summary');
+                    setActiveTab('insights');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'insights' && insightsSubTab === 'summary'
+                      ? 'bg-[var(--primary)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Trends &amp; Observations
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInsightsSubTab('history');
+                    setActiveTab('insights');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    activeTab === 'journey' || (activeTab === 'insights' && insightsSubTab === 'history')
+                      ? 'bg-[var(--primary)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Health History
+                </button>
+              </div>
+            </div>
+
+            {activeTab === 'journey' || insightsSubTab === 'history' ? (
+              <MyHealthJourneyView
+                healthPriorities={healthPriorities}
+                weeklyReflectionsEnabled={weeklyReflectionsEnabled}
+                onNavigateTab={(tab) => setActiveTab(tab as any)}
+                onToggleReflections={(enabled) => {
+                  setWeeklyReflectionsEnabled(enabled);
+                  api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
+                }}
+              />
+            ) : (
+              <PatientInsightsView
+                alerts={alerts}
+                history={history}
+                overview={overview}
+                actions={overview?.next_actions || []}
+                appointments={appointments}
+                insightStates={insightStates}
+                onUpdateInsightStatus={handleUpdateInsightStatus}
+                onTriggerAction={(target) => {
+                  if (target.startsWith('trend:')) {
+                    setActiveTab('overview');
+                    setTimeout(() => handleNextActionTrigger(target), 50);
+                  } else {
+                    handleNextActionTrigger(target);
+                  }
+                }}
+                onDiscussAlert={() => {
+                  setCareTeamSubTab('prepare');
+                  setActiveTab('telehealth');
+                }}
+                onOpenReport={() => setIsReportPreviewOpen(true)}
+                onMessageDoctor={() => {
+                  setCareTeamSubTab('visits');
+                  setActiveTab('telehealth');
+                }}
+              />
+            )}
+          </div>
         )}
 
         {/* ============================================================ */}
-        {/* LEVEL 7: MY MENOCARE (PERSONALISATION PROFILE)               */}
+        {/* REPORTS (CLINICAL SUMMARY, LABS & VISITS)                    */}
         {/* ============================================================ */}
-        {activeTab === 'my_menocare' && (
+        {activeTab === 'reports' && (
+          <div className="space-y-4">
+            <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
+                  Reports
+                </h1>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReportPreviewOpen(true)}
+                  className="min-h-[40px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>View &amp; Download Report</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareTeamSubTab('labs');
+                    setActiveTab('labs');
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                >
+                  Lab Reports
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCareTeamSubTab('visits');
+                    setActiveTab('telehealth');
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                >
+                  Care &amp; Visits
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[var(--card-border)] bg-[var(--surface-secondary)] text-xs text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">Report</th>
+                    <th className="py-3 px-4 font-semibold">Period</th>
+                    <th className="py-3 px-4 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--card-border)] text-xs">
+                  <tr>
+                    <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">
+                      Clinician Summary Report
+                    </td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)]">
+                      Last {selectedDays} days ({history.length} check-ins)
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <button
+                        type="button"
+                        onClick={() => setIsReportPreviewOpen(true)}
+                        className="font-semibold text-[var(--primary)] hover:underline"
+                      >
+                        Open Report
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">
+                      Lab &amp; Biomarker Records
+                    </td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)]">
+                      Uploaded PDFs &amp; hormone panels
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCareTeamSubTab('labs');
+                          setActiveTab('labs');
+                        }}
+                        className="font-semibold text-[var(--primary)] hover:underline"
+                      >
+                        View Labs
+                      </button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">
+                      Visit Preparation Summary
+                    </td>
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)]">
+                      {appointments.length} appointment(s)
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCareTeamSubTab('prepare');
+                          setActiveTab('care_companion');
+                        }}
+                        className="font-semibold text-[var(--primary)] hover:underline"
+                      >
+                        Prepare Visit
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================ */}
+        {/* SETTINGS & PROFILE                                           */}
+        {/* ============================================================ */}
+        {(activeTab === 'settings' || activeTab === 'my_menocare') && (
           <MyMenoCareView
+            initialTab={activeTab === 'settings' ? 'preferences' : 'profile'}
             onOpenReport={() => setIsReportPreviewOpen(true)}
             onPersonalisationUpdated={(updated) => {
               applyPersonalisation(updated);
               if (updated.default_reporting_period) {
                 setSelectedDays(updated.default_reporting_period);
               }
-            }}
-          />
-        )}
-
-        {/* ============================================================ */}
-        {/* LEVEL 8: MY HEALTH JOURNEY (PHASE 3)                         */}
-        {/* ============================================================ */}
-        {activeTab === 'journey' && (
-          <MyHealthJourneyView
-            healthPriorities={healthPriorities}
-            weeklyReflectionsEnabled={weeklyReflectionsEnabled}
-            onNavigateTab={(tab) => setActiveTab(tab as any)}
-            onToggleReflections={(enabled) => {
-              setWeeklyReflectionsEnabled(enabled);
-              api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
             }}
           />
         )}

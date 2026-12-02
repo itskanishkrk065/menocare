@@ -42,21 +42,21 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           <div className={`p-1 rounded-xl transition-all ${activeTab === 'overview' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <Activity className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Overview</span>
+          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Dashboard</span>
         </button>
 
-        {/* Tab 2: Trends & Analytics */}
+        {/* Tab 2: Insights */}
         <button
           type="button"
-          onClick={() => onSelectTab('analytics')}
+          onClick={() => onSelectTab('insights')}
           className={`flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] transition-colors ${
-            activeTab === 'analytics' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
+            activeTab === 'insights' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${activeTab === 'analytics' ? 'bg-[var(--accent-soft)]' : ''}`}>
+          <div className={`p-1 rounded-xl transition-all ${activeTab === 'insights' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <TrendingUp className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Trends</span>
+          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Insights</span>
         </button>
 
         {/* Center Primary Action: Daily Check-In */}

@@ -32,11 +32,8 @@ export const SymptomsAndFactorsView: React.FC<SymptomsAndFactorsViewProps> = ({
               <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                    Symptoms &amp; Factors
+                    Check-in &amp; Symptoms
                   </h2>
-                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                    Track body areas, daily triggers, and supportive habits.
-                  </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
