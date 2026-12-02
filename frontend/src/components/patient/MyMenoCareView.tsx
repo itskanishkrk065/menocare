@@ -410,10 +410,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         {(
           [
             { id: 'profile', label: 'Profile', icon: User },
-            { id: 'goals', label: 'Goals', icon: Target },
-            { id: 'preferences', label: 'Health', icon: Heart },
             { id: 'notifications', label: 'Notifications', icon: Bell },
-            { id: 'privacy_learning', label: 'Privacy', icon: Lock },
             { id: 'appearance', label: 'Appearance', icon: Palette },
           ] as const
         ).map((tab) => {

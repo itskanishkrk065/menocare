@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
-  BookOpen,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
+  ClipboardList,
   Eye,
   FileText,
   Flame,
@@ -13,34 +13,30 @@ import {
   Moon,
   Pill,
   Search,
-  Sparkles,
   Stethoscope,
   Video,
 } from 'lucide-react';
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../../types/patientOverview';
 import { scoreToSeverity } from '../../theme/overviewTokens';
-import { translateStage } from '../../utils/terminology';
 
 interface SimplifiedDashboardViewProps {
   greetingHeadline: string;
-  returnContextLine: string;
-  strawStage?: string | null;
   overview: PatientOverviewResponse;
   selectedDays: ReportingPeriodDays;
   onSelectDays: (days: ReportingPeriodDays) => void;
+  isLoadingPeriod?: boolean;
   hasCompletedCheckInToday: boolean;
   answeredTodayCount: number;
   totalQuestionsCount?: number;
   streakDays: number;
-  hotFlashesToday?: number;
   alerts: any[];
   nextActions: any[];
-  cycleSnapshot: { lastDate: string; daysSince: number } | null;
   appointments: any[];
   messages: any[];
   doctorName?: string | null;
   medications: any[];
   onOpenCheckIn: () => void;
+  onOpenMrs: () => void;
   onOpenTelehealth: () => void;
   onOpenChat: () => void;
   onOpenReport: () => void;
@@ -60,24 +56,22 @@ function intensityWord(avg: number): string {
 
 export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = ({
   greetingHeadline,
-  returnContextLine,
-  strawStage,
   overview,
   selectedDays,
   onSelectDays,
+  isLoadingPeriod = false,
   hasCompletedCheckInToday,
   answeredTodayCount,
   totalQuestionsCount = 13,
   streakDays,
-  hotFlashesToday = 0,
   alerts,
   nextActions,
-  cycleSnapshot,
   appointments,
   messages,
   doctorName,
   medications,
   onOpenCheckIn,
+  onOpenMrs,
   onOpenTelehealth,
   onOpenChat,
   onOpenReport,
@@ -101,18 +95,21 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
   const takenTodayCount = overview.daily_life.medications.taken_today_count;
   const medsLeftToday = Math.max(0, activeMedsCount - takenTodayCount);
 
-  const upcomingAppointment = useMemo(
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const upcomingAppointments = useMemo(
     () =>
-      appointments.find(
-        (a) => a && a.status !== 'cancelled' && a.status !== 'completed'
-      ) || null,
-    [appointments]
+      (appointments || []).filter((a) => {
+        if (!a) return false;
+        const st = String(a.status || '').toLowerCase();
+        if (st === 'completed' || st === 'cancelled') return false;
+        if (a.requested_date && String(a.requested_date).slice(0, 10) < todayIso) {
+          return false;
+        }
+        return true;
+      }),
+    [appointments, todayIso]
   );
-
-  const latestMessage = useMemo(() => {
-    if (!messages || messages.length === 0) return null;
-    return messages[messages.length - 1];
-  }, [messages]);
+  const nextAppointment = upcomingAppointments[0] || null;
 
   const unreadFromDoctorCount = useMemo(
     () =>
@@ -141,7 +138,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
 
   return (
     <div className="space-y-6">
-      {/* Old Warm Title Card ("Welcome back, ...") */}
+      {/* Warm Title Card — Clean & Focused */}
       <div
         className="rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         style={{
@@ -149,19 +146,13 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
           boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <h1 className="font-serif text-2xl sm:text-3xl text-[var(--text-primary)] font-normal">
-              {greetingHeadline}
-            </h1>
-            <span className="text-sm text-[var(--text-secondary)]">
-              {translateStage(strawStage || 'early_perimenopause', 'patient')}
-            </span>
-          </div>
-          <p className="text-sm text-[var(--text-secondary)]">{returnContextLine}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] pt-0.5">
+        <div className="space-y-2">
+          <h1 className="font-serif text-2xl sm:text-3xl text-[var(--text-primary)] font-normal">
+            {greetingHeadline}
+          </h1>
+          <div>
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold border ${
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                 hasCompletedCheckInToday
                   ? 'bg-[#E4EFE6] text-[#264A30] border-[#C7DFCD]'
                   : 'bg-[#F8DDD6] text-[#6E3528] border-[#EBC2B7]'
@@ -169,23 +160,14 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
             >
               Today: {hasCompletedCheckInToday ? 'Complete' : 'Not Complete'}
             </span>
-            <span>
-              {cycleSnapshot
-                ? `Last period: ${cycleSnapshot.lastDate} (${cycleSnapshot.daysSince}d ago)`
-                : 'No period dates logged'}
-            </span>
-            {hotFlashesToday > 0 && (
-              <span>
-                Hot flashes today:{' '}
-                <strong className="text-[var(--text-primary)]">{hotFlashesToday}</strong>
-              </span>
-            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div
-            className="inline-flex rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] p-1"
+            className={`inline-flex rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] p-1 transition-opacity ${
+              isLoadingPeriod ? 'opacity-70' : ''
+            }`}
             role="group"
             aria-label="Period"
           >
@@ -194,6 +176,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
                 key={d}
                 type="button"
                 onClick={() => onSelectDays(d)}
+                aria-pressed={selectedDays === d}
                 className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
                   selectedDays === d
                     ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
@@ -229,7 +212,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
               <span className="text-base font-normal opacity-80"> / 24</span>
             </div>
             <span className="text-xs font-medium mt-1.5 inline-block opacity-90">
-              {severity ? `${severity.label} symptoms` : 'Pending logs'}
+              {severity ? `${severity.label}` : 'Pending'}
             </span>
           </div>
           <Activity className="w-5 h-5 opacity-80 shrink-0" aria-hidden="true" />
@@ -254,7 +237,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">
-                {answeredTodayCount} / {totalQuestionsCount} answered
+                {answeredTodayCount} / {totalQuestionsCount}
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--primary)]">
                 <Flame className="w-3.5 h-3.5" aria-hidden="true" />
@@ -280,7 +263,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
             </div>
             <span className="text-xs font-medium text-[var(--text-secondary)] mt-1.5 inline-block">
               {activeMedsCount === 0
-                ? 'None added'
+                ? 'None'
                 : medsLeftToday === 0
                 ? 'All taken today'
                 : `${medsLeftToday} due today`}
@@ -290,11 +273,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
         </button>
 
         {/* 4. Sleep */}
-        <button
-          type="button"
-          onClick={() => onOpenTab('symptoms_factors')}
-          className="text-left rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[var(--primary)] flex items-start justify-between gap-3 transition-colors"
-        >
+        <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex items-start justify-between gap-3">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] block">
               Sleep
@@ -310,25 +289,23 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
             </div>
             <span className="text-xs font-medium text-[var(--text-secondary)] mt-1.5 inline-block">
               {sleepStats
-                ? `Avg ${sleepStats.avg_intensity_across_assessed.toFixed(1)}/4 (${intensityWord(
-                    sleepStats.avg_intensity_across_assessed
-                  )})`
-                : 'No sleep logs yet'}
+                ? `${intensityWord(sleepStats.avg_intensity_across_assessed)}`
+                : 'No logs'}
             </span>
           </div>
           <Moon className="w-5 h-5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-        </button>
+        </div>
       </section>
 
-      {/* Row 2: Care, Appointments, Messages & Clinical Summary */}
+      {/* Row 2: Care, Appointments, Messages & MRS Assessment */}
       <section aria-label="Care & Health Summary" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Observations & Next Steps */}
+        {/* Observations */}
         <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                Observations &amp; Next Steps
+                Observations
               </span>
               <span className="text-xs font-semibold text-[var(--primary)] tabular-nums">
                 {alerts.length + nextActions.length}
@@ -336,81 +313,59 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
             </div>
             <p className="text-sm font-semibold text-[var(--text-primary)] line-clamp-2">
               {topAlert
-                ? topAlert.title || topAlert.message || 'Pattern noticed in recent logs'
+                ? topAlert.condition_name || topAlert.title || 'Health pattern noticed'
                 : topAction
-                ? topAction.title || topAction.label || 'Recommended next step ready'
-                : 'Your recent logs look steady.'}
+                ? topAction.title || topAction.label || 'Next step ready'
+                : 'Logs steady'}
             </p>
           </div>
-          <div className="flex items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenTab('insights')}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              View Insights
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenTab('symptoms_factors')}
-              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Symptom Tracker
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onOpenTab('insights')}
+            className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+          >
+            View Insights
+          </button>
         </div>
 
-        {/* Doctor Appointments */}
+        {/* Doctor Appointments — Upcoming Confirmed Only */}
         <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                <Video className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                Doctor Appointments
-              </span>
-              {upcomingAppointment && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] capitalize">
-                  {upcomingAppointment.status || 'Scheduled'}
-                </span>
-              )}
-            </div>
-            {upcomingAppointment ? (
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
-                  {upcomingAppointment.requested_date || 'Upcoming visit'}
-                </p>
-                <p className="text-xs text-[var(--text-secondary)] truncate">
-                  {doctorName || 'Your Attending Doctor'}
-                  {upcomingAppointment.reason ? ` · ${upcomingAppointment.reason}` : ''}
-                </p>
-              </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+              <Video className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+              Doctor Appointments
+            </span>
+            {nextAppointment ? (
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {nextAppointment.requested_date || 'Upcoming'}
+              </p>
             ) : (
               <p className="text-sm text-[var(--text-secondary)]">
-                No upcoming appointments scheduled.
+                No upcoming appointments
               </p>
             )}
           </div>
-          <div className="flex items-center gap-3 pt-1">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onOpenTelehealth}
               className="text-xs font-semibold text-[var(--primary)] hover:underline"
             >
-              {upcomingAppointment ? 'Book Another' : 'Book Appointment'}
+              Book
             </button>
             <button
               type="button"
               onClick={() => onOpenTab('telehealth')}
               className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              View All ({appointments.length})
+              View All
             </button>
           </div>
         </div>
 
-        {/* Patient-Doctor Messages */}
+        {/* Messages — Clean, Zero Subtext */}
         <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
@@ -422,60 +377,51 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
                 </span>
               )}
             </div>
-            <div className="space-y-0.5">
-              <p className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                <Stethoscope className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-                <span className="truncate">{doctorName || 'Care Team'}</span>
-              </p>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {latestMessage
-                  ? `${messages.length} message${messages.length === 1 ? '' : 's'} in conversation`
-                  : 'Send a private question to your doctor'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={onOpenChat}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              Open Messages
-            </button>
-          </div>
-        </div>
-
-        {/* Care & Records Quick Access */}
-        <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
-          <div className="space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-              Care &amp; Records
-            </span>
-            <p className="text-sm font-semibold text-[var(--text-primary)]">
-              {cycleSnapshot ? `Cycle: ${cycleSnapshot.daysSince}d ago` : 'Cycle & Health Journey'}
+            <p className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Stethoscope className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+              <span className="truncate">{doctorName || 'Dr. Ananya Sharma'}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+          >
+            Open Messages
+          </button>
+        </div>
+
+        {/* MRS Assessment & Records */}
+        <div className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col justify-between gap-3">
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+              <ClipboardList className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+              MRS Assessment
+            </span>
+            <p className="text-sm font-semibold text-[var(--text-primary)]">
+              Menopause Rating Scale
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpenMrs}
+              className="text-xs font-semibold text-[var(--primary)] hover:underline"
+            >
+              Take MRS
+            </button>
             <button
               type="button"
               onClick={() => onOpenTab('calendar')}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
+              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
             >
+              <Calendar className="w-3 h-3" aria-hidden="true" />
               Calendar
             </button>
             <button
               type="button"
-              onClick={() => onOpenTab('journey')}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
-            >
-              <BookOpen className="w-3 h-3" aria-hidden="true" />
-              Journey
-            </button>
-            <button
-              type="button"
               onClick={onOpenReport}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
             >
               <FileText className="w-3 h-3" aria-hidden="true" />
               Report
@@ -484,17 +430,12 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
         </div>
       </section>
 
-      {/* Row 3: Clear, Understandable Symptoms Table */}
+      {/* Row 3: Clean Symptoms Table */}
       <section aria-label="Symptoms" className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-              Your Symptoms (Last {selectedDays} Days)
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Strength scale: 0 = None · 1 = Mild · 2 = Moderate · 3 = Strong · 4 = Severe
-            </p>
-          </div>
+          <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+            Your Symptoms (Last {selectedDays} Days)
+          </h2>
 
           <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -515,7 +456,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
               <tr>
                 <th className="py-3 px-4">#</th>
                 <th className="py-3 px-4">Symptom</th>
-                <th className="py-3 px-4">Strength (0–4)</th>
+                <th className="py-3 px-4">Level</th>
                 <th className="py-3 px-4">Days Logged</th>
                 <th className="py-3 px-4">Trend</th>
                 <th className="py-3 px-4 text-right">Details</th>
@@ -525,7 +466,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
               {visibleSymptoms.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 px-4 text-center text-sm text-[var(--text-secondary)]">
-                    No symptoms logged in this period yet. Start a check-in to record how you feel.
+                    No symptoms logged in this period yet.
                   </td>
                 </tr>
               ) : (
@@ -580,7 +521,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
         {!searchQuery.trim() && filteredSymptoms.length > 6 && (
           <div className="p-3.5 border-t border-[var(--card-border)] bg-[var(--surface-secondary)] flex items-center justify-between">
             <span className="text-xs text-[var(--text-secondary)]">
-              Showing {visibleSymptoms.length} of {filteredSymptoms.length} symptoms
+              Showing {visibleSymptoms.length} of {filteredSymptoms.length}
             </span>
             <button
               type="button"

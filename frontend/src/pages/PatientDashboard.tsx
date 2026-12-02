@@ -140,6 +140,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'prepare' | 'labs'>('visits');
   const [insightsSubTab, setInsightsSubTab] = useState<'summary' | 'history'>('summary');
+  const [apptFilter, setApptFilter] = useState<'upcoming' | 'history'>('upcoming');
   const [useCustomGrid, setUseCustomGrid] = useState(false);
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
@@ -624,11 +625,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
         const visibleNavTabs = [
           { id: 'overview', label: 'Dashboard', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
-          { id: 'symptoms_factors', label: 'Symptoms', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
           { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
-          { id: 'telehealth', label: 'Visits & Chat', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: appointments.length },
+          { id: 'telehealth', label: 'Visits & Chat', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: appointments.filter((a) => a && a.status !== 'completed' && a.status !== 'cancelled').length },
           { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
-          { id: 'journey', label: 'Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
           { id: 'reports', label: 'Reports', icon: FileText, activeWhen: ['reports'], badgeCount: 0 },
           { id: 'settings', label: 'Settings', icon: SlidersHorizontal, activeWhen: ['settings', 'my_menocare'], badgeCount: 0 },
         ].filter((tab) => {
@@ -935,24 +934,22 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <div className="space-y-4">
                     <SimplifiedDashboardView
                       greetingHeadline={greetingHeadline}
-                      returnContextLine={returnContextLine}
-                      strawStage={profile?.straw_stage}
                       overview={overview}
                       selectedDays={selectedDays}
                       onSelectDays={handleSelectDays}
+                      isLoadingPeriod={isOverviewLoading}
                       hasCompletedCheckInToday={hasCompletedCheckInToday}
                       answeredTodayCount={hasCompletedCheckInToday ? 13 : 0}
                       totalQuestionsCount={13}
                       streakDays={profile?.logging_streak_days ?? 0}
-                      hotFlashesToday={hotFlashesToday}
                       alerts={alerts}
                       nextActions={formattedOverviewActions}
-                      cycleSnapshot={cycleSnapshot}
                       appointments={appointments}
                       messages={messages}
                       doctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
                       medications={medications}
                       onOpenCheckIn={() => setIsCheckInOpen(true)}
+                      onOpenMrs={() => setIsMrsOpen(true)}
                       onOpenTelehealth={() => setIsTelehealthOpen(true)}
                       onOpenChat={() => setIsChatOpen(true)}
                       onOpenReport={() => setIsReportPreviewOpen(true)}
@@ -1321,104 +1318,145 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 </div>
                 <BiomarkerGaugesCard />
               </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-serif text-xl font-semibold text-charcoal">
-                        Doctor Appointments
-                      </h3>
-                      <p className="text-xs text-charcoal-muted">
-                        With {profile?.linked_doctor_name || profile?.doctor_name || 'Your Attending Doctor'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsTelehealthOpen(true)}
-                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5"
-                    >
-                      <Video className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Book Appointment</span>
-                    </button>
-                  </div>
+            ) : (() => {
+                const todayIso = new Date().toISOString().slice(0, 10);
+                const upcomingAppts = appointments.filter((a) => {
+                  if (!a) return false;
+                  const st = String(a.status || '').toLowerCase();
+                  if (st === 'completed' || st === 'cancelled') return false;
+                  if (a.requested_date && String(a.requested_date).slice(0, 10) < todayIso) {
+                    return false;
+                  }
+                  return true;
+                });
+                const historyAppts = appointments.filter((a) => !upcomingAppts.includes(a));
+                const displayedAppts = apptFilter === 'upcoming' ? upcomingAppts : historyAppts;
 
-                  {appointments.length === 0 ? (
-                    <div className="p-8 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-center space-y-3">
-                      <Video className="w-10 h-10 text-teal mx-auto" />
-                      <h4 className="font-serif text-lg font-semibold text-charcoal">
-                        No Appointments Yet
-                      </h4>
-                      <p className="text-xs text-charcoal-muted max-w-md mx-auto text-pretty">
-                        Request a video consultation with your linked clinician anytime.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsTelehealthOpen(true)}
-                        className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
-                      >
-                        Request Consultation
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {appointments.map((appt) => (
-                        <div
-                          key={appt.id}
-                          className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                        >
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-charcoal">
-                                {appt.requested_date || 'Date pending'}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] capitalize">
-                                {appt.status || 'Requested'}
-                              </span>
-                            </div>
-                            <p className="text-xs text-charcoal-muted truncate">
-                              {appt.reason || 'Clinical consultation'}
-                            </p>
-                          </div>
-                          {appt.meeting_link && (
-                            <a
-                              href={appt.meeting_link}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shrink-0 text-center"
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="font-serif text-xl font-semibold text-charcoal">
+                            Doctor Appointments
+                          </h3>
+                          <p className="text-xs text-charcoal-muted">
+                            {profile?.linked_doctor_name || profile?.doctor_name || 'Dr. Ananya Sharma'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="inline-flex bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)]"
+                            role="group"
+                            aria-label="Filter appointments"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setApptFilter('upcoming')}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                apptFilter === 'upcoming'
+                                  ? 'bg-[var(--primary)] text-white'
+                                  : 'text-charcoal-muted hover:text-charcoal'
+                              }`}
                             >
-                              Join Video
-                            </a>
+                              Upcoming ({upcomingAppts.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setApptFilter('history')}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                apptFilter === 'history'
+                                  ? 'bg-[var(--primary)] text-white'
+                                  : 'text-charcoal-muted hover:text-charcoal'
+                              }`}
+                            >
+                              History ({historyAppts.length})
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setIsTelehealthOpen(true)}
+                            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5"
+                          >
+                            <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Book</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {displayedAppts.length === 0 ? (
+                        <div className="p-8 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-center space-y-3">
+                          <Video className="w-10 h-10 text-teal mx-auto" />
+                          <h4 className="font-serif text-lg font-semibold text-charcoal">
+                            {apptFilter === 'upcoming' ? 'No Upcoming Appointments' : 'No Past Appointments'}
+                          </h4>
+                          {apptFilter === 'upcoming' && (
+                            <button
+                              type="button"
+                              onClick={() => setIsTelehealthOpen(true)}
+                              className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
+                            >
+                              Book Appointment
+                            </button>
                           )}
                         </div>
-                      ))}
+                      ) : (
+                        <div className="space-y-2.5">
+                          {displayedAppts.map((appt) => (
+                            <div
+                              key={appt.id}
+                              className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            >
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-semibold text-charcoal">
+                                    {appt.requested_date || 'Date pending'}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] capitalize">
+                                    {appt.status || 'Requested'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-charcoal-muted truncate">
+                                  {appt.reason || 'Clinical consultation'}
+                                </p>
+                              </div>
+                              {appt.meeting_link && apptFilter === 'upcoming' && (
+                                <a
+                                  href={appt.meeting_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shrink-0 text-center"
+                                >
+                                  Join Video
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
-                  <div>
-                    <h3 className="font-serif text-xl font-semibold text-charcoal">
-                      Messages With Your Care Team
-                    </h3>
-                    <p className="text-xs text-charcoal-muted">
-                      {profile?.linked_doctor_name || profile?.doctor_name || 'Your Care Team'} · {messages.length} message{messages.length === 1 ? '' : 's'}
-                    </p>
+                    <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+                      <div>
+                        <h3 className="font-serif text-xl font-semibold text-charcoal">
+                          Messages
+                        </h3>
+                        <p className="text-xs text-charcoal-muted">
+                          {profile?.linked_doctor_name || profile?.doctor_name || 'Dr. Ananya Sharma'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="w-full py-3 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-xs font-semibold shadow-warm-sm flex items-center justify-center gap-2"
+                      >
+                        <MessageSquare className="w-4 h-4 text-teal" />
+                        <span>Open Messages</span>
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-xs text-charcoal-muted">
-                    Send a private question or update directly to your doctor&apos;s office and view your full message history.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setIsChatOpen(true)}
-                    className="w-full py-3 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-xs font-semibold shadow-warm-sm flex items-center justify-center gap-2"
-                  >
-                    <MessageSquare className="w-4 h-4 text-teal" />
-                    <span>Open Messages ({messages.length})</span>
-                  </button>
-                </div>
-              </div>
-            )}
+                );
+              })()}
           </div>
         )}
 
