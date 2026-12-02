@@ -74,8 +74,8 @@ export function App() {
         <LandingPage
           onGetStarted={() => {
             setInitialRole('patient');
-            setView('register');
-            window.location.hash = '#register';
+            setView('login');
+            window.location.hash = '#login';
           }}
           onSignIn={(role) => {
             setInitialRole(role || 'patient');

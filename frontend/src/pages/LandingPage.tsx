@@ -16,12 +16,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const handleStart = () => {
     if (onGetStarted) onGetStarted();
-    else if (onNavigate) onNavigate('register', 'patient');
-  };
-
-  const handleLogin = (role: 'patient' | 'doctor' = 'patient') => {
-    if (onSignIn) onSignIn(role);
-    else if (onNavigate) onNavigate('login', role);
+    else if (onSignIn) onSignIn('patient');
+    else if (onNavigate) onNavigate('login', 'patient');
   };
 
   return (
@@ -79,13 +75,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               Get Started
               <ArrowRight className="w-4 h-4 text-cream" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleLogin()}
-              className="px-6 py-3.5 rounded-xl bg-cream hover:bg-white text-charcoal font-semibold text-base border border-outline-variant shadow-warm-sm transition-all duration-200 active:scale-[0.98]"
-            >
-              Sign In
             </button>
           </div>
         </motion.div>
