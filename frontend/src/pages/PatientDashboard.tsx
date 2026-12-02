@@ -196,6 +196,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [chartsData, setChartsData] = useState<any | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
 
   // Modals
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
@@ -402,18 +403,20 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
   const loadSupportingData = useCallback(async (days: ReportingPeriodDays) => {
     try {
-      const [profRes, alertsRes, chartsRes, histRes, apptsRes] = await Promise.all([
+      const [profRes, alertsRes, chartsRes, histRes, apptsRes, msgsRes] = await Promise.all([
         api.getPatientProfile().catch(() => null),
         api.listAlerts().catch(() => []),
         api.getCharts(days).catch(() => null),
         api.getCheckInHistory().catch(() => []),
         api.listAppointments().catch(() => []),
+        api.getMessages().catch(() => []),
       ]);
       setProfile(profRes);
       setAlerts(alertsRes);
       setChartsData(chartsRes);
       setHistory(histRes);
       setAppointments(apptsRes);
+      setMessages(msgsRes);
     } catch (err) {
       console.error('Error loading supporting patient telemetry:', err);
     }
@@ -621,7 +624,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
         const visibleNavTabs = [
           { id: 'overview', label: 'Dashboard', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
-          { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights', 'journey'], badgeCount: activeInsightCount },
+          { id: 'symptoms_factors', label: 'Symptoms', icon: Heart, activeWhen: ['symptoms_factors'], badgeCount: 0 },
+          { id: 'calendar', label: 'Calendar & Meds', icon: CalendarIcon, activeWhen: ['calendar', 'medications'], badgeCount: 0 },
+          { id: 'telehealth', label: 'Visits & Chat', icon: Video, activeWhen: ['telehealth', 'labs', 'care_companion'], badgeCount: appointments.length },
+          { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights'], badgeCount: activeInsightCount },
+          { id: 'journey', label: 'Journey', icon: BookOpen, activeWhen: ['journey'], badgeCount: 0 },
+          { id: 'reports', label: 'Reports', icon: FileText, activeWhen: ['reports'], badgeCount: 0 },
           { id: 'settings', label: 'Settings', icon: SlidersHorizontal, activeWhen: ['settings', 'my_menocare'], badgeCount: 0 },
         ].filter((tab) => {
           if (tab.id === 'overview' || tab.id === 'settings') return true;
@@ -688,6 +696,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         );
                       })}
                     </nav>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setIsReportPreviewOpen(true)}
+                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-secondary)] text-charcoal hover:bg-[var(--surface-hover)] border border-[var(--card-border)] transition-all"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                        <span>Clinician Report</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -915,19 +934,28 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 {!useCustomGrid ? (
                   <div className="space-y-4">
                     <SimplifiedDashboardView
-                      displayName={displayName}
+                      greetingHeadline={greetingHeadline}
+                      returnContextLine={returnContextLine}
+                      strawStage={profile?.straw_stage}
                       overview={overview}
                       selectedDays={selectedDays}
                       onSelectDays={handleSelectDays}
                       hasCompletedCheckInToday={hasCompletedCheckInToday}
                       answeredTodayCount={hasCompletedCheckInToday ? 13 : 0}
                       totalQuestionsCount={13}
-                      alertsCount={alerts.length}
-                      nextActionsCount={(overview.next_actions || []).length}
-                      cycleDaysAgo={cycleSnapshot ? cycleSnapshot.daysSince : null}
-                      appointmentsCount={appointments.length}
+                      streakDays={profile?.logging_streak_days ?? 0}
+                      hotFlashesToday={hotFlashesToday}
+                      alerts={alerts}
+                      nextActions={formattedOverviewActions}
+                      cycleSnapshot={cycleSnapshot}
+                      appointments={appointments}
+                      messages={messages}
+                      doctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
                       medications={medications}
                       onOpenCheckIn={() => setIsCheckInOpen(true)}
+                      onOpenTelehealth={() => setIsTelehealthOpen(true)}
+                      onOpenChat={() => setIsChatOpen(true)}
+                      onOpenReport={() => setIsReportPreviewOpen(true)}
                       onOpenSymptomTrend={handleDrillDownTrend}
                       onOpenTab={(t) => setActiveTab(t as any)}
                     />
@@ -1296,46 +1324,97 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
-                  <h3 className="font-serif text-xl font-semibold text-charcoal">
-                    Your Upcoming Appointments
-                  </h3>
-                  <p className="text-xs text-charcoal-muted">
-                    Secure, private video room for scheduled appointments with your doctor.
-                  </p>
-                  <div className="p-8 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-center space-y-3">
-                    <Video className="w-10 h-10 text-teal mx-auto" />
-                    <h4 className="font-serif text-lg font-semibold text-charcoal">
-                      Virtual Consultation Ready
-                    </h4>
-                    <p className="text-xs text-charcoal-muted max-w-md mx-auto text-pretty">
-                      {appointments.length > 0
-                        ? `You have ${appointments.length} appointment request(s) on file. Your symptom logs are organized for review.`
-                        : 'Request a video consultation with your linked clinician anytime.'}
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-serif text-xl font-semibold text-charcoal">
+                        Doctor Appointments
+                      </h3>
+                      <p className="text-xs text-charcoal-muted">
+                        With {profile?.linked_doctor_name || profile?.doctor_name || 'Your Attending Doctor'}
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setIsTelehealthOpen(true)}
-                      className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
+                      className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5"
                     >
-                      Open Telehealth Hub
+                      <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Book Appointment</span>
                     </button>
                   </div>
+
+                  {appointments.length === 0 ? (
+                    <div className="p-8 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-center space-y-3">
+                      <Video className="w-10 h-10 text-teal mx-auto" />
+                      <h4 className="font-serif text-lg font-semibold text-charcoal">
+                        No Appointments Yet
+                      </h4>
+                      <p className="text-xs text-charcoal-muted max-w-md mx-auto text-pretty">
+                        Request a video consultation with your linked clinician anytime.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsTelehealthOpen(true)}
+                        className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
+                      >
+                        Request Consultation
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {appointments.map((appt) => (
+                        <div
+                          key={appt.id}
+                          className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-charcoal">
+                                {appt.requested_date || 'Date pending'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] capitalize">
+                                {appt.status || 'Requested'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-charcoal-muted truncate">
+                              {appt.reason || 'Clinical consultation'}
+                            </p>
+                          </div>
+                          {appt.meeting_link && (
+                            <a
+                              href={appt.meeting_link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shrink-0 text-center"
+                            >
+                              Join Video
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
-                  <h3 className="font-serif text-xl font-semibold text-charcoal">
-                    Messages With Your Care Team
-                  </h3>
+                  <div>
+                    <h3 className="font-serif text-xl font-semibold text-charcoal">
+                      Messages With Your Care Team
+                    </h3>
+                    <p className="text-xs text-charcoal-muted">
+                      {profile?.linked_doctor_name || profile?.doctor_name || 'Your Care Team'} · {messages.length} message{messages.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
                   <p className="text-xs text-charcoal-muted">
-                    Send a private question or update directly to your doctor&apos;s office.
+                    Send a private question or update directly to your doctor&apos;s office and view your full message history.
                   </p>
                   <button
                     type="button"
                     onClick={() => setIsChatOpen(true)}
-                    className="w-full py-3 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-xs font-medium shadow-warm-sm flex items-center justify-center gap-2"
+                    className="w-full py-3 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-xs font-semibold shadow-warm-sm flex items-center justify-center gap-2"
                   >
                     <MessageSquare className="w-4 h-4 text-teal" />
-                    <span>Open Messages</span>
+                    <span>Open Messages ({messages.length})</span>
                   </button>
                 </div>
               </div>
@@ -1593,9 +1672,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
       <PatientTelehealthModal
         isOpen={isTelehealthOpen}
         onClose={() => setIsTelehealthOpen(false)}
+        doctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
         onSuccess={() => loadAllData(selectedDays)}
       />
-      <CareTeamChatModal isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+      <CareTeamChatModal
+        isOpen={isChatOpen}
+        doctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
+        onClose={() => {
+          setIsChatOpen(false);
+          api.getMessages().then(setMessages).catch(() => {});
+        }}
+      />
       <ClinicalScienceDrawer isOpen={isScienceOpen} onClose={() => setIsScienceOpen(false)} />
       <ReportPreviewModal
         isOpen={isReportPreviewOpen}

@@ -401,7 +401,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         </div>
       )}
 
-      {/* Simplified Settings Sub-navigation */}
+      {/* Settings Sub-navigation (All Patient Settings Preserved) */}
       <div
         className="flex flex-wrap items-center gap-2"
         role="tablist"
@@ -410,6 +410,10 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         {(
           [
             { id: 'profile', label: 'Profile', icon: User },
+            { id: 'goals', label: 'Goals', icon: Target },
+            { id: 'preferences', label: 'Health', icon: Heart },
+            { id: 'notifications', label: 'Notifications', icon: Bell },
+            { id: 'privacy_learning', label: 'Privacy', icon: Lock },
             { id: 'appearance', label: 'Appearance', icon: Palette },
           ] as const
         ).map((tab) => {
