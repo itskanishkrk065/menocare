@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   FileText,
+  History,
   MessageSquare,
   RotateCcw,
   Sparkles,
@@ -23,6 +24,7 @@ interface PatientInsightsViewProps {
   onTriggerAction: (target: string) => void;
   onDiscussAlert: (alert: any) => void;
   onOpenReport?: () => void;
+  onOpenHistory?: () => void;
   onMessageDoctor?: () => void;
 }
 
@@ -35,7 +37,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
   onTriggerAction,
   onDiscussAlert,
   onOpenReport,
-  onMessageDoctor,
+  onOpenHistory,
 }) => {
   const [patternFilter, setPatternFilter] = useState<'active' | 'earlier'>('active');
 
@@ -64,77 +66,61 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
   const displayedPatterns = patternFilter === 'active' ? activePatterns : earlierPatterns;
 
   return (
-    <div className="space-y-6">
-      {/* Clean Header with Direct Doctor Discussion */}
-      <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+    <div className="space-y-5">
+      {/* Single Clean Top Bar: Health Insights + Health History + Clinician Report */}
+      <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
             Health Insights
           </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            Clear summary of what your logs show so you can talk with your doctor.
-          </p>
+          {/* Compact Summary Chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100/80 text-amber-900 border border-amber-300/80 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/60">
+              <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              Active Patterns: {activePatterns.length}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              Next Steps: {formattedActions.length}
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {onMessageDoctor && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenHistory && (
             <button
               type="button"
-              onClick={onMessageDoctor}
-              className="min-h-[42px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-2 shadow-warm-sm"
+              onClick={onOpenHistory}
+              className="min-h-[38px] px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <MessageSquare className="w-4 h-4" aria-hidden="true" />
-              <span>Discuss with Doctor</span>
+              <History className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <span>Health History</span>
             </button>
           )}
           {onOpenReport && (
             <button
               type="button"
               onClick={onOpenReport}
-              className="min-h-[42px] px-4 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-2"
+              className="min-h-[38px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <FileText className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Clinician Report</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Quick Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="rounded-2xl p-4 bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] block">
-              Active Patterns
-            </span>
-            <span className="font-serif text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-              {activePatterns.length}
-            </span>
-          </div>
-          <AlertCircle className="w-5 h-5 text-[var(--primary)]" aria-hidden="true" />
-        </div>
-
-        <div className="rounded-2xl p-4 bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] block">
-              Next Steps
-            </span>
-            <span className="font-serif text-2xl font-bold text-[var(--text-primary)] tabular-nums">
-              {formattedActions.length}
-            </span>
-          </div>
-          <Sparkles className="w-5 h-5 text-[var(--primary)]" aria-hidden="true" />
-        </div>
-      </div>
-
-      {/* Patterns List */}
-      <section className="space-y-3" aria-label="Health Patterns">
+      {/* Boxed Section 1: What Your Logs Show */}
+      <section
+        className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4"
+        aria-label="What Your Logs Show"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
             What Your Logs Show
           </h2>
           <div
-            className="inline-flex bg-[var(--card-bg)] p-1 rounded-xl border border-[var(--card-border)]"
+            className="inline-flex bg-[var(--surface-secondary)] p-1 rounded-xl border border-[var(--card-border)]"
             role="group"
             aria-label="Filter health patterns"
           >
@@ -144,7 +130,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                 type="button"
                 onClick={() => setPatternFilter(tab)}
                 aria-pressed={patternFilter === tab}
-                className={`min-h-[34px] px-3.5 rounded-lg text-xs font-semibold capitalize ${
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold capitalize ${
                   patternFilter === tab
                     ? 'bg-[var(--primary)] text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -157,7 +143,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
         </div>
 
         {displayedPatterns.length === 0 ? (
-          <div className="rounded-2xl p-6 bg-[var(--card-bg)] border border-[var(--card-border)] text-sm text-[var(--text-secondary)]">
+          <div className="rounded-xl p-5 bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-secondary)]">
             {patternFilter === 'active'
               ? 'No active patterns noticed right now.'
               : 'No earlier patterns.'}
@@ -167,18 +153,28 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
             {displayedPatterns.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-2xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className={`rounded-xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  patternFilter === 'active'
+                    ? 'border-amber-400/80 bg-amber-50/70 dark:bg-amber-950/25 dark:border-amber-700/70'
+                    : 'border-[var(--card-border)] bg-[var(--surface-secondary)]'
+                }`}
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+                    <h3
+                      className={`font-sans text-sm sm:text-base font-bold uppercase tracking-wide ${
+                        patternFilter === 'active'
+                          ? 'text-amber-800 dark:text-amber-300'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
                       {entry.copy.shortTitle}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)]">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 dark:bg-black/20 text-[var(--text-secondary)] border border-amber-300/60 dark:border-amber-700/50">
                       {entry.firstNoticed}
                     </span>
                   </div>
-                  <p className="text-sm text-[var(--text-secondary)]">
+                  <p className="text-sm text-[var(--text-primary)]">
                     {entry.copy.body}
                   </p>
                 </div>
@@ -198,7 +194,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                       onClick={() =>
                         onUpdateInsightStatus(entry.id, 'done', entry.signature)
                       }
-                      className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
+                      className="min-h-[38px] px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Done</span>
@@ -209,7 +205,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                       onClick={() =>
                         onUpdateInsightStatus(entry.id, 'active', entry.signature)
                       }
-                      className="min-h-[38px] px-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
+                      className="min-h-[38px] px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Restore</span>
@@ -222,17 +218,25 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
         )}
       </section>
 
-      {/* Simple Next Steps */}
-      {formattedActions.length > 0 && (
-        <section className="space-y-3" aria-label="Next Steps">
-          <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-            Next Steps
-          </h2>
+      {/* Boxed Section 2: What We Can Do (Next Steps) */}
+      <section
+        className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4"
+        aria-label="What We Can Do"
+      >
+        <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+          What We Can Do
+        </h2>
+
+        {formattedActions.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            No pending steps right now.
+          </p>
+        ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {formattedActions.map((act) => (
               <div
                 key={act.id}
-                className="rounded-2xl p-4 bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between gap-3"
+                className="rounded-xl p-4 bg-[var(--surface-secondary)] border border-[var(--card-border)] flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-[var(--text-primary)]">
@@ -248,7 +252,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onTriggerAction(act.target)}
-                    className="min-h-[36px] px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] text-xs font-semibold shrink-0"
+                    className="min-h-[36px] px-3 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold shrink-0"
                   >
                     Open
                   </button>
@@ -256,8 +260,8 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
               </div>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 };

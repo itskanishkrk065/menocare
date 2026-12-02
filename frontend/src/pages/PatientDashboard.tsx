@@ -850,22 +850,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               </div>
             ) : overview ? (
               <div className="space-y-4">
-                {/* Top Health Pattern Checkup / Warning Notification */}
+                {/* Top Health Pattern Notice — Calm, Non-Alarming Prompt */}
                 {(() => {
                   const activeAlertSig = alerts
                     .map((a) => `${a.id}:${a.condition_code || ''}:${a.severity || ''}`)
                     .join('|');
                   if (alerts.length === 0 || dismissedAlertSig === activeAlertSig) return null;
-                  const topAlert = alerts[0];
-                  const alertTitle =
-                    topAlert?.condition_name ||
-                    topAlert?.title ||
-                    'Health pattern checkup notice';
-                  const alertDetail =
-                    topAlert?.patient_message ||
-                    topAlert?.message ||
-                    topAlert?.description ||
-                    'A pattern in your recent logs may be worth reviewing with your care team.';
                   return (
                     <div
                       role="alert"
@@ -875,19 +865,21 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <AlertCircle className="w-4 h-4 text-[#C25D48] shrink-0" aria-hidden="true" />
                         <span className="text-[var(--text-primary)]">
-                          <strong>
-                            {alerts.length > 1
-                              ? `${alerts.length} health pattern warnings — ${alertTitle}:`
-                              : `Health pattern warning — ${alertTitle}:`}
-                          </strong>{' '}
-                          {alertDetail}
+                          <strong>We found a clinical pattern in your logs.</strong> Please consult with your doctor or schedule an appointment.
                         </span>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setActiveTab('insights')}
+                          onClick={() => setIsTelehealthOpen(true)}
                           className="text-xs font-semibold text-[#9E3F2C] hover:underline"
+                        >
+                          Schedule
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('insights')}
+                          className="text-xs font-semibold text-[var(--text-primary)] hover:underline"
                         >
                           Review
                         </button>
@@ -1465,52 +1457,43 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* ============================================================ */}
         {(activeTab === 'insights' || activeTab === 'journey') && (
           <div className="space-y-4">
-            <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
-              <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
-                Insights
-              </h1>
-              <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInsightsSubTab('summary');
-                    setActiveTab('insights');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    activeTab === 'insights' && insightsSubTab === 'summary'
-                      ? 'bg-[var(--primary)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  Trends &amp; Observations
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInsightsSubTab('history');
-                    setActiveTab('insights');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    activeTab === 'journey' || (activeTab === 'insights' && insightsSubTab === 'history')
-                      ? 'bg-[var(--primary)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  Health History
-                </button>
-              </div>
-            </div>
-
             {activeTab === 'journey' || insightsSubTab === 'history' ? (
-              <MyHealthJourneyView
-                healthPriorities={healthPriorities}
-                weeklyReflectionsEnabled={weeklyReflectionsEnabled}
-                onNavigateTab={(tab) => setActiveTab(tab as any)}
-                onToggleReflections={(enabled) => {
-                  setWeeklyReflectionsEnabled(enabled);
-                  api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
-                }}
-              />
+              <div className="space-y-4">
+                <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
+                    Health History
+                  </h1>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInsightsSubTab('summary');
+                        setActiveTab('insights');
+                      }}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"
+                    >
+                      Health Insights
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsReportPreviewOpen(true)}
+                      className="min-h-[36px] px-3.5 rounded-xl bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                      <span>Clinician Report</span>
+                    </button>
+                  </div>
+                </div>
+                <MyHealthJourneyView
+                  healthPriorities={healthPriorities}
+                  weeklyReflectionsEnabled={weeklyReflectionsEnabled}
+                  onNavigateTab={(tab) => setActiveTab(tab as any)}
+                  onToggleReflections={(enabled) => {
+                    setWeeklyReflectionsEnabled(enabled);
+                    api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
+                  }}
+                />
+              </div>
             ) : (
               <PatientInsightsView
                 alerts={alerts}
@@ -1520,6 +1503,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 appointments={appointments}
                 insightStates={insightStates}
                 onUpdateInsightStatus={handleUpdateInsightStatus}
+                onOpenHistory={() => setInsightsSubTab('history')}
                 onTriggerAction={(target) => {
                   if (target.startsWith('trend:')) {
                     setActiveTab('overview');
