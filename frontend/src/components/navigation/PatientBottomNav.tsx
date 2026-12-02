@@ -72,18 +72,18 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
           <span className="text-[10px] font-bold text-[var(--primary)] tracking-tight mt-1">Check-in</span>
         </div>
 
-        {/* Tab 4: Care (Medications & Calendar) */}
+        {/* Tab 4: Settings */}
         <button
           type="button"
-          onClick={() => onSelectTab('medications')}
+          onClick={() => onSelectTab('settings')}
           className={`flex flex-col items-center justify-center flex-1 h-full min-w-[56px] min-h-[48px] transition-colors ${
-            activeTab === 'medications' || activeTab === 'calendar' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
+            activeTab === 'settings' || activeTab === 'my_menocare' ? 'text-[var(--primary)]' : 'text-charcoal-muted hover:text-charcoal'
           }`}
         >
-          <div className={`p-1 rounded-xl transition-all ${activeTab === 'medications' || activeTab === 'calendar' ? 'bg-[var(--accent-soft)]' : ''}`}>
+          <div className={`p-1 rounded-xl transition-all ${activeTab === 'settings' || activeTab === 'my_menocare' ? 'bg-[var(--accent-soft)]' : ''}`}>
             <Pill className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Care</span>
+          <span className="text-[10px] font-semibold tracking-tight mt-0.5">Settings</span>
         </button>
 
         {/* Tab 5: More Drawer */}

@@ -44,6 +44,7 @@ import { MedicationAdherenceCard } from '../components/patient/MedicationAdheren
 import { MRSAssessmentModal } from '../components/patient/MRSAssessmentModal';
 import { CareTeamChatModal } from '../components/patient/CareTeamChatModal';
 import { BiomarkerGaugesCard } from '../components/patient/BiomarkerGaugesCard';
+import { SimplifiedDashboardView } from '../components/patient/SimplifiedDashboardView';
 import { PageSectionEditor } from '../dashboard/components/PageSectionEditor';
 import { getPatientBentoData } from '@/lib/bento-adapters';
 import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawer';
@@ -139,6 +140,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
   const [careSubTab, setCareSubTab] = useState<'calendar' | 'medications'>('calendar');
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'prepare' | 'labs'>('visits');
   const [insightsSubTab, setInsightsSubTab] = useState<'summary' | 'history'>('summary');
+  const [useCustomGrid, setUseCustomGrid] = useState(false);
 
   const [selectedDays, setSelectedDays] = useState<ReportingPeriodDays>(30);
   const [preferredDisplayName, setPreferredDisplayName] = useState<string | null>(null);
@@ -619,13 +621,10 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
         const visibleNavTabs = [
           { id: 'overview', label: 'Dashboard', icon: Activity, activeWhen: ['overview'], badgeCount: 0 },
-          { id: 'symptoms_factors', label: 'Check-in', icon: ClipboardList, activeWhen: ['symptoms_factors', 'calendar', 'medications'], badgeCount: 0 },
           { id: 'insights', label: 'Insights', icon: Sparkles, activeWhen: ['insights', 'journey'], badgeCount: activeInsightCount },
-          { id: 'reports', label: 'Reports', icon: FileText, activeWhen: ['reports', 'telehealth', 'labs', 'care_companion'], badgeCount: 0 },
-          { id: 'settings', label: 'Settings', icon: SlidersHorizontal, activeWhen: ['settings'], badgeCount: 0 },
-          { id: 'my_menocare', label: 'Profile', icon: User, activeWhen: ['my_menocare'], badgeCount: 0 },
+          { id: 'settings', label: 'Settings', icon: SlidersHorizontal, activeWhen: ['settings', 'my_menocare'], badgeCount: 0 },
         ].filter((tab) => {
-          if (tab.id === 'overview' || tab.id === 'my_menocare' || tab.id === 'settings') return true;
+          if (tab.id === 'overview' || tab.id === 'settings') return true;
           const hidden = expSettings?.hidden_tabs || [];
           return !hidden.includes(tab.id);
         });
@@ -912,8 +911,48 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </div>
                 )}
 
-                {/* Modular 12-Column Drag-and-Drop Dashboard (Phase 7) */}
-                <DashboardGridEditor
+                {/* Clean Reference-Layout Dashboard (Default) */}
+                {!useCustomGrid ? (
+                  <div className="space-y-4">
+                    <SimplifiedDashboardView
+                      displayName={displayName}
+                      overview={overview}
+                      selectedDays={selectedDays}
+                      onSelectDays={handleSelectDays}
+                      hasCompletedCheckInToday={hasCompletedCheckInToday}
+                      answeredTodayCount={hasCompletedCheckInToday ? 13 : 0}
+                      totalQuestionsCount={13}
+                      alertsCount={alerts.length}
+                      nextActionsCount={(overview.next_actions || []).length}
+                      cycleDaysAgo={cycleSnapshot ? cycleSnapshot.daysSince : null}
+                      appointmentsCount={appointments.length}
+                      medications={medications}
+                      onOpenCheckIn={() => setIsCheckInOpen(true)}
+                      onOpenSymptomTrend={handleDrillDownTrend}
+                      onOpenTab={(t) => setActiveTab(t as any)}
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setUseCustomGrid(true)}
+                        className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--primary)] px-3 py-1.5 rounded-lg"
+                      >
+                        Customize Widgets
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setUseCustomGrid(false)}
+                        className="text-xs font-semibold text-[var(--primary)] hover:underline px-3 py-1.5 rounded-lg"
+                      >
+                        Back to Clean Dashboard
+                      </button>
+                    </div>
+                    <DashboardGridEditor
                   layout={dashboardLayout}
                   experienceSettings={personalisationProfile?.experience_settings}
                   onUpdateExperienceSettings={async (nextExp) => {
@@ -982,7 +1021,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     api.saveDashboardLayout(next).catch(() => {});
                   }}
                 />
+                  </div>
+                )}
 
+                {useCustomGrid && (
+                  <>
                 {/* Priority Focus Strip (Phase 2: adapts to patient's Phase 1 health priorities) */}
                 <PriorityFocusStrip
                   priorities={healthPriorities}
@@ -1065,6 +1108,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     </div>
                   )}
                 </div>
+                  </>
+                )}
               </div>
             ) : null}
           </div>
@@ -1501,7 +1546,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* ============================================================ */}
         {(activeTab === 'settings' || activeTab === 'my_menocare') && (
           <MyMenoCareView
-            initialTab={activeTab === 'settings' ? 'preferences' : 'profile'}
+            initialTab="profile"
             onOpenReport={() => setIsReportPreviewOpen(true)}
             onPersonalisationUpdated={(updated) => {
               applyPersonalisation(updated);

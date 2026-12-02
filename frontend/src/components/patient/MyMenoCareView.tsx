@@ -376,25 +376,13 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       >
         <div className="space-y-1">
           <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
-            {activeSettingsTab === 'profile' ? 'Profile' : 'Settings'}
+            Settings
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowSetupWizard(true)}
-            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              {expSettings.onboarding_setup_status === 'skipped'
-                ? 'Resume Setup Wizard'
-                : 'Setup Wizard'}
-            </span>
-          </button>
           <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
             <Lock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-            <span>Private to you — not shared automatically with clinicians</span>
+            <span>Private</span>
           </div>
         </div>
       </div>
@@ -422,9 +410,6 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
         {(
           [
             { id: 'profile', label: 'Profile', icon: User },
-            { id: 'preferences', label: 'Health', icon: SlidersHorizontal },
-            { id: 'notifications', label: 'Notifications', icon: Bell },
-            { id: 'privacy_learning', label: 'Privacy', icon: Lock },
             { id: 'appearance', label: 'Appearance', icon: Palette },
           ] as const
         ).map((tab) => {
@@ -464,11 +449,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           </div>
           <div>
             <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-              My Profile
+              Profile
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Your account details and how you would like MenoCare to greet you.
-            </p>
           </div>
         </div>
 
@@ -545,17 +527,14 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             </div>
             <div>
               <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                My Health Priorities
+                Priorities
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Choose up to three areas you want to focus on right now. These are personal preferences, not diagnoses.
-              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="px-3 py-1 rounded-full bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-              {priorities.length} of 3 selected
+              {priorities.length} / 3
             </span>
             {prioritiesSavedMsg && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
@@ -565,12 +544,6 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             )}
           </div>
         </div>
-
-        {priorities.length === 0 && (
-          <div className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-xs text-[var(--text-secondary)]">
-            No priorities selected yet. Tap up to three symptom areas below that feel most important to you right now — you can change them at any time.
-          </div>
-        )}
 
         {priorityLimitMsg && (
           <div
@@ -596,30 +569,25 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 disabled={savingPriorities}
                 aria-pressed={selected}
                 onClick={() => handleTogglePriority(opt.code)}
-                className={`text-left p-3.5 rounded-xl border transition-all min-h-[88px] flex flex-col justify-between ${
+                className={`text-left p-3.5 rounded-xl border transition-all min-h-[56px] flex items-center justify-between gap-2 ${
                   selected
-                    ? 'bg-[#E4EFE6] border-[#78A684] shadow-warm-sm'
+                    ? 'bg-[var(--accent-soft)] border-[var(--primary)] shadow-warm-sm'
                     : 'bg-[var(--surface-secondary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    {opt.label}
-                  </span>
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                      selected
-                        ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
-                        : 'bg-[var(--card-bg)] border-[var(--card-border)]'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {selected && <Check className="w-3 h-3" />}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-1.5 leading-snug">
-                  {opt.description}
-                </p>
+                <span className="text-sm font-semibold text-[var(--text-primary)]">
+                  {opt.label}
+                </span>
+                <span
+                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
+                    selected
+                      ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                      : 'bg-[var(--card-bg)] border-[var(--card-border)]'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {selected && <Check className="w-3 h-3" />}
+                </span>
               </button>
             );
           })}
@@ -1159,11 +1127,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             </div>
             <div>
               <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                Appearance &amp; Accessibility
+                Appearance
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Adjust theme, accent colour, text size, spacing, and motion to suit your comfort.
-              </p>
             </div>
           </div>
 
