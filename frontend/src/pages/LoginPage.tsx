@@ -163,11 +163,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div>
             <span className="font-serif text-2xl font-semibold tracking-tight text-charcoal flex items-center gap-2">
               MenoCare
-              <span className="text-xs font-sans font-medium px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
-                Women's Health
-              </span>
             </span>
-            <p className="text-xs text-charcoal-muted font-medium">Your Menopause & Hormonal Care Companion</p>
           </div>
         </div>
 
@@ -194,53 +190,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left Column: Clear & Warm Reassurance */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-full text-[var(--primary)] text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-              <span>Evidence-Based Care</span>
-            </div>
-
-            <div className="space-y-3">
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-normal text-charcoal leading-[1.18] tracking-tight">
-                Clear, compassionate care for your <span className="italic font-normal text-[var(--primary)]">menopause journey</span>.
-              </h1>
-              <p className="text-sm text-charcoal-muted leading-relaxed max-w-md text-pretty">
-                Track your daily symptoms in seconds, see clear trends about your body's changes, and share reliable updates directly with your doctor.
-              </p>
-            </div>
-
-            {/* Feature highlights: Unnested, breathable list */}
-            <div className="space-y-4 pt-2">
-              <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Activity className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-charcoal">Menopause Stage Tracking</h2>
-                  <p className="text-xs text-charcoal-muted leading-relaxed text-pretty">Understand whether you are in perimenopause, late transition, or postmenopause based on your cycle changes.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <Stethoscope className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-charcoal">Connected With Your Doctor</h2>
-                  <p className="text-xs text-charcoal-muted leading-relaxed text-pretty">Share your symptom history, explore personalized hormone therapy options, and message your care team.</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[var(--peach-fill)] text-peach flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <ShieldCheck className="w-4 h-4 text-[#C48068]" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-charcoal">Private & Secure</h2>
-                  <p className="text-xs text-charcoal-muted leading-relaxed text-pretty">Your personal health notes and symptoms stay strictly private between you and your attending clinician.</p>
-                </div>
-              </div>
-            </div>
+          <div className="lg:col-span-5">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-normal text-charcoal leading-[1.18] tracking-tight">
+              Clear, compassionate care for your <span className="italic font-normal text-[var(--primary)]">menopause journey</span>.
+            </h1>
           </div>
 
           {/* Right Column: Interactive Portal Card */}

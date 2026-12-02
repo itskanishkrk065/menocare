@@ -1272,7 +1272,10 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             </div>
           </div>
 
-          {/* Text scale */}
+        </div>
+
+        {/* Aligned Text Size & Font Choice */}
+        <div className="pt-4 border-t border-[var(--card-border)] grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <span className="block text-xs font-semibold text-[var(--text-primary)]">
               Text size
@@ -1297,6 +1300,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                       text_scale: opt.value,
                       display_density: displayDensity,
                       motion_preference: motionPref,
+                      experience_settings: expSettings,
                     });
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
@@ -1310,223 +1314,120 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               ))}
             </div>
           </div>
-        </div>
 
-        {/* Stage 3: Extended Typography & Accessibility */}
-        <div className="pt-4 border-t border-[var(--card-border)] space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-[var(--text-primary)]">Font choice</span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    { value: 'default', label: 'Default' },
-                    { value: 'sans', label: 'Sans' },
-                    { value: 'dyslexia', label: 'Dyslexia' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={expSettings.font_family === opt.value}
-                    onClick={() => {
-                      const nextExp = { ...expSettings, font_family: opt.value };
-                      setExpSettings(nextExp);
-                      applyVisualPreferences({
-                        appearance_mode: appearanceMode,
-                        accent_palette: accentPalette,
-                        text_scale: textScale,
-                        display_density: displayDensity,
-                        motion_preference: motionPref,
-                        experience_settings: nextExp,
-                      });
-                    }}
-                    className={`h-9 rounded-xl border text-xs font-medium ${
-                      expSettings.font_family === opt.value
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Visual, Interaction & Cognitive Accessibility Toggles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {(
-              [
-                { key: 'high_contrast', label: 'High-contrast mode', desc: 'Stronger borders & darker secondary text' },
-                { key: 'reduced_color_intensity', label: 'Reduced colour intensity', desc: 'Softer pastel saturation' },
-                { key: 'colorblind_palette', label: 'Colour-blind-friendly charts', desc: 'Okabe-Ito distinct chart palette' },
-                { key: 'larger_chart_labels', label: 'Larger chart labels', desc: 'Increase SVG chart label size' },
-                { key: 'clearer_focus_borders', label: 'Clearer focus indicators', desc: 'Bold keyboard focus outline' },
-                { key: 'larger_controls', label: 'Larger controls (46px+)', desc: 'Easier tap and click targets' },
-                { key: 'focus_reading_mode', label: 'Focus Reading Mode', desc: 'Narrower, distraction-free reading' },
-                { key: 'simplify_experience', label: 'Simplify My Experience', desc: 'Shorter text & fewer visual elements' },
-              ] as const
-            ).map((toggle) => {
-              const checked = Boolean(expSettings[toggle.key]);
-              return (
-                <label
-                  key={toggle.key}
-                  className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 transition-colors ${
-                    checked
-                      ? 'bg-[var(--sage-fill)] border-[var(--primary)]'
-                      : 'bg-[var(--page-bg)] border-[var(--card-border)]'
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Font choice
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: 'default', label: 'Default' },
+                  { value: 'sans', label: 'Sans' },
+                  { value: 'dyslexia', label: 'Dyslexia' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={expSettings.font_family === opt.value}
+                  onClick={() => {
+                    const nextExp = { ...expSettings, font_family: opt.value };
+                    setExpSettings(nextExp);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                      experience_settings: nextExp,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    expSettings.font_family === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => {
-                      const nextExp = { ...expSettings, [toggle.key]: e.target.checked };
-                      setExpSettings(nextExp);
-                      applyVisualPreferences({
-                        appearance_mode: appearanceMode,
-                        accent_palette: accentPalette,
-                        text_scale: textScale,
-                        display_density: displayDensity,
-                        motion_preference: motionPref,
-                        experience_settings: nextExp,
-                      });
-                    }}
-                    className="mt-0.5"
-                  />
-                  <span className="space-y-0.5">
-                    <span className="block text-xs font-semibold text-[var(--text-primary)]">
-                      {toggle.label}
-                    </span>
-                    <span className="block text-[11px] text-[var(--text-secondary)]">
-                      {toggle.desc}
-                    </span>
-                  </span>
-                </label>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Layout */}
+        <div className="pt-4 border-t border-[var(--card-border)] space-y-3">
+          <span className="block text-xs font-semibold text-[var(--text-primary)]">
+            Navigation Layout
+          </span>
+          <div className="grid grid-cols-2 gap-2 max-w-md">
+            {(
+              [
+                { id: 'horizontal', label: 'Horizontal Bar' },
+                { id: 'vertical', label: 'Vertical Bar' },
+              ] as const
+            ).map((opt) => {
+              const active = (expSettings.nav_layout || 'horizontal') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setExpSettings({ ...expSettings, nav_layout: opt.id })
+                  }
+                  className={`h-11 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
               );
             })}
           </div>
 
-          {/* Navigation Layout & Sidebar Display */}
-          <div className="pt-4 border-t border-[var(--card-border)] space-y-3">
-            <div>
-              <h3 className="text-xs font-semibold text-[var(--text-primary)]">
-                Navigation Layout
-              </h3>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                Choose between the top bar or a left sidebar on desktop and tablet. Mobile stays drawer/bottom-nav friendly.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-              <div className="md:col-span-7 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'horizontal', label: 'Horizontal Top Bar' },
-                      { id: 'vertical', label: 'Vertical Left Sidebar' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = (expSettings.nav_layout || 'horizontal') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() =>
-                          setExpSettings({ ...expSettings, nav_layout: opt.id })
-                        }
-                        className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
-                          active
-                            ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                            : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {(expSettings.nav_layout || 'horizontal') === 'vertical' && (
-                  <div className="space-y-1.5">
-                    <span className="block text-xs font-semibold text-[var(--text-primary)]">
-                      Sidebar display
-                    </span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(
-                        [
-                          { id: 'expanded', label: 'Expanded' },
-                          { id: 'compact', label: 'Compact (Icons)' },
-                          { id: 'collapsible', label: 'Collapsible' },
-                        ] as const
-                      ).map((mode) => {
-                        const active = (expSettings.sidebar_mode || 'expanded') === mode.id;
-                        return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                              setExpSettings({
-                                ...expSettings,
-                                sidebar_mode: mode.id,
-                                sidebar_collapsed: mode.id === 'compact',
-                              })
-                            }
-                            className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-medium ${
-                              active
-                                ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--sage-text)] font-semibold'
-                                : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
-                            }`}
-                          >
-                            {mode.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Live Visual Navigation Preview */}
-              <div
-                className="md:col-span-5 rounded-xl p-3 bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2"
-                aria-label="Navigation layout preview"
-              >
-                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                  Preview:{' '}
-                  {(expSettings.nav_layout || 'horizontal') === 'horizontal'
-                    ? 'Horizontal top bar'
-                    : `Vertical sidebar (${expSettings.sidebar_mode || 'expanded'})`}
-                </div>
-                {(expSettings.nav_layout || 'horizontal') === 'horizontal' ? (
-                  <div className="rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] p-2 space-y-2">
-                    <div className="flex gap-1.5 pb-1.5 border-b border-[var(--card-border)]">
-                      <span className="h-2.5 w-10 rounded bg-[var(--primary)]" />
-                      <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
-                      <span className="h-2.5 w-10 rounded bg-[var(--card-border)]" />
-                    </div>
-                    <div className="h-10 rounded bg-[var(--accent-soft)]" />
-                  </div>
-                ) : (
-                  <div className="rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] p-2 flex gap-2">
-                    <div
-                      className={`rounded bg-[var(--accent-soft)] p-1.5 flex flex-col gap-1.5 ${
-                        expSettings.sidebar_mode === 'compact' ? 'w-6 items-center' : 'w-16'
+          {(expSettings.nav_layout || 'horizontal') === 'vertical' && (
+            <div className="space-y-2 max-w-md">
+              <span className="block text-xs font-semibold text-[var(--text-primary)]">
+                Sidebar display
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'expanded', label: 'Expanded' },
+                    { id: 'compact', label: 'Compact' },
+                    { id: 'collapsible', label: 'Collapsible' },
+                  ] as const
+                ).map((mode) => {
+                  const active = (expSettings.sidebar_mode || 'expanded') === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setExpSettings({
+                          ...expSettings,
+                          sidebar_mode: mode.id,
+                          sidebar_collapsed: mode.id === 'compact',
+                        })
+                      }
+                      className={`h-10 px-2.5 rounded-xl border text-xs font-medium ${
+                        active
+                          ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--sage-text)] font-semibold'
+                          : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
                       }`}
                     >
-                      <span className="h-2 w-full rounded bg-[var(--primary)]" />
-                      <span className="h-2 w-full rounded bg-[var(--card-border)]" />
-                      <span className="h-2 w-full rounded bg-[var(--card-border)]" />
-                    </div>
-                    <div className="flex-1 h-12 rounded bg-[var(--page-bg)]" />
-                  </div>
-                )}
+                      {mode.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
