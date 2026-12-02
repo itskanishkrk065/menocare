@@ -692,15 +692,52 @@
     --chart-tooltip-text: #F5EDE6;
   }
 
-  /* Phase 5: Controlled Typography Scaling */
+  /* Controlled Typography & Layout Scaling */
+  html {
+    --text-scale-factor: 1;
+    --layout-font-factor: 1;
+    --layout-max-w: 1360px;
+    --layout-gap: 1.5rem;
+    --layout-pad: 1.25rem;
+    font-size: calc(16px * var(--text-scale-factor) * var(--layout-font-factor));
+  }
   html[data-text-scale="standard"] {
-    font-size: 100%;
+    --text-scale-factor: 1;
   }
   html[data-text-scale="large"] {
-    font-size: 112.5%;
+    --text-scale-factor: 1.125;
   }
   html[data-text-scale="xlarge"] {
-    font-size: 125%;
+    --text-scale-factor: 1.25;
+  }
+  html[data-layout-size="small"] {
+    --layout-font-factor: 0.92;
+    --layout-max-w: 1120px;
+    --layout-gap: 1rem;
+    --layout-pad: 1rem;
+  }
+  html[data-layout-size="medium"] {
+    --layout-font-factor: 1;
+    --layout-max-w: 1360px;
+    --layout-gap: 1.5rem;
+    --layout-pad: 1.25rem;
+  }
+  html[data-layout-size="large"] {
+    --layout-font-factor: 1.08;
+    --layout-max-w: 1560px;
+    --layout-gap: 2rem;
+    --layout-pad: 1.5rem;
+  }
+
+  .patient-portal-container {
+    max-width: var(--layout-max-w, 1360px);
+  }
+  .patient-portal-container > .space-y-6 > :not([hidden]) ~ :not([hidden]),
+  .patient-portal-container > .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: var(--layout-gap, 1.5rem);
+  }
+  .patient-page-header {
+    padding: var(--layout-pad, 1.25rem);
   }
 
   /* Phase 5: Display Density */

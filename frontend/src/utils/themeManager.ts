@@ -65,6 +65,7 @@ export function applyVisualPreferences(prefs: Partial<VisualPreferences>, persis
 
   const exp = prefs.experience_settings || {};
   root.setAttribute('data-font', exp.font_family || 'default');
+  root.setAttribute('data-layout-size', exp.layout_size || 'medium');
   root.setAttribute('data-line-spacing', exp.line_spacing || 'standard');
   root.setAttribute('data-reading-width', exp.reading_width || 'standard');
   root.setAttribute('data-focus-reading', exp.focus_reading_mode ? 'true' : 'false');

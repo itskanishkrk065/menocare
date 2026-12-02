@@ -89,6 +89,7 @@ export interface ExperienceSettings {
   nav_layout?: 'horizontal' | 'vertical';
   sidebar_mode?: 'expanded' | 'compact' | 'collapsible';
   sidebar_collapsed?: boolean;
+  layout_size?: 'small' | 'medium' | 'large';
   pinned_tabs: string[];
   hidden_tabs: string[];
   preferred_topics: string[];
@@ -100,6 +101,7 @@ export const DEFAULT_EXPERIENCE_SETTINGS: ExperienceSettings = {
   visibility_rules: {},
   context_aware_enabled: true,
   font_family: 'default',
+  layout_size: 'medium',
   line_spacing: 'standard',
   reading_width: 'standard',
   focus_reading_mode: false,

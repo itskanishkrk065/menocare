@@ -66,9 +66,9 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
   const displayedPatterns = patternFilter === 'active' ? activePatterns : earlierPatterns;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Single Clean Top Bar: Health Insights + Health History + Clinician Report */}
-      <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
             Health Insights

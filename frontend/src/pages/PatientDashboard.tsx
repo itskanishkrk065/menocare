@@ -787,8 +787,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               <div
                 className={
                   navLayout === 'vertical'
-                    ? 'flex-1 min-w-0 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
-                    : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
+                    ? 'flex-1 min-w-0 patient-portal-container w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
+                    : 'patient-portal-container w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-6'
                 }
               >
         {/* Mobile Header for Non-Overview Tabs */}
@@ -1158,11 +1158,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               switch (item.component_id) {
                 case 'cm_subnav':
                   return (
-                    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
-                        <h2 className="font-serif text-lg font-semibold text-charcoal">
+                        <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
                           Calendar &amp; Meds
-                        </h2>
+                        </h1>
                       </div>
                       <div className="inline-flex items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto">
                         <button
@@ -1223,11 +1223,11 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* Tab 5 & 6: Care & Visits (Unified: Visits, Prepare & Questions, Labs) */}
         {(activeTab === 'labs' || activeTab === 'telehealth' || activeTab === 'care_companion') && (
           <div className="space-y-6">
-            <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-lg font-semibold text-charcoal">
+                <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
                   Care &amp; Visits
-                </h2>
+                </h1>
               </div>
               <div className="inline-flex flex-wrap items-center bg-[var(--surface-secondary)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto gap-0.5">
                 <button
@@ -1458,9 +1458,9 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {(activeTab === 'insights' || activeTab === 'journey') && (
           <div className="space-y-4">
             {activeTab === 'journey' || insightsSubTab === 'history' ? (
-              <div className="space-y-4">
-                <div className="bg-[var(--card-bg)] rounded-2xl p-4 border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
-                  <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
+              <div className="space-y-6">
+                <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3">
+                  <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
                     Health History
                   </h1>
                   <div className="flex items-center gap-2">
@@ -1530,10 +1530,10 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
         {/* REPORTS (CLINICAL SUMMARY, LABS & VISITS)                    */}
         {/* ============================================================ */}
         {activeTab === 'reports' && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h1 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
+                <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
                   Reports
                 </h1>
               </div>

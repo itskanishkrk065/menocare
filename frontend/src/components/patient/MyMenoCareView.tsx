@@ -1274,8 +1274,8 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
 
         </div>
 
-        {/* Aligned Text Size & Font Choice */}
-        <div className="pt-4 border-t border-[var(--card-border)] grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Aligned Text Size, Font Choice & Layout Size */}
+        <div className="pt-4 border-t border-[var(--card-border)] grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
             <span className="block text-xs font-semibold text-[var(--text-primary)]">
               Text size
@@ -1345,6 +1345,46 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     expSettings.font_family === opt.value
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--text-primary)]">
+              Layout size
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: 'small', label: 'Small' },
+                  { value: 'medium', label: 'Medium' },
+                  { value: 'large', label: 'Large' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={(expSettings.layout_size || 'medium') === opt.value}
+                  onClick={() => {
+                    const nextExp = { ...expSettings, layout_size: opt.value };
+                    setExpSettings(nextExp);
+                    applyVisualPreferences({
+                      appearance_mode: appearanceMode,
+                      accent_palette: accentPalette,
+                      text_scale: textScale,
+                      display_density: displayDensity,
+                      motion_preference: motionPref,
+                      experience_settings: nextExp,
+                    });
+                  }}
+                  className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
+                    (expSettings.layout_size || 'medium') === opt.value
                       ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                       : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
