@@ -28,7 +28,10 @@ class Settings(BaseSettings):
 
     # Local OCR & Document Extraction
     TESSERACT_CMD: str = os.getenv("TESSERACT_CMD", shutil.which("tesseract") or "/opt/homebrew/bin/tesseract")
-    UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", os.path.abspath("./backend/uploads"))
+    UPLOAD_DIR: str = os.getenv(
+        "UPLOAD_DIR",
+        "/tmp/menocare_uploads" if os.getenv("VERCEL") else os.path.abspath("./backend/uploads"),
+    )
 
     # CORS
     BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:5173", "*"]
@@ -38,5 +41,9 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-# Ensure uploads directory exists
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+# Ensure uploads directory exists (fall back to /tmp on read-only serverless filesystems)
+try:
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+except OSError:
+    settings.UPLOAD_DIR = "/tmp/menocare_uploads"
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
