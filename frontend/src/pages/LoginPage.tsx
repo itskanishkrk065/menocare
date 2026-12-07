@@ -182,7 +182,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </header>
 
       {/* Main Container */}
-      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex items-center justify-center">
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex-1 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left Column: Clear & Warm Reassurance */}
@@ -194,7 +194,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           {/* Right Column: Interactive Portal Card */}
           <div className="lg:col-span-7">
-            <div className="bg-[var(--card-bg)] backdrop-blur-md rounded-[26px] border border-[var(--card-border)] shadow-warm-lg p-6 sm:p-8 space-y-6">
+            <div className="bg-[var(--card-bg)] backdrop-blur-md rounded-[26px] border border-[var(--card-border)] shadow-warm-lg p-5 sm:p-7 space-y-5">
               
               {/* Role Toggle Selector */}
               <div className="grid grid-cols-2 gap-1.5 p-1 bg-[var(--surface-hover)] rounded-xl">

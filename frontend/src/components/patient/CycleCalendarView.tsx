@@ -86,20 +86,20 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
         </div>
 
         {/* Amenorrhea Counter Badge */}
-        <div className="flex items-center gap-3">
-          <div className="bg-[var(--peach-fill)] px-4 py-2 rounded-xl border border-[var(--peach-accent)] text-center shadow-warm-sm">
+        <div className="flex items-stretch gap-3">
+          <div className="bg-[var(--peach-fill)] px-4 py-2.5 rounded-xl border border-[var(--peach-accent)] text-center shadow-warm-sm flex flex-col justify-center">
             <div className="text-xs font-medium text-charcoal-muted">
               Days Since Last Period
             </div>
-            <div className="font-serif text-lg font-bold text-charcoal">
+            <div className="font-serif text-base sm:text-lg font-bold text-charcoal tabular-nums mt-0.5">
               {daysSinceLastBleed > 0 ? `${daysSinceLastBleed} Days` : 'Period Active'}
             </div>
           </div>
-          <div className="bg-[var(--accent-soft)] px-4 py-2 rounded-xl border border-[var(--accent-border)] text-center shadow-warm-sm">
+          <div className="bg-[var(--accent-soft)] px-4 py-2.5 rounded-xl border border-[var(--accent-border)] text-center shadow-warm-sm flex flex-col justify-center">
             <div className="text-xs font-medium text-[var(--primary)]">
               Menopause Stage
             </div>
-            <div className="text-xs font-bold text-[var(--primary)]">
+            <div className="font-serif text-base sm:text-lg font-bold text-[var(--primary)] mt-0.5">
               {translateStage(strawStage, 'patient')}
             </div>
           </div>

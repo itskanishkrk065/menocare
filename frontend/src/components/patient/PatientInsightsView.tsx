@@ -232,7 +232,13 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
             No pending steps right now.
           </p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div
+            className={
+              formattedActions.length === 3
+                ? 'grid grid-cols-1 md:grid-cols-3 gap-3'
+                : 'grid grid-cols-1 md:grid-cols-2 gap-3'
+            }
+          >
             {formattedActions.map((act) => (
               <div
                 key={act.id}
