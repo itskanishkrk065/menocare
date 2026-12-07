@@ -130,9 +130,9 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                 type="button"
                 onClick={() => setPatternFilter(tab)}
                 aria-pressed={patternFilter === tab}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold capitalize ${
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold capitalize transition-colors ${
                   patternFilter === tab
-                    ? 'bg-[var(--primary)] text-white'
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -243,8 +243,12 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                     {act.title}
                   </p>
                   {act.description && (
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5 line-clamp-1">
-                      {act.description}
+                    <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                      {act.description
+                        .replace(/\b1 active clinical notice\(s\)/gi, '1 active clinical notice')
+                        .replace(/\b(\d+) active clinical notice\(s\)/gi, '$1 active clinical notices')
+                        .replace(/\b1 uploaded lab report\(s\)/gi, '1 uploaded lab report')
+                        .replace(/\b(\d+) uploaded lab report\(s\)/gi, '$1 uploaded lab reports')}
                     </p>
                   )}
                 </div>

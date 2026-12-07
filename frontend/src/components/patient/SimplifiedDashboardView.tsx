@@ -506,13 +506,13 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
                       <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">
                         {s.name}
                       </td>
-                      <td className="py-3.5 px-4 text-[var(--text-primary)] tabular-nums">
+                      <td className="py-3.5 px-4 text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                         <span className="font-semibold">{avg.toFixed(1)} / 4</span>
                         <span className="ml-2 text-xs text-[var(--text-secondary)]">
                           ({intensityWord(avg)})
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums">
+                      <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
                         {s.reported_days} of {s.assessed_days} days
                       </td>
                       <td className="py-3.5 px-4">

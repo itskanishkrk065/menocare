@@ -158,7 +158,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       <header className="relative z-10 w-full px-6 py-4 lg:px-12 flex items-center justify-between border-b border-[var(--card-border)] bg-[var(--surface-secondary)] backdrop-blur-md">
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sage to-teal flex items-center justify-center text-cream shadow-warm-sm">
-            <HeartPulse className="w-5 h-5 text-cream" />
+            <Activity className="w-5 h-5 text-cream" aria-hidden="true" />
           </div>
           <div>
             <span className="font-serif text-2xl font-semibold tracking-tight text-charcoal flex items-center gap-2">
@@ -182,7 +182,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </header>
 
       {/* Main Container */}
-      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 flex items-center justify-center">
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           
           {/* Left Column: Clear & Warm Reassurance */}

@@ -780,6 +780,11 @@ h1, h2, h3, .text-balance {
   text-wrap: balance;
 }
 
+:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 @keyframes pulseGlow {
   0%, 100% {
     opacity: 0.4;

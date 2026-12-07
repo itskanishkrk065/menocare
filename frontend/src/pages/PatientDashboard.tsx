@@ -684,7 +684,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                               <span
                                 className={`ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold ${
                                   isActive
-                                    ? 'bg-[var(--primary)] text-white'
+                                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                                     : 'bg-[var(--accent-soft)] text-[var(--primary)]'
                                 }`}
                               >
@@ -715,7 +715,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
               {navLayout === 'vertical' && (
                 <aside
                   aria-label="Patient Portal Sidebar"
-                  className={`hidden md:flex flex-col shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto border-r border-[var(--card-border)] bg-[var(--card-bg)]/95 p-3 space-y-2 transition-[width] duration-150 ${
+                  className={`hidden md:flex flex-col shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto border-r border-[var(--card-border)] bg-[var(--card-bg)]/95 p-3.5 pt-4 space-y-2 transition-[width] duration-150 ${
                     isSidebarCompact ? 'w-[72px]' : 'w-60'
                   }`}
                 >
@@ -757,7 +757,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                           <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                           {!isSidebarCompact && <span className="truncate flex-1 text-left">{tab.label}</span>}
                           {!isSidebarCompact && tab.badgeCount > 0 && (
-                            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[var(--primary)] text-white">
+                            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[var(--primary)] text-[var(--text-on-accent)]">
                               {tab.badgeCount}
                             </span>
                           )}
@@ -860,15 +860,15 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <div
                       role="alert"
                       aria-live="polite"
-                      className="rounded-2xl px-4 py-3 bg-[var(--blush-fill)] border border-[#EBC2B7] flex flex-wrap items-center justify-between gap-3 text-xs"
+                      className="rounded-2xl px-4 py-3 bg-[var(--blush-fill)] border border-[#EBC2B7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <AlertCircle className="w-4 h-4 text-[#C25D48] shrink-0" aria-hidden="true" />
-                        <span className="text-[var(--text-primary)]">
+                      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <AlertCircle className="w-4 h-4 text-[#C25D48] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                        <span className="text-[var(--text-primary)] leading-relaxed">
                           <strong>We found a clinical pattern in your logs.</strong> Please consult with your doctor or schedule an appointment.
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex items-center gap-3 shrink-0 pl-6 sm:pl-0">
                         <button
                           type="button"
                           onClick={() => setIsTelehealthOpen(true)}
@@ -1173,7 +1173,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                           }}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                             (activeTab === 'calendar' && careSubTab === 'calendar') || (activeTab === 'calendar' && careSubTab !== 'medications')
-                              ? 'bg-[var(--primary)] text-white'
+                              ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                               : 'text-charcoal-muted hover:text-charcoal'
                           }`}
                         >
@@ -1187,7 +1187,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                           }}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                             activeTab === 'medications' || careSubTab === 'medications'
-                              ? 'bg-[var(--primary)] text-white'
+                              ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                               : 'text-charcoal-muted hover:text-charcoal'
                           }`}
                         >
@@ -1238,7 +1238,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'telehealth' && careTeamSubTab === 'visits'
-                      ? 'bg-[var(--primary)] text-white'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1252,7 +1252,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'care_companion' || careTeamSubTab === 'prepare'
-                      ? 'bg-[var(--primary)] text-white'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1266,7 +1266,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeTab === 'labs' || careTeamSubTab === 'labs'
-                      ? 'bg-[var(--primary)] text-white'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                       : 'text-charcoal-muted hover:text-charcoal'
                   }`}
                 >
@@ -1302,7 +1302,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   <button
                     type="button"
                     onClick={() => setIsLabUploadOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium flex items-center gap-2 shadow-warm-sm"
+                    className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-medium flex items-center gap-2 shadow-warm-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>+ Upload Lab Report (PDF)</span>
@@ -1347,7 +1347,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                               onClick={() => setApptFilter('upcoming')}
                               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                                 apptFilter === 'upcoming'
-                                  ? 'bg-[var(--primary)] text-white'
+                                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                                   : 'text-charcoal-muted hover:text-charcoal'
                               }`}
                             >
@@ -1358,7 +1358,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                               onClick={() => setApptFilter('history')}
                               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                                 apptFilter === 'history'
-                                  ? 'bg-[var(--primary)] text-white'
+                                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                                   : 'text-charcoal-muted hover:text-charcoal'
                               }`}
                             >
@@ -1368,7 +1368,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                           <button
                             type="button"
                             onClick={() => setIsTelehealthOpen(true)}
-                            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5"
+                            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold shadow-warm-sm inline-flex items-center gap-1.5"
                           >
                             <Video className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Book</span>
@@ -1386,7 +1386,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                             <button
                               type="button"
                               onClick={() => setIsTelehealthOpen(true)}
-                              className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-medium shadow-warm-sm"
+                              className="px-5 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-medium shadow-warm-sm"
                             >
                               Book Appointment
                             </button>
@@ -1417,7 +1417,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                                   href={appt.meeting_link}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold shrink-0 text-center"
+                                  className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold shrink-0 text-center"
                                 >
                                   Join Video
                                 </a>
@@ -1470,7 +1470,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         setInsightsSubTab('summary');
                         setActiveTab('insights');
                       }}
-                      className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"
+                      className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold"
                     >
                       Health Insights
                     </button>
@@ -1620,8 +1620,8 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                     <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">
                       Visit Preparation Summary
                     </td>
-                    <td className="py-3.5 px-4 text-[var(--text-secondary)]">
-                      {appointments.length} appointment(s)
+                    <td className="py-3.5 px-4 text-[var(--text-secondary)] tabular-nums">
+                      {appointments.length} {appointments.length === 1 ? 'appointment' : 'appointments'}
                     </td>
                     <td className="py-3.5 px-4">
                       <button
