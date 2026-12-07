@@ -157,9 +157,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       {/* Header / Brand Nav */}
       <header className="relative z-10 w-full px-6 py-4 lg:px-12 flex items-center justify-between border-b border-[var(--card-border)] bg-[var(--surface-secondary)] backdrop-blur-md">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sage to-teal flex items-center justify-center text-cream shadow-warm-sm">
-            <Activity className="w-5 h-5 text-cream" aria-hidden="true" />
-          </div>
+          <img
+            src="/menocare-icon.png"
+            alt="MenoCare"
+            width={40}
+            height={40}
+            className="w-10 h-10 rounded-xl object-contain shrink-0"
+          />
           <div>
             <span className="font-serif text-2xl font-semibold tracking-tight text-charcoal flex items-center gap-2">
               MenoCare

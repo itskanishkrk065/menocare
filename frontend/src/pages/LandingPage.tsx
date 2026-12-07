@@ -26,9 +26,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <header className="sticky top-0 z-50 bg-ivory/90 backdrop-blur-md border-b border-outline-variant/60">
         <div className="w-[92%] max-w-[1500px] mx-auto h-20 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sage-dark flex items-center justify-center text-ivory shadow-warm-sm">
-              <Activity className="w-5 h-5 text-cream" />
-            </div>
+            <img
+              src="/menocare-icon.png"
+              alt="MenoCare"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-xl object-contain shrink-0"
+            />
             <span className="font-serif font-semibold text-2xl tracking-tight text-charcoal flex items-center gap-1.5">
               MenoCare
               <span className="w-1.5 h-1.5 rounded-full bg-sage inline-block" />
