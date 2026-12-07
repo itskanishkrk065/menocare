@@ -60,16 +60,16 @@ export const PatientBottomNav: React.FC<PatientBottomNavProps> = ({
         </button>
 
         {/* Center Primary Action: Daily Check-In */}
-        <div className="flex flex-col items-center justify-center flex-1 -mt-5">
+        <div className="flex flex-col items-center justify-center flex-1 -mt-2 pb-0.5">
           <button
             type="button"
             onClick={onOpenCheckIn}
-            className="w-13 h-13 p-3.5 rounded-full bg-[var(--primary)] hover:bg-sage text-cream shadow-warm-md flex items-center justify-center border-2 border-cream active:scale-95 transition-all"
+            className="w-12 h-12 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] shadow-warm-md flex items-center justify-center border-2 border-[var(--card-bg)] active:scale-95 transition-all"
             aria-label="Start Daily Check-in"
           >
-            <PlusCircle className="w-6 h-6 text-cream" />
+            <PlusCircle className="w-6 h-6" aria-hidden="true" />
           </button>
-          <span className="text-[10px] font-bold text-[var(--primary)] tracking-tight mt-1">Check-in</span>
+          <span className="text-[10px] font-bold text-[var(--primary)] tracking-tight mt-0.5">Check-in</span>
         </div>
 
         {/* Tab 4: Care (Medications & Calendar) */}

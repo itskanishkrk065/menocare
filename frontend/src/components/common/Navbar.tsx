@@ -16,7 +16,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
       <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         
         {/* Brand & Mode */}
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-2.5 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[var(--primary)] to-[var(--accent-secondary)] flex items-center justify-center text-[var(--text-on-accent)] shadow-warm-sm">
             <Activity className="w-5 h-5 text-[var(--text-on-accent)]" />
           </div>
@@ -52,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             ) : (
               <User className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
             )}
-            <span className="font-semibold truncate max-w-[80px] sm:max-w-none">{user.full_name}</span>
+            <span className="font-semibold truncate max-w-[110px] sm:max-w-none">{user.full_name}</span>
           </div>
 
           <button
@@ -62,6 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
             }}
             className="flex items-center space-x-1 text-xs text-[var(--text-secondary)] hover:text-[var(--status-error)] transition-colors p-2 rounded-xl hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--card-border)] min-h-[36px] min-w-[36px] justify-center shrink-0"
             title="Sign out"
+            aria-label="Sign out"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline font-medium">Sign Out</span>

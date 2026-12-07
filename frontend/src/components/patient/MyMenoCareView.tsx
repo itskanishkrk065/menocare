@@ -380,7 +380,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           <button
             type="button"
             onClick={() => setShowSetupWizard(true)}
-            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
@@ -437,7 +437,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
               onClick={() => setActiveSettingsTab(tab.id)}
               className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
                 active
-                  ? 'bg-[var(--primary)] text-white border-sage-dark'
+                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-sage-dark'
                   : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
               }`}
             >
@@ -492,7 +492,11 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
             <span className="text-[11px] text-[var(--text-secondary)] block">Care Team</span>
             <span className="font-semibold text-[var(--text-primary)] mt-0.5 block">
-              {profile?.linked_doctor_name ? `Dr. ${profile.linked_doctor_name}` : 'Not linked yet'}
+              {profile?.linked_doctor_name
+                ? /^dr\.?\s/i.test(profile.linked_doctor_name.trim())
+                  ? profile.linked_doctor_name.trim()
+                  : `Dr. ${profile.linked_doctor_name.trim()}`
+                : 'Not linked yet'}
             </span>
           </div>
         </div>
@@ -516,7 +520,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={savingName}
-              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {savingName ? 'Saving...' : 'Save Name'}
             </button>
@@ -607,7 +611,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   <span
                     className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                       selected
-                        ? 'bg-[var(--primary)] border-[var(--primary)] text-white'
+                        ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--text-on-accent)]'
                         : 'bg-[var(--card-bg)] border-[var(--card-border)]'
                     }`}
                     aria-hidden="true"
@@ -737,7 +741,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={isCreatingGoal || !newGoalTitle.trim()}
-              className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isCreatingGoal ? 'Adding...' : 'Add Goal'}</span>
@@ -797,7 +801,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSaveEditGoal(goal.id)}
-                              className="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
+                              className="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold"
                             >
                               Save
                             </button>
@@ -967,7 +971,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     onClick={() => setDefaultPeriod(days)}
                     className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                       defaultPeriod === days
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                         : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
@@ -1104,7 +1108,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
             <button
               type="submit"
               disabled={savingPrefs}
-              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+              className="h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors disabled:opacity-50"
             >
               {savingPrefs ? 'Saving...' : 'Save Preferences'}
             </button>
@@ -1241,7 +1245,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     appearanceMode === opt.value
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                       : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
@@ -1336,7 +1340,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     textScale === opt.value
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                       : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
@@ -1374,7 +1378,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     displayDensity === opt.value
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                       : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
@@ -1412,7 +1416,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                   }}
                   className={`h-11 rounded-xl border text-xs font-semibold transition-colors ${
                     motionPref === opt.value
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                       : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
                   }`}
                 >
@@ -1558,7 +1562,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     }}
                     className={`h-9 rounded-xl border text-xs font-medium ${
                       expSettings.font_family === opt.value
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                         : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
                     }`}
                   >
@@ -1590,7 +1594,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     }}
                     className={`h-9 rounded-xl border text-xs font-medium capitalize ${
                       expSettings.line_spacing === val
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                         : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
                     }`}
                   >
@@ -1622,7 +1626,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                     }}
                     className={`h-9 rounded-xl border text-xs font-medium capitalize ${
                       expSettings.reading_width === val
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                         : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
                     }`}
                   >
@@ -1718,7 +1722,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                         }
                         className={`min-h-[44px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
                           active
-                            ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                            ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
                             : 'bg-[var(--page-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
                         }`}
                       >
@@ -1833,7 +1837,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
                 setSavingAppearance(false);
               }
             }}
-            className="h-11 px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+            className="h-11 px-5 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors disabled:opacity-50"
           >
             {savingAppearance ? 'Saving...' : 'Save Appearance'}
           </button>

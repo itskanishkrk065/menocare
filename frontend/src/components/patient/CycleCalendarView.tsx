@@ -67,7 +67,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
   }
 
   return (
-    <div className="bg-cream rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm space-y-6">
+    <div className="bg-[var(--card-bg)] rounded-[26px] p-6 border border-[var(--card-border)] shadow-warm-sm space-y-6">
       
       {/* Top Banner & Cycle KPIs */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--card-border)] pb-5">
@@ -76,30 +76,30 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
             <span className="p-2 rounded-xl bg-[var(--peach-fill)] text-peach border border-[var(--peach-accent)] shadow-warm-sm">
               <Droplet className="w-5 h-5 text-[#C48068]" />
             </span>
-            <h3 className="font-serif text-xl font-semibold text-charcoal">
+            <h3 className="font-serif text-xl font-semibold text-[var(--text-primary)]">
               Cycle & Period Calendar
             </h3>
           </div>
-          <p className="text-xs text-charcoal-muted mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
             Track cycle lengths, missed periods, and flow intensity during your menopause transition.
           </p>
         </div>
 
         {/* Amenorrhea Counter Badge */}
-        <div className="flex items-center gap-3">
-          <div className="bg-[var(--peach-fill)] px-4 py-2 rounded-xl border border-[var(--peach-accent)] text-center shadow-warm-sm">
-            <div className="text-xs font-medium text-charcoal-muted">
+        <div className="flex items-stretch gap-3">
+          <div className="bg-[var(--peach-fill)] px-4 py-2.5 rounded-xl border border-[var(--peach-accent)] text-center shadow-warm-sm flex flex-col justify-center">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
               Days Since Last Period
             </div>
-            <div className="font-serif text-lg font-bold text-charcoal">
+            <div className="font-serif text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
               {daysSinceLastBleed > 0 ? `${daysSinceLastBleed} Days` : 'Period Active'}
             </div>
           </div>
-          <div className="bg-[var(--accent-soft)] px-4 py-2 rounded-xl border border-[var(--accent-border)] text-center shadow-warm-sm">
+          <div className="bg-[var(--accent-soft)] px-4 py-2.5 rounded-xl border border-[var(--accent-border)] text-center shadow-warm-sm flex flex-col justify-center">
             <div className="text-xs font-medium text-[var(--primary)]">
               Menopause Stage
             </div>
-            <div className="text-xs font-bold text-[var(--primary)]">
+            <div className="font-serif text-base sm:text-lg font-bold text-[var(--primary)] mt-0.5">
               {translateStage(strawStage, 'patient')}
             </div>
           </div>
@@ -108,7 +108,7 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
 
       {/* Calendar Controls */}
       <div className="flex items-center justify-between">
-        <h4 className="font-serif text-lg font-semibold text-charcoal flex items-center gap-2">
+        <h4 className="font-serif text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
           <CalendarIcon className="w-4 h-4 text-[var(--primary)]" />
           <span>{monthNames[month]} {year}</span>
         </h4>
@@ -117,21 +117,21 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-[var(--text-primary)] transition-all shadow-warm-sm"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setCurrentMonthDate(new Date())}
-            className="px-3 py-1 text-xs font-semibold text-charcoal bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] rounded-xl shadow-warm-sm"
+            className="px-3 py-1 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] rounded-xl shadow-warm-sm"
           >
             Today
           </button>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-charcoal transition-all shadow-warm-sm"
+            className="p-1.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-[var(--text-primary)] transition-all shadow-warm-sm"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
