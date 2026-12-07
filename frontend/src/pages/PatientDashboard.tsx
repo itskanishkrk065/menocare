@@ -1199,7 +1199,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 case 'cm_cycle_calendar':
                   if (activeTab === 'medications' || careSubTab === 'medications') return null;
                   return (
-                    <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
+                    <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
                       <CycleCalendarView
                         history={history}
                         strawStage={profile?.straw_stage || 'early_transition'}
@@ -1209,7 +1209,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                 case 'cm_medication_adherence':
                   if (!(activeTab === 'medications' || careSubTab === 'medications')) return null;
                   return (
-                    <div className="bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
+                    <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm">
                       <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
                     </div>
                   );
@@ -1326,7 +1326,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
 
                 return (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <div className="lg:col-span-7 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+                    <div className="lg:col-span-7 bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h3 className="font-serif text-xl font-semibold text-charcoal">
@@ -1430,7 +1430,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       )}
                     </div>
 
-                    <div className="lg:col-span-5 bg-cream rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-4 self-start">
+                    <div className="lg:col-span-5 bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-4 self-start">
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="font-serif text-xl font-semibold text-charcoal">
