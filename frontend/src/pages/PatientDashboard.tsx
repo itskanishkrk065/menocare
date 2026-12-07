@@ -45,6 +45,7 @@ import { MRSAssessmentModal } from '../components/patient/MRSAssessmentModal';
 import { CareTeamChatModal } from '../components/patient/CareTeamChatModal';
 import { BiomarkerGaugesCard } from '../components/patient/BiomarkerGaugesCard';
 import { SimplifiedDashboardView } from '../components/patient/SimplifiedDashboardView';
+import { ExperimentalDashboardView } from '../components/patient/ExperimentalDashboardView';
 import { PageSectionEditor } from '../dashboard/components/PageSectionEditor';
 import { getPatientBentoData } from '@/lib/bento-adapters';
 import { ClinicalScienceDrawer } from '../components/common/ClinicalScienceDrawer';
@@ -617,7 +618,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
       {/* Navigation & Main Content Wrapper (Shared Custom Navigation Config) */}
       {(() => {
         const expSettings = personalisationProfile?.experience_settings;
-        const navLayout = expSettings?.nav_layout || 'horizontal';
+        const navLayout = expSettings?.nav_layout || 'vertical';
         const sidebarMode = expSettings?.sidebar_mode || 'expanded';
         const isSidebarCompact =
           sidebarMode === 'compact' ||
@@ -731,6 +732,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                         aria-hidden="true"
                       />
                       {!isSidebarCompact && <span>Collapse</span>}
+                    </button>
+                  )}
+
+                  {!isSidebarCompact && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCheckInOpen(true)}
+                      className="w-full min-h-[42px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 shadow-warm-xs transition-colors"
+                    >
+                      <PlusCircle className="w-4 h-4" aria-hidden="true" />
+                      <span>{hasCompletedCheckInToday ? 'Check-in Complete' : 'Daily Check-in'}</span>
                     </button>
                   )}
 
@@ -921,10 +933,10 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                   </div>
                 )}
 
-                {/* Clean Reference-Layout Dashboard (Default) */}
+                {/* Experimental Bento Dashboard (Default) */}
                 {!useCustomGrid ? (
                   <div className="space-y-4">
-                    <SimplifiedDashboardView
+                    <ExperimentalDashboardView
                       greetingHeadline={greetingHeadline}
                       overview={overview}
                       selectedDays={selectedDays}
@@ -936,6 +948,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user }) => {
                       streakDays={profile?.logging_streak_days ?? 0}
                       alerts={alerts}
                       nextActions={formattedOverviewActions}
+                      cycleSnapshot={cycleSnapshot}
                       appointments={appointments}
                       messages={messages}
                       doctorName={profile?.linked_doctor_name || profile?.doctor_name || null}
