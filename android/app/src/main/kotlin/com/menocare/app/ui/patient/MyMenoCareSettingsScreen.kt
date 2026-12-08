@@ -32,6 +32,8 @@ fun MyMenoCareSettingsScreen(
 
     var profile by remember { mutableStateOf<PatientProfileFull?>(null) }
     var personalisation by remember { mutableStateOf<PersonalisationProfileDto?>(null) }
+    var preferredNameInput by remember { mutableStateOf("") }
+    val selectedPriorities = remember { mutableStateListOf<String>() }
     var goals by remember { mutableStateOf<List<PersonalGoalDto>>(emptyList()) }
     var practiceCodeInput by remember { mutableStateOf("") }
     var newGoalTitle by remember { mutableStateOf("") }
@@ -45,7 +47,12 @@ fun MyMenoCareSettingsScreen(
             val persDef = async { repository.getPersonalisation() }
             val gDef = async { repository.getPersonalGoals() }
             pDef.await().onSuccess { profile = it }
-            persDef.await().onSuccess { personalisation = it }
+            persDef.await().onSuccess { pers ->
+                personalisation = pers
+                preferredNameInput = pers.preferredDisplayName.orEmpty()
+                selectedPriorities.clear()
+                selectedPriorities.addAll(pers.healthPriorities.take(3))
+            }
             gDef.await().onSuccess { goals = it }
             isLoading = false
         }
@@ -124,6 +131,60 @@ fun MyMenoCareSettingsScreen(
                         },
                         modifier = Modifier.align(Alignment.CenterVertically)
                     ) { Text("Link") }
+                }
+            }
+        }
+
+        // 1b. Profile & Health Priorities
+        BentoCard {
+            Text("Profile & Priorities", style = MaterialTheme.typography.titleLarge)
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = preferredNameInput,
+                    onValueChange = { preferredNameInput = it },
+                    label = { Text("Preferred Display Name") },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            repository.updatePersonalisation(
+                                PersonalisationUpdateRequest(
+                                    preferredDisplayName = preferredNameInput.trim().takeIf { it.isNotBlank() },
+                                    healthPriorities = selectedPriorities.toList()
+                                )
+                            ).onSuccess { feedback = "Profile preferences saved." }
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.CenterVertically)
+                ) { Text("Save") }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("Top Health Priorities (up to 3)", style = MaterialTheme.typography.labelLarge)
+            Spacer(modifier = Modifier.height(6.dp))
+            val priorityChips = listOf(
+                "hot_flashes_night_sweats" to "Hot flashes",
+                "sleep" to "Sleep",
+                "mood_wellbeing" to "Mood",
+                "anxiety_stress" to "Stress",
+                "fatigue_energy" to "Energy",
+                "joint_muscle" to "Joints",
+                "period_cycle" to "Cycle",
+                "intimate_pelvic" to "Pelvic"
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                priorityChips.forEach { (key, label) ->
+                    val active = selectedPriorities.contains(key)
+                    FilterChip(
+                        selected = active,
+                        onClick = {
+                            if (active) selectedPriorities.remove(key)
+                            else if (selectedPriorities.size < 3) selectedPriorities.add(key)
+                        },
+                        label = { Text(label) }
+                    )
                 }
             }
         }
@@ -224,6 +285,25 @@ fun MyMenoCareSettingsScreen(
                         label = { Text(scale.label) }
                     )
                 }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Reduced Motion", style = MaterialTheme.typography.bodyLarge)
+                Switch(
+                    checked = currentTheme.reducedMotion,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            container.themePreferences.update(reducedMotion = checked)
+                            repository.updatePersonalisation(
+                                PersonalisationUpdateRequest(motionPreference = if (checked) "reduced" else "standard")
+                            )
+                        }
+                    }
+                )
             }
         }
 

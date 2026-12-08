@@ -122,6 +122,53 @@ fun SymptomsAndFactorsScreen() {
                 color = colors.onSurfaceVariant
             )
         }
+
+        // Factor-Symptom Correlation Deltas (mirrors web factorCorrelation.ts)
+        val correlations = remember(history, factorEntries) {
+            if (history.size < 3) emptyList()
+            else {
+                val allFactors = SUPPORTIVE_HABITS + COMMON_TRIGGERS
+                allFactors.mapNotNull { factor ->
+                    val withVals = mutableListOf<Double>()
+                    val withoutVals = mutableListOf<Double>()
+                    history.forEach { item ->
+                        val dayKey = item.date.take(10)
+                        val avgInt = item.responses.values.takeIf { it.isNotEmpty() }
+                            ?.map { it.intensity.toDouble() }?.average() ?: return@forEach
+                        val entry = factorEntries[dayKey]
+                        val hasFactor = entry != null &&
+                            (entry.supportiveHabits.contains(factor) || entry.triggers.contains(factor))
+                        if (hasFactor) withVals.add(avgInt) else withoutVals.add(avgInt)
+                    }
+                    if (withVals.size >= 2 && withoutVals.isNotEmpty()) {
+                        val delta = withVals.average() - withoutVals.average()
+                        if (kotlin.math.abs(delta) >= 0.3) Triple(factor, delta, withVals.size) else null
+                    } else null
+                }
+            }
+        }
+
+        BentoCard {
+            Text("Factor Patterns", style = MaterialTheme.typography.titleLarge)
+            Spacer(modifier = Modifier.height(6.dp))
+            if (correlations.isEmpty()) {
+                Text(
+                    "Log daily factors alongside check-ins for at least 3 days to surface symptom correlations.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            } else {
+                correlations.forEach { (factor, delta, count) ->
+                    val direction = if (delta > 0) "+${String.format(java.util.Locale.US, "%.1f", delta)} higher"
+                    else "${String.format(java.util.Locale.US, "%.1f", delta)} lower"
+                    Text(
+                        "• $factor ($count days): $direction average symptom intensity",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
+        }
     }
 }
 
