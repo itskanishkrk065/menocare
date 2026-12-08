@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -77,7 +78,7 @@ fun MoreDrawerSheet(
             DrawerItem(Icons.Outlined.Air, "4-7-8 Breathing Relief") {
                 onDismiss(); onOpenBreathing()
             }
-            DrawerItem(Icons.Outlined.MenuBook, "Clinical Science Glossary") {
+            DrawerItem(Icons.AutoMirrored.Outlined.MenuBook, "Clinical Science Glossary") {
                 onDismiss(); onNavigate(Screen.ClinicalGlossary.route)
             }
             DrawerItem(Icons.Outlined.Settings, "My MenoCare & Settings") {

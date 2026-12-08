@@ -120,4 +120,52 @@ class PatientMigrationModelTest {
         assertEquals(TextScaleMode.LARGE, TextScaleMode.fromKey("large"))
         assertEquals(1.125f, TextScaleMode.LARGE.factor, 0.001f)
     }
+
+    @Test
+    fun `test ApiClient setBaseUrl updates currentBaseUrl with trailing slash`() {
+        val original = ApiClient.getBaseUrl()
+        ApiClient.setBaseUrl("http://127.0.0.1:8000/api/v1")
+        assertEquals("http://127.0.0.1:8000/api/v1/", ApiClient.getBaseUrl())
+        ApiClient.setBaseUrl(original)
+    }
+
+    @Test
+    fun `test BackendLabReportDto and BackendMedicationDto deserialize cleanly`() {
+        val labRaw = """
+            {
+              "id": "lab-1",
+              "file_name": "hormone_panel.pdf",
+              "report_date": "2026-11-20",
+              "status": "pending_verification",
+              "analytes": [
+                {
+                  "id": "an-1",
+                  "analyte_name": "FSH",
+                  "numeric_value": 42.5,
+                  "unit": "mIU/mL",
+                  "flag": "high",
+                  "is_verified_by_user": false
+                }
+              ]
+            }
+        """.trimIndent()
+        val lab = ApiClient.json.decodeFromString<BackendLabReportDto>(labRaw)
+        assertEquals("hormone_panel.pdf", lab.fileName)
+        assertEquals(42.5, lab.analytes.first().numericValue, 0.01)
+
+        val medRaw = """
+            {
+              "id": "med-1",
+              "name": "Estradiol Patch",
+              "dosage": "50 mcg",
+              "frequency": "Twice weekly",
+              "category": "hrt",
+              "is_active": true,
+              "taken_today": true
+            }
+        """.trimIndent()
+        val med = ApiClient.json.decodeFromString<BackendMedicationDto>(medRaw)
+        assertEquals("Estradiol Patch", med.name)
+        assertTrue(med.takenToday)
+    }
 }

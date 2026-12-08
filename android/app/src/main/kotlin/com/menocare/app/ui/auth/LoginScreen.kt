@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.menocare.app.BuildConfig
 import com.menocare.app.MenoCareApplication
 import com.menocare.app.R
+import com.menocare.app.core.network.ApiClient
 import com.menocare.app.core.ui.BentoCard
 import com.menocare.app.core.ui.ErrorStateBanner
 import kotlinx.coroutines.launch
@@ -205,8 +206,72 @@ fun LoginScreen(
         }
 
         if (BuildConfig.DEBUG) {
+            var serverUrlInput by remember { mutableStateOf(ApiClient.getBaseUrl()) }
+            var serverSavedMsg by remember { mutableStateOf<String?>(null) }
+
             Spacer(modifier = Modifier.height(20.dp))
             BentoCard(containerColor = colors.surfaceVariant) {
+                Text(
+                    text = "Debug Server Endpoint (USB / Emulator)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = serverUrlInput.contains("127.0.0.1"),
+                        onClick = {
+                            val usbUrl = "http://127.0.0.1:8000/api/v1/"
+                            serverUrlInput = usbUrl
+                            ApiClient.setBaseUrl(usbUrl)
+                            serverSavedMsg = "Using USB adb reverse (127.0.0.1:8000)"
+                        },
+                        label = { Text("USB Phone", fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = serverUrlInput.contains("10.0.2.2"),
+                        onClick = {
+                            val emuUrl = "http://10.0.2.2:8000/api/v1/"
+                            serverUrlInput = emuUrl
+                            ApiClient.setBaseUrl(emuUrl)
+                            serverSavedMsg = "Using Emulator (10.0.2.2:8000)"
+                        },
+                        label = { Text("Emulator", fontSize = 11.sp) }
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = serverUrlInput,
+                        onValueChange = { serverUrlInput = it },
+                        singleLine = true,
+                        label = { Text("API Base URL") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    TextButton(onClick = {
+                        if (serverUrlInput.isNotBlank()) {
+                            ApiClient.setBaseUrl(serverUrlInput.trim())
+                            serverSavedMsg = "Updated API URL"
+                        }
+                    }) { Text("Apply") }
+                }
+                if (serverSavedMsg != null) {
+                    Text(
+                        serverSavedMsg!!,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "Debug Quick Sign-In (Live Backend)",
                     style = MaterialTheme.typography.labelLarge,
