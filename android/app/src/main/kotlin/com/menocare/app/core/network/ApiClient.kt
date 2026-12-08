@@ -12,7 +12,8 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
     @Volatile
-    private var currentBaseUrl: String = BuildConfig.API_BASE_URL
+    private var currentBaseUrl: String =
+        runCatching { TokenManager.getSavedBaseUrl() }.getOrNull() ?: BuildConfig.API_BASE_URL
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -24,9 +25,10 @@ object ApiClient {
     val okHttpClient: OkHttpClient by lazy {
         val builder = OkHttpClient.Builder()
             .addInterceptor(AuthInterceptor())
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            // 75s timeouts accommodate Render free-tier ~50s cold starts
+            .connectTimeout(75, TimeUnit.SECONDS)
+            .readTimeout(75, TimeUnit.SECONDS)
+            .writeTimeout(75, TimeUnit.SECONDS)
 
         if (BuildConfig.DEBUG) {
             val logging = HttpLoggingInterceptor().apply {
@@ -55,9 +57,20 @@ object ApiClient {
             .create(MenoCareApiService::class.java)
     }
 
+    fun normalizeApiUrl(raw: String): String {
+        val trimmed = raw.trim().trimEnd('/')
+        return when {
+            trimmed.endsWith("/api/v1") -> "$trimmed/"
+            trimmed.contains("/api/v1/") -> if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+            else -> "$trimmed/api/v1/"
+        }
+    }
+
     fun setBaseUrl(url: String) {
-        currentBaseUrl = if (url.endsWith("/")) url else "$url/"
-        cachedService = buildService(currentBaseUrl)
+        val normalized = normalizeApiUrl(url)
+        currentBaseUrl = normalized
+        runCatching { TokenManager.saveBaseUrl(normalized) }
+        cachedService = buildService(normalized)
     }
 
     fun getBaseUrl(): String = currentBaseUrl

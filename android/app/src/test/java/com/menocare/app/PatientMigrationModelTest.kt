@@ -122,11 +122,10 @@ class PatientMigrationModelTest {
     }
 
     @Test
-    fun `test ApiClient setBaseUrl updates currentBaseUrl with trailing slash`() {
-        val original = ApiClient.getBaseUrl()
-        ApiClient.setBaseUrl("http://127.0.0.1:8000/api/v1")
-        assertEquals("http://127.0.0.1:8000/api/v1/", ApiClient.getBaseUrl())
-        ApiClient.setBaseUrl(original)
+    fun `test ApiClient normalizeApiUrl appends api v1 cleanly`() {
+        assertEquals("http://127.0.0.1:8000/api/v1/", ApiClient.normalizeApiUrl("http://127.0.0.1:8000/api/v1"))
+        assertEquals("https://menocare.onrender.com/api/v1/", ApiClient.normalizeApiUrl("https://menocare.onrender.com"))
+        assertEquals("https://menocare.onrender.com/api/v1/", ApiClient.normalizeApiUrl("https://menocare.onrender.com/"))
     }
 
     @Test

@@ -45,11 +45,15 @@ fun LoginScreen(
     var passwordVisible by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var serverUrlInput by remember { mutableStateOf(ApiClient.getBaseUrl()) }
 
     fun performLogin(targetEmail: String, targetPassword: String) {
         if (targetEmail.isBlank() || targetPassword.isBlank()) {
             errorMessage = "Please enter both your email address and password."
             return
+        }
+        if (BuildConfig.DEBUG && serverUrlInput.isNotBlank() && serverUrlInput != ApiClient.getBaseUrl()) {
+            ApiClient.setBaseUrl(serverUrlInput)
         }
         errorMessage = null
         isLoading = true
@@ -206,13 +210,12 @@ fun LoginScreen(
         }
 
         if (BuildConfig.DEBUG) {
-            var serverUrlInput by remember { mutableStateOf(ApiClient.getBaseUrl()) }
             var serverSavedMsg by remember { mutableStateOf<String?>(null) }
 
             Spacer(modifier = Modifier.height(20.dp))
             BentoCard(containerColor = colors.surfaceVariant) {
                 Text(
-                    text = "Debug Server Endpoint (USB / Emulator)",
+                    text = "Debug Server Endpoint (USB / Render / Emulator)",
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.onSurfaceVariant
                 )
@@ -225,8 +228,8 @@ fun LoginScreen(
                         selected = serverUrlInput.contains("127.0.0.1"),
                         onClick = {
                             val usbUrl = "http://127.0.0.1:8000/api/v1/"
-                            serverUrlInput = usbUrl
                             ApiClient.setBaseUrl(usbUrl)
+                            serverUrlInput = ApiClient.getBaseUrl()
                             serverSavedMsg = "Using USB adb reverse (127.0.0.1:8000)"
                         },
                         label = { Text("USB Phone", fontSize = 11.sp) }
@@ -235,8 +238,8 @@ fun LoginScreen(
                         selected = serverUrlInput.contains("10.0.2.2"),
                         onClick = {
                             val emuUrl = "http://10.0.2.2:8000/api/v1/"
-                            serverUrlInput = emuUrl
                             ApiClient.setBaseUrl(emuUrl)
+                            serverUrlInput = ApiClient.getBaseUrl()
                             serverSavedMsg = "Using Emulator (10.0.2.2:8000)"
                         },
                         label = { Text("Emulator", fontSize = 11.sp) }
@@ -252,14 +255,16 @@ fun LoginScreen(
                         value = serverUrlInput,
                         onValueChange = { serverUrlInput = it },
                         singleLine = true,
-                        label = { Text("API Base URL") },
+                        label = { Text("Render / API URL") },
+                        placeholder = { Text("https://your-app.onrender.com") },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     )
                     TextButton(onClick = {
                         if (serverUrlInput.isNotBlank()) {
                             ApiClient.setBaseUrl(serverUrlInput.trim())
-                            serverSavedMsg = "Updated API URL"
+                            serverUrlInput = ApiClient.getBaseUrl()
+                            serverSavedMsg = "Saved: $serverUrlInput"
                         }
                     }) { Text("Apply") }
                 }

@@ -15,6 +15,7 @@ object TokenManager {
     private const val KEY_PROFILE_ID = "profile_id"
     private const val KEY_USER_NAME = "user_name"
     private const val KEY_USER_EMAIL = "user_email"
+    private const val KEY_BASE_URL = "api_base_url"
 
     private val prefs: SharedPreferences by lazy {
         val context = MenoCareApplication.instance
@@ -60,7 +61,15 @@ object TokenManager {
     fun getUserId(): String? = prefs.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() }
     fun getProfileId(): String? = prefs.getString(KEY_PROFILE_ID, null)?.takeIf { it.isNotBlank() }
 
+    fun saveBaseUrl(url: String) {
+        prefs.edit().putString(KEY_BASE_URL, url).apply()
+    }
+
+    fun getSavedBaseUrl(): String? = prefs.getString(KEY_BASE_URL, null)?.takeIf { it.isNotBlank() }
+
     fun clear() {
+        val savedUrl = getSavedBaseUrl()
         prefs.edit().clear().apply()
+        if (savedUrl != null) saveBaseUrl(savedUrl)
     }
 }
