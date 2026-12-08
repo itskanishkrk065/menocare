@@ -225,14 +225,24 @@ fun LoginScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
+                        selected = serverUrlInput.contains("menocare-cxwb.onrender.com"),
+                        onClick = {
+                            val renderUrl = "https://menocare-cxwb.onrender.com/api/v1/"
+                            ApiClient.setBaseUrl(renderUrl)
+                            serverUrlInput = ApiClient.getBaseUrl()
+                            serverSavedMsg = "Using Render Cloud"
+                        },
+                        label = { Text("Render", fontSize = 11.sp) }
+                    )
+                    FilterChip(
                         selected = serverUrlInput.contains("127.0.0.1"),
                         onClick = {
                             val usbUrl = "http://127.0.0.1:8000/api/v1/"
                             ApiClient.setBaseUrl(usbUrl)
                             serverUrlInput = ApiClient.getBaseUrl()
-                            serverSavedMsg = "Using USB adb reverse (127.0.0.1:8000)"
+                            serverSavedMsg = "Using USB (127.0.0.1:8000)"
                         },
-                        label = { Text("USB Phone", fontSize = 11.sp) }
+                        label = { Text("USB", fontSize = 11.sp) }
                     )
                     FilterChip(
                         selected = serverUrlInput.contains("10.0.2.2"),
@@ -240,7 +250,7 @@ fun LoginScreen(
                             val emuUrl = "http://10.0.2.2:8000/api/v1/"
                             ApiClient.setBaseUrl(emuUrl)
                             serverUrlInput = ApiClient.getBaseUrl()
-                            serverSavedMsg = "Using Emulator (10.0.2.2:8000)"
+                            serverSavedMsg = "Using Emulator"
                         },
                         label = { Text("Emulator", fontSize = 11.sp) }
                     )
