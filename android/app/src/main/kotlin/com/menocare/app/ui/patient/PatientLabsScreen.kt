@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
 import com.menocare.app.core.ui.*
@@ -131,7 +132,12 @@ fun PatientLabsScreen() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(report.fileName.ifBlank { "Lab Report" }, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                report.fileName.ifBlank { "Lab Report" },
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 report.reportDate ?: "Pending date",
                                 style = MaterialTheme.typography.bodyMedium,

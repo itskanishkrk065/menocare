@@ -271,9 +271,19 @@ fun MenoCareTheme(
         AppearanceMode.LIGHT -> false
     }
     val colorScheme = if (isDark) darkSchemeFor(themeConfig.palette) else lightSchemeFor(themeConfig.palette)
+    val baseSemantic = if (isDark) DarkSemanticColors else LightSemanticColors
+    val semanticColors = baseSemantic.copy(
+        elevatedSurface = colorScheme.surface,
+        subtleSurface = colorScheme.surfaceVariant,
+        divider = colorScheme.outline,
+        chartPrimary = colorScheme.primary
+    )
     val typography = buildMenoCareTypography(themeConfig.textScale.factor)
 
-    CompositionLocalProvider(LocalThemeConfig provides themeConfig) {
+    CompositionLocalProvider(
+        LocalThemeConfig provides themeConfig,
+        LocalSemanticColors provides semanticColors
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

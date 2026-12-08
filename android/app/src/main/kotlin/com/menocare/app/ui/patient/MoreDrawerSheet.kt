@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.menocare.app.core.theme.MenoCareSpacing
+import com.menocare.app.core.ui.SettingsCategoryHeader
 import com.menocare.app.ui.navigation.Screen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,16 +34,18 @@ fun MoreDrawerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp)
+                .padding(horizontal = MenoCareSpacing.md)
+                .padding(bottom = MenoCareSpacing.lg)
         ) {
             Text(
-                "More MenoCare Tools",
+                "More Tools & Care",
                 style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = MenoCareSpacing.xs)
             )
 
+            SettingsCategoryHeader("Health & Tracking")
             DrawerItem(Icons.Outlined.Insights, "Clinical Insights & Screening") {
                 onDismiss(); onNavigate(Screen.PatientInsights.route)
             }
@@ -54,6 +58,9 @@ fun MoreDrawerSheet(
             DrawerItem(Icons.Outlined.AccessibilityNew, "Symptoms & Daily Factors") {
                 onDismiss(); onNavigate(Screen.SymptomsAndFactors.route)
             }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = colors.outline.copy(alpha = 0.4f))
+            SettingsCategoryHeader("Care Team & Labs")
             DrawerItem(Icons.Outlined.Forum, "Care Companion & Visit Prep") {
                 onDismiss(); onNavigate(Screen.CareCompanion.route)
             }
@@ -66,12 +73,12 @@ fun MoreDrawerSheet(
             DrawerItem(Icons.Outlined.Science, "Lab Reports & OCR") {
                 onDismiss(); onNavigate(Screen.PatientLabs.route)
             }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = colors.outline.copy(alpha = 0.4f))
+            SettingsCategoryHeader("Reports & Assessments")
             DrawerItem(Icons.Outlined.Description, "Clinical Reports & PDF") {
                 onDismiss(); onNavigate(Screen.ClinicalReports.route)
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
             DrawerItem(Icons.Outlined.Assessment, "Baseline MRS Assessment") {
                 onDismiss(); onOpenMrs()
             }
@@ -81,12 +88,12 @@ fun MoreDrawerSheet(
             DrawerItem(Icons.AutoMirrored.Outlined.MenuBook, "Clinical Science Glossary") {
                 onDismiss(); onNavigate(Screen.ClinicalGlossary.route)
             }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = colors.outline.copy(alpha = 0.4f))
+            SettingsCategoryHeader("Personal Settings")
             DrawerItem(Icons.Outlined.Settings, "My MenoCare & Settings") {
                 onDismiss(); onNavigate(Screen.MyMenoCareSettings.route)
             }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
             ListItem(
                 headlineContent = { Text("Sign Out", color = colors.error) },
                 leadingContent = {

@@ -70,7 +70,8 @@ class PatientMigrationModelTest {
               "questions": [
                 {
                   "code": "CORE_VM_HF",
-                  "question_text": "Hot flashes today?",
+                  "name": "Hot Flashes",
+                  "prompt_text": "Did you experience hot flashes today?",
                   "domain": "vasomotor",
                   "input_type": "likert_0_4",
                   "requires_frequency": true,
@@ -84,7 +85,38 @@ class PatientMigrationModelTest {
         val parsed = ApiClient.json.decodeFromString<AdaptiveSessionDto>(raw)
         assertEquals("sess-1", parsed.sessionId)
         assertEquals(1, parsed.questions.size)
+        assertEquals("Hot Flashes", parsed.questions.first().resolvedTitle)
+        assertEquals("Did you experience hot flashes today?", parsed.questions.first().resolvedPrompt)
         assertTrue(parsed.questions.first().requiresFrequency)
+    }
+
+    @Test
+    fun `test BackendAnalyticsChartsDto, BackendAdherenceDto, and DifferentialResponseDto deserialize`() {
+        val chartsRaw = """
+            {
+              "evaluation_window_days": 30,
+              "adherence_rate_pct": 50.0,
+              "total_recorded_days": 15,
+              "symptom_summary": {
+                "VM_HF": { "name": "Hot Flashes", "trend": "stable", "presence_rate_pct": 80.0, "mean_intensity": 2.1, "current_sma_30": 2.0 }
+              },
+              "time_series_data": {
+                "VM_HF": [{ "date": "2026-12-01", "raw_score": 2.0, "sma_7": 2.1, "sma_30": 2.0 }]
+              }
+            }
+        """.trimIndent()
+        val charts = ApiClient.json.decodeFromString<BackendAnalyticsChartsDto>(chartsRaw)
+        assertEquals(15, charts.totalRecordedDays)
+        assertEquals(1, charts.timeSeriesData["VM_HF"]?.size)
+
+        val adhRaw = """{"adherence_rate_pct": 64.0, "total_active_medications": 4, "total_doses_logged": 12, "streak_days": 5}"""
+        val adh = ApiClient.json.decodeFromString<BackendAdherenceDto>(adhRaw)
+        assertEquals(64.0, adh.adherenceRatePct, 0.01)
+
+        val diffRaw = """{"patient_id": "p1", "screenings": [{"condition_code": "C1", "condition_name": "GSM", "confidence_score": 65.0, "is_gated": false}]}"""
+        val diff = ApiClient.json.decodeFromString<DifferentialResponseDto>(diffRaw)
+        assertEquals(1, diff.screenings.size)
+        assertEquals("GSM", diff.screenings.first().conditionName)
     }
 
     @Test

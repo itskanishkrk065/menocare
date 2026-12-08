@@ -64,6 +64,7 @@ class MenoCareRepository(
     }
 
     suspend fun getCharts(days: Int = 30): Result<AnalyticsChartsDto> = runCatching { api.getCharts(days = days) }
+    suspend fun getBackendCharts(days: Int = 30): Result<BackendAnalyticsChartsDto> = runCatching { api.getBackendCharts(days = days) }
     suspend fun getDifferential(): Result<DifferentialResponseDto> = runCatching { api.getDifferential() }
     suspend fun getPatientAnomalies(patientId: String): Result<List<ClinicalTrendAnomalyDto>> =
         runCatching { api.getPatientAnomalies(patientId) }

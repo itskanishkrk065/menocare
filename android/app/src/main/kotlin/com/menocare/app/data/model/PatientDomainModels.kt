@@ -68,13 +68,26 @@ data class LinkDoctorResponse(
 @Serializable
 data class AdaptiveQuestionDto(
     val code: String,
-    @SerialName("question_text") val questionText: String = "",
+    val name: String = "",
+    @SerialName("prompt_text") val promptText: String = "",
+    @SerialName("question_text") val legacyQuestionText: String = "",
     val domain: String = "general",
     @SerialName("input_type") val inputType: String = "likert_0_4",
     val options: List<String> = emptyList(),
     @SerialName("requires_frequency") val requiresFrequency: Boolean = false,
+    @SerialName("frequency_label") val frequencyLabel: String? = null,
+    val category: String = "core",
     val tier: String = "core"
-)
+) {
+    val resolvedTitle: String
+        get() = name.ifBlank { domain.replace("_", " ").replaceFirstChar { it.uppercase() } }
+
+    val resolvedPrompt: String
+        get() = promptText.ifBlank { legacyQuestionText }
+
+    val isAdaptive: Boolean
+        get() = category == "adaptive" || tier == "adaptive"
+}
 
 @Serializable
 data class AdaptiveSessionDto(
@@ -273,7 +286,8 @@ data class BackendMedicationDto(
 
 @Serializable
 data class BackendAdherenceDto(
-    @SerialName("adherence_pct") val adherencePct: Double = 0.0,
-    @SerialName("taken_count") val takenCount: Int = 0,
-    @SerialName("expected_count") val expectedCount: Int = 0
+    @SerialName("adherence_rate_pct") val adherenceRatePct: Double = 0.0,
+    @SerialName("total_active_medications") val totalActiveMedications: Int = 0,
+    @SerialName("total_doses_logged") val totalDosesLogged: Int = 0,
+    @SerialName("streak_days") val streakDays: Int = 0
 )

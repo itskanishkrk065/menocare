@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
 import com.menocare.app.core.network.TokenManager
+import com.menocare.app.core.theme.MenoCareSpacing
 import com.menocare.app.core.ui.*
 import com.menocare.app.data.model.*
 import kotlinx.coroutines.async
@@ -51,12 +52,12 @@ fun PatientInsightsScreen() {
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(MenoCareSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
         SectionHeader(
             title = "Health Insights & Screening",
-            subtitle = "Clinical alerts, trend anomalies, and differential screening"
+            subtitle = "Observations and screening patterns to discuss with your clinician"
         )
 
         if (isLoading) {
@@ -68,11 +69,11 @@ fun PatientInsightsScreen() {
 
             // 1. Active Alerts
             val activeAlerts = alerts.filter { !it.isAcknowledgedByPatient }
-            SectionHeader(title = "Clinical Alerts (${activeAlerts.size})")
+            SectionHeader(title = "Clinical Observations (${activeAlerts.size})")
             if (activeAlerts.isEmpty()) {
                 EmptyStateCard(
-                    title = "No unacknowledged alerts",
-                    description = "All clinical alerts have been reviewed."
+                    title = "No active observations",
+                    description = "All clinical observations have been reviewed."
                 )
             } else {
                 activeAlerts.forEach { alert ->
@@ -85,7 +86,12 @@ fun PatientInsightsScreen() {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(alert.conditionName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            Text(
+                                alert.conditionName,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             SeverityPill(label = alert.severityLevel.uppercase())
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -93,7 +99,7 @@ fun PatientInsightsScreen() {
                         if (alert.recommendedAction.isNotBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Recommended: ${alert.recommendedAction}",
+                                "Suggested next step: ${alert.recommendedAction}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.primary
                             )
@@ -101,9 +107,7 @@ fun PatientInsightsScreen() {
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = {
-                                scope.launch {
-                                    repository.acknowledgeAlert(alert.id).onSuccess { loadAll() }
-                                }
+                                scope.launch { repository.acknowledgeAlert(alert.id).onSuccess { loadAll() } }
                             }) { Text("Acknowledge") }
                             OutlinedButton(onClick = {
                                 scope.launch {
@@ -151,31 +155,33 @@ fun PatientInsightsScreen() {
                 }
             }
 
-            // 3. Differential Screening
+            // 3. Differential Screening (using backend `screenings` list)
             differential?.let { diff ->
                 SectionHeader(
                     title = "Differential Screening",
-                    subtitle = "Based on ${diff.totalRecordedDays} recorded days"
+                    subtitle = "Informational screening patterns only — not a medical diagnosis"
                 )
-                val activeConditions = diff.conditions.filter { !it.isGated && it.confidenceScore >= 25.0 }
+                val activeConditions = diff.screenings.filter { !it.isGated && it.confidenceScore >= 25.0 }
                 if (activeConditions.isEmpty()) {
                     EmptyStateCard(
-                        title = "No elevated differential patterns",
-                        description = "Tier B patterns unlock after 14 recorded days or verified lab reports."
+                        title = "No elevated screening patterns",
+                        description = "Tier B screening patterns unlock after 14 recorded days or verified lab reports."
                     )
                 } else {
                     activeConditions.forEach { cond ->
                         BentoCard {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(cond.conditionName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                SeverityPill(label = "${cond.confidenceScore.toInt()}% match")
+                                SeverityPill(label = "${cond.confidenceScore.toInt()}% pattern")
                             }
-                            if (cond.description.isNotBlank()) {
+                            val body = cond.description.ifBlank { cond.rationale }
+                            if (body.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(cond.description, style = MaterialTheme.typography.bodyMedium)
+                                Text(body, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }

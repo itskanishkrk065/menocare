@@ -3,6 +3,7 @@ package com.menocare.app.ui.patient
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,19 +16,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.theme.*
 import com.menocare.app.core.ui.*
 import com.menocare.app.data.model.*
 import com.menocare.app.ui.navigation.Screen
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -41,6 +47,7 @@ fun PatientDashboardScreen(
     val repository = MenoCareApplication.instance.container.repository
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
+    val semantic = LocalSemanticColors.current
 
     var selectedDays by remember { mutableIntStateOf(30) }
     var isLoading by remember { mutableStateOf(true) }
@@ -51,10 +58,12 @@ fun PatientDashboardScreen(
     var flashLogging by remember { mutableStateOf(false) }
     var flashFeedback by remember { mutableStateOf<String?>(null) }
     var symptomQuery by remember { mutableStateOf("") }
+    var selectedChartIdx by remember { mutableStateOf<Int?>(null) }
 
     fun loadDashboard(days: Int) {
         isLoading = true
         errorMessage = null
+        selectedChartIdx = null
         scope.launch {
             val overviewDef = async { repository.getPatientOverview(days) }
             val alertsDef = async { repository.getAlerts() }
@@ -78,42 +87,30 @@ fun PatientDashboardScreen(
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = MenoCareSpacing.md, vertical = MenoCareSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
-        // Period Selector Chips
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Window:",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant
-            )
-            listOf(7, 30, 60, 90).forEach { days ->
-                FilterChip(
-                    selected = selectedDays == days,
-                    onClick = { selectedDays = days },
-                    label = { Text("${days}d") }
-                )
-            }
-        }
+        // Compact Segmented Time Window Selector
+        SegmentedSelector(
+            options = listOf(7 to "7d", 30 to "30d", 60 to "60d", 90 to "90d"),
+            selected = selectedDays,
+            onSelect = { selectedDays = it }
+        )
 
         if (isLoading && overview == null) {
-            LoadingStateCard("Loading your ${selectedDays}-day clinical overview...")
+            LoadingStateCard("Loading your $selectedDays-day overview...")
         }
 
         if (errorMessage != null) {
-            ErrorStateBanner(
-                message = errorMessage!!,
-                onRetry = { loadDashboard(selectedDays) }
-            )
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadDashboard(selectedDays) })
         }
 
         if (flashFeedback != null) {
-            BentoCard(containerColor = colors.primaryContainer) {
+            BentoCard(
+                containerColor = semantic.successContainer,
+                borderColor = semantic.success.copy(alpha = 0.4f),
+                contentPadding = PaddingValues(horizontal = MenoCareSpacing.md, vertical = MenoCareSpacing.xs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,7 +119,7 @@ fun PatientDashboardScreen(
                     Text(
                         flashFeedback!!,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onPrimaryContainer
+                        color = semantic.success
                     )
                     TextButton(onClick = { flashFeedback = null }) { Text("Dismiss") }
                 }
@@ -131,12 +128,12 @@ fun PatientDashboardScreen(
 
         val data = overview
 
-        // 1. Daily Pulse Hero Card
+        // 1. Compact Check-In Summary Card
         BentoCard(containerColor = colors.primaryContainer.copy(alpha = 0.55f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -150,12 +147,13 @@ fun PatientDashboardScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = data?.overallSummary?.headline?.takeIf { it.isNotBlank() }
-                            ?: "Track daily symptoms to unlock personalised clinical patterns.",
+                            ?: "Track daily symptoms to surface patterns over time.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
                 }
                 if (data != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     SeverityPill(
                         label = "${data.period.loggedDays}/${data.period.days}d",
                         containerColor = colors.surface,
@@ -164,7 +162,7 @@ fun PatientDashboardScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -172,13 +170,16 @@ fun PatientDashboardScreen(
             ) {
                 Button(
                     onClick = onOpenCheckIn,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(MenoCareSizes.buttonHeight),
+                    shape = RoundedCornerShape(MenoCareRadii.md)
                 ) {
                     Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        if (data?.dataQuality?.hasCheckedInToday == true) "Update Check-In" else "Daily Check-In"
+                        if (data?.dataQuality?.hasCheckedInToday == true) "Update Check-In" else "Daily Check-In",
+                        maxLines = 1
                     )
                 }
                 OutlinedButton(
@@ -198,42 +199,29 @@ fun PatientDashboardScreen(
                         }
                     },
                     enabled = !flashLogging,
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.height(MenoCareSizes.buttonHeight),
+                    shape = RoundedCornerShape(MenoCareRadii.md)
                 ) {
                     Icon(Icons.Default.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(if (flashLogging) "..." else "Flash +1")
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(onClick = onOpenMrs, modifier = Modifier.weight(1f)) {
-                    Text("Baseline MRS Scale")
-                }
-                TextButton(onClick = onOpenBreathing, modifier = Modifier.weight(1f)) {
-                    Text("4-7-8 Breathing")
-                }
-            }
         }
 
-        // 2. Symptom Burden Series (0-24)
+        // 2. Symptom Burden Visualisation (0-24) with Y-axis, X-axis, gap handling & tap tooltip
         if (data != null) {
             BentoCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Daily Symptom Burden", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            data.overallSummary.detail.ifBlank { "0–24 composite severity across core domains" },
-                            style = MaterialTheme.typography.bodyMedium,
+                            "0 = none, 24 = maximum composite score",
+                            style = MaterialTheme.typography.labelMedium,
                             color = colors.onSurfaceVariant
                         )
                     }
@@ -241,162 +229,209 @@ fun PatientDashboardScreen(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = if (avg != null) String.format(Locale.US, "%.1f / 24", avg) else "—",
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                             color = colors.primary
                         )
                         data.overallSummary.burdenTier?.let { tier ->
-                            SeverityPill(label = tier)
+                            SeverityPill(label = "$tier avg")
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                val validPoints = data.burdenSeries.mapNotNull { it.burden?.toFloat() }
-                if (validPoints.size >= 2) {
-                    val lineColor = colors.primary
-                    val fillColor = colors.primaryContainer.copy(alpha = 0.45f)
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
+                val recordedSeries = data.burdenSeries.filter { it.burden != null }
+                if (recordedSeries.size >= 2) {
+                    val activePoint = selectedChartIdx?.let { recordedSeries.getOrNull(it) }
+                    if (activePoint != null) {
+                        Surface(
+                            shape = RoundedCornerShape(MenoCareRadii.sm),
+                            color = colors.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(activePoint.date, style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "Entry: ${String.format(Locale.US, "%.1f", activePoint.burden ?: 0.0)} / 24" +
+                                        (activePoint.sma7?.let { " • 7d avg: ${String.format(Locale.US, "%.1f", it)}" } ?: ""),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.primary
+                                )
+                            }
+                        }
+                    }
+
+                    val lineColor = semantic.chartPrimary
+                    val gridColor = colors.outline.copy(alpha = 0.45f)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val maxVal = 24f
-                        val stepX = size.width / (validPoints.size - 1).coerceAtLeast(1)
-                        val linePath = Path()
-                        val areaPath = Path()
-
-                        validPoints.forEachIndexed { idx, value ->
-                            val x = idx * stepX
-                            val y = size.height - ((value.coerceIn(0f, maxVal) / maxVal) * size.height)
-                            if (idx == 0) {
-                                linePath.moveTo(x, y)
-                                areaPath.moveTo(x, size.height)
-                                areaPath.lineTo(x, y)
-                            } else {
-                                linePath.lineTo(x, y)
-                                areaPath.lineTo(x, y)
-                            }
-                            if (idx == validPoints.lastIndex) {
-                                areaPath.lineTo(x, size.height)
-                                areaPath.close()
-                            }
+                        // Y-axis ticks
+                        Column(
+                            modifier = Modifier.fillMaxHeight().padding(end = 6.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text("24", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text("12", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                            Text("0", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                         }
 
-                        drawPath(path = areaPath, color = fillColor)
-                        drawPath(
-                            path = linePath,
-                            color = lineColor,
-                            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        validPoints.forEachIndexed { idx, value ->
-                            val x = idx * stepX
-                            val y = size.height - ((value.coerceIn(0f, maxVal) / maxVal) * size.height)
-                            drawCircle(color = lineColor, radius = 3.5.dp.toPx(), center = Offset(x, y))
+                        Canvas(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .semantics {
+                                    contentDescription = "Symptom burden chart across ${recordedSeries.size} recorded days"
+                                }
+                                .pointerInput(recordedSeries) {
+                                    detectTapGestures { offset ->
+                                        if (recordedSeries.size > 1) {
+                                            val step = size.width.toFloat() / (recordedSeries.size - 1)
+                                            val idx = (offset.x / step).roundToInt().coerceIn(0, recordedSeries.lastIndex)
+                                            selectedChartIdx = idx
+                                        }
+                                    }
+                                }
+                        ) {
+                            val maxVal = 24f
+                            // Reference gridlines at 0, 12, 24
+                            listOf(0f, 0.5f, 1f).forEach { frac ->
+                                val y = size.height * frac
+                                drawLine(
+                                    color = gridColor,
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                            }
+
+                            val stepX = size.width / (recordedSeries.size - 1).coerceAtLeast(1)
+                            val linePath = Path()
+                            val areaPath = Path()
+
+                            recordedSeries.forEachIndexed { idx, pt ->
+                                val valFloat = (pt.burden ?: 0.0).toFloat().coerceIn(0f, maxVal)
+                                val x = idx * stepX
+                                val y = size.height - ((valFloat / maxVal) * size.height)
+                                if (idx == 0) {
+                                    linePath.moveTo(x, y)
+                                    areaPath.moveTo(x, size.height)
+                                    areaPath.lineTo(x, y)
+                                } else {
+                                    linePath.lineTo(x, y)
+                                    areaPath.lineTo(x, y)
+                                }
+                                if (idx == recordedSeries.lastIndex) {
+                                    areaPath.lineTo(x, size.height)
+                                    areaPath.close()
+                                }
+                            }
+
+                            drawPath(
+                                path = areaPath,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0.02f))
+                                )
+                            )
+                            drawPath(
+                                path = linePath,
+                                color = lineColor,
+                                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+
+                            recordedSeries.forEachIndexed { idx, pt ->
+                                val valFloat = (pt.burden ?: 0.0).toFloat().coerceIn(0f, maxVal)
+                                val x = idx * stepX
+                                val y = size.height - ((valFloat / maxVal) * size.height)
+                                val isSel = selectedChartIdx == idx
+                                drawCircle(
+                                    color = lineColor,
+                                    radius = if (isSel) 5.5.dp.toPx() else 3.dp.toPx(),
+                                    center = Offset(x, y)
+                                )
+                            }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(recordedSeries.first().date.drop(5), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text("${recordedSeries.size} entries (tap point)", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        Text(recordedSeries.last().date.drop(5), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     }
                 } else {
                     Text(
-                        "Complete at least 2 full daily check-ins to plot your burden curve.",
+                        "Complete at least 2 daily check-ins to plot your symptom burden trend.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
                 }
             }
 
-            // 3. Bento Summary Grid (Meds, Sleep, Observations, Next Visit)
+            // 3. Balanced 2x2 Bento Summary Grid
+            val meds = data.dailyLife.medications
+            val sleep = data.keyIndicators.sleepDisruption
+            val activeAlerts = alerts.count { !it.isAcknowledgedByPatient }
+            val nextVisit = appointments.firstOrNull { it.status != "cancelled" }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
             ) {
-                BentoCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onNavigate(Screen.PatientCare.route) }
-                ) {
-                    val meds = data.dailyLife.medications
-                    Text("Medications", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (meds.activeCount > 0) "${meds.takenTodayCount}/${meds.activeCount} today" else "None active",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = meds.adherencePct?.let { "${it.toInt()}% adherence" } ?: "Tap to manage",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
-
-                BentoCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onNavigate(Screen.PatientTrends.route) }
-                ) {
-                    val sleep = data.keyIndicators.sleepDisruption
-                    Text("Sleep Impact", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = sleep.severityLabel,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${sleep.frequencyPct.toInt()}% of logged days",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
+                MetricBentoCard(
+                    label = "Medications",
+                    value = if (meds.activeCount > 0) "${meds.takenTodayCount}/${meds.activeCount} today" else "None active",
+                    supportingText = meds.adherencePct?.let { "${it.toInt()}% adherence" } ?: "Tap to manage",
+                    icon = Icons.Outlined.Medication,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(Screen.PatientCare.route) }
+                )
+                MetricBentoCard(
+                    label = "Sleep Impact",
+                    value = sleep.severityLabel,
+                    supportingText = "${sleep.frequencyPct.toInt()}% of logged days",
+                    icon = Icons.Outlined.Bedtime,
+                    accentColor = semantic.chartSecondary,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(Screen.PatientTrends.route) }
+                )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
             ) {
-                val activeAlerts = alerts.count { !it.isAcknowledgedByPatient }
-                BentoCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onNavigate(Screen.PatientInsights.route) }
-                ) {
-                    Text("Clinical Insights", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "$activeAlerts Active",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (activeAlerts > 0) colors.error else colors.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("Alerts & screening", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-
-                val nextVisit = appointments.firstOrNull { it.status != "cancelled" }
-                BentoCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onNavigate(Screen.PatientTelehealth.route) }
-                ) {
-                    Text("Next Visit", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = nextVisit?.requestedDate?.take(10) ?: "None booked",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = nextVisit?.status?.replaceFirstChar { it.uppercase() } ?: "Request visit",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
-                    )
-                }
+                MetricBentoCard(
+                    label = "Observations",
+                    value = if (activeAlerts > 0) "$activeAlerts Active" else "All Clear",
+                    supportingText = "Alerts & screening",
+                    icon = Icons.Outlined.HealthAndSafety,
+                    accentColor = if (activeAlerts > 0) colors.error else semantic.success,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(Screen.PatientInsights.route) }
+                )
+                MetricBentoCard(
+                    label = "Next Visit",
+                    value = nextVisit?.requestedDate?.take(10) ?: "None booked",
+                    supportingText = nextVisit?.status?.replaceFirstChar { it.uppercase() } ?: "Request visit",
+                    icon = Icons.Outlined.VideoCall,
+                    accentColor = semantic.info,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate(Screen.PatientTelehealth.route) }
+                )
             }
 
-            // 4. Quick Access Destinations
-            SectionHeader(title = "Care & Tracking")
+            // 4. Quick Tools & Care Shortcuts
+            SectionHeader(title = "Tools & Care Team")
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -408,24 +443,24 @@ fun PatientDashboardScreen(
                     leadingIcon = { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
+                    onClick = { onNavigate(Screen.PatientChat.route) },
+                    label = { Text("Care Chat") },
+                    leadingIcon = { Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(18.dp)) }
+                )
+                AssistChip(
                     onClick = { onNavigate(Screen.CareCompanion.route) },
-                    label = { Text("Care Companion") },
+                    label = { Text("Visit Prep") },
                     leadingIcon = { Icon(Icons.Outlined.Forum, null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
-                    onClick = { onNavigate(Screen.HealthJourney.route) },
-                    label = { Text("Health Journey") },
-                    leadingIcon = { Icon(Icons.Outlined.AutoStories, null, Modifier.size(18.dp)) }
+                    onClick = onOpenMrs,
+                    label = { Text("MRS Scale") },
+                    leadingIcon = { Icon(Icons.Outlined.Assessment, null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
-                    onClick = { onNavigate(Screen.SymptomsAndFactors.route) },
-                    label = { Text("Triggers & Map") },
-                    leadingIcon = { Icon(Icons.Outlined.AccessibilityNew, null, Modifier.size(18.dp)) }
-                )
-                AssistChip(
-                    onClick = { onNavigate(Screen.PatientLabs.route) },
-                    label = { Text("Lab Reports") },
-                    leadingIcon = { Icon(Icons.Outlined.Science, null, Modifier.size(18.dp)) }
+                    onClick = onOpenBreathing,
+                    label = { Text("4-7-8 Breathing") },
+                    leadingIcon = { Icon(Icons.Outlined.Air, null, Modifier.size(18.dp)) }
                 )
                 AssistChip(
                     onClick = { onNavigate(Screen.ClinicalReports.route) },
@@ -437,16 +472,16 @@ fun PatientDashboardScreen(
             // 5. Searchable Symptom Explorer
             SectionHeader(
                 title = "Symptom Explorer",
-                subtitle = "Tracked severity and frequency over $selectedDays days"
+                subtitle = "Average severity across $selectedDays days"
             )
             OutlinedTextField(
                 value = symptomQuery,
                 onValueChange = { symptomQuery = it },
-                placeholder = { Text("Filter symptoms...") },
+                placeholder = { Text("Search symptoms...") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(MenoCareRadii.md)
             )
 
             val filtered = data.symptomRanking.filter {
@@ -458,10 +493,10 @@ fun PatientDashboardScreen(
                     description = "Complete daily check-ins to populate your symptom breakdown."
                 )
             } else {
-                filtered.take(10).forEach { item ->
+                filtered.take(8).forEach { item ->
                     BentoCard(
                         modifier = Modifier.clickable { onNavigate(Screen.PatientTrends.route) },
-                        contentPadding = PaddingValues(14.dp)
+                        contentPadding = PaddingValues(MenoCareSpacing.sm)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -479,7 +514,7 @@ fun PatientDashboardScreen(
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     String.format(Locale.US, "%.1f/4", item.avgIntensityAcrossAssessed),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     color = colors.primary
                                 )

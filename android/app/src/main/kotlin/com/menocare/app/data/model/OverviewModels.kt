@@ -140,6 +140,35 @@ data class PatientOverviewResponseDto(
     @SerialName("data_quality") val dataQuality: DataQualityDto = DataQualityDto()
 )
 
+// --- TRENDS (/analytics/charts) ---
+@Serializable
+data class BackendChartPointDto(
+    val date: String,
+    @SerialName("raw_score") val rawScore: Float = 0f,
+    @SerialName("sma_7") val sma7: Float? = null,
+    @SerialName("sma_30") val sma30: Float? = null
+)
+
+@Serializable
+data class SymptomTrendSummaryDto(
+    val name: String = "",
+    val trend: String = "insufficient_data",
+    val confidence: Double = 0.0,
+    @SerialName("p_value") val pValue: Double = 1.0,
+    @SerialName("presence_rate_pct") val presenceRatePct: Double = 0.0,
+    @SerialName("mean_intensity") val meanIntensity: Double = 0.0,
+    @SerialName("current_sma_30") val currentSma30: Double = 0.0
+)
+
+@Serializable
+data class BackendAnalyticsChartsDto(
+    @SerialName("evaluation_window_days") val evaluationWindowDays: Int = 30,
+    @SerialName("adherence_rate_pct") val adherenceRatePct: Double = 0.0,
+    @SerialName("total_recorded_days") val totalRecordedDays: Int = 0,
+    @SerialName("symptom_summary") val symptomSummary: Map<String, SymptomTrendSummaryDto> = emptyMap(),
+    @SerialName("time_series_data") val timeSeriesData: Map<String, List<BackendChartPointDto>> = emptyMap()
+)
+
 // --- DIFFERENTIAL & TREND ANOMALIES ---
 @Serializable
 data class DifferentialConditionDto(
@@ -149,13 +178,16 @@ data class DifferentialConditionDto(
     @SerialName("confidence_score") val confidenceScore: Double = 0.0,
     @SerialName("is_gated") val isGated: Boolean = false,
     val description: String = "",
-    @SerialName("recommended_action") val recommendedAction: String = ""
+    @SerialName("recommended_action") val recommendedAction: String = "",
+    val rationale: String = ""
 )
 
 @Serializable
 data class DifferentialResponseDto(
-    @SerialName("total_recorded_days") val totalRecordedDays: Int = 0,
-    val conditions: List<DifferentialConditionDto> = emptyList()
+    @SerialName("patient_id") val patientId: String = "",
+    @SerialName("straw_stage") val strawStage: String? = null,
+    val screenings: List<DifferentialConditionDto> = emptyList(),
+    @SerialName("verified_labs_used") val verifiedLabsUsed: Map<String, Double> = emptyMap()
 )
 
 @Serializable

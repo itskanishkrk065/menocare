@@ -1,6 +1,7 @@
 package com.menocare.app.ui.patient
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,13 +12,22 @@ import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
 import com.menocare.app.core.theme.*
 import com.menocare.app.core.ui.*
-import com.menocare.app.data.model.AnalyticsChartsDto
+import com.menocare.app.data.model.BackendAnalyticsChartsDto
 import com.menocare.app.data.model.ChartPoint
 import com.menocare.app.ui.components.CanvasLineChart
 import com.menocare.app.ui.navigation.Screen
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+private val SYMPTOM_SERIES_OPTIONS = listOf(
+    "VM_HF" to "Hot Flashes",
+    "VM_NS" to "Night Sweats",
+    "SL_SQ" to "Sleep",
+    "PS_MD" to "Mood",
+    "PS_AX" to "Anxiety",
+    "PH_FT" to "Fatigue"
+)
+
 @Composable
 fun PatientTrendsScreen(
     onNavigate: (String) -> Unit = {}
@@ -25,10 +35,11 @@ fun PatientTrendsScreen(
     val repository = MenoCareApplication.instance.container.repository
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
+    val semantic = LocalSemanticColors.current
 
     var selectedDays by remember { mutableIntStateOf(30) }
-    var selectedDomain by remember { mutableStateOf("All") }
-    var charts by remember { mutableStateOf<AnalyticsChartsDto?>(null) }
+    var selectedCode by remember { mutableStateOf("VM_HF") }
+    var charts by remember { mutableStateOf<BackendAnalyticsChartsDto?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -36,7 +47,7 @@ fun PatientTrendsScreen(
         isLoading = true
         errorMessage = null
         scope.launch {
-            repository.getCharts(selectedDays)
+            repository.getBackendCharts(selectedDays)
                 .onSuccess {
                     charts = it
                     isLoading = false
@@ -55,32 +66,33 @@ fun PatientTrendsScreen(
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(MenoCareSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
         SectionHeader(
             title = "Symptom Trends",
-            subtitle = "Longitudinal trajectories & rolling averages",
-            actionLabel = "Clinical Insights",
+            subtitle = "Longitudinal trajectories & 7-day rolling averages",
+            actionLabel = "Alerts & Screening",
             onActionClick = { onNavigate(Screen.PatientInsights.route) }
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 30, 90).forEach { d ->
-                FilterChip(
-                    selected = selectedDays == d,
-                    onClick = { selectedDays = d },
-                    label = { Text("${d}d") }
-                )
-            }
-        }
+        SegmentedSelector(
+            options = listOf(7 to "7d", 30 to "30d", 90 to "90d"),
+            selected = selectedDays,
+            onSelect = { selectedDays = it }
+        )
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Vasomotor", "Sleep", "Mood", "Cognitive").forEach { domain ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SYMPTOM_SERIES_OPTIONS.forEach { (code, label) ->
                 FilterChip(
-                    selected = selectedDomain == domain,
-                    onClick = { selectedDomain = domain },
-                    label = { Text(domain) }
+                    selected = selectedCode == code,
+                    onClick = { selectedCode = code },
+                    label = { Text(label, maxLines = 1) }
                 )
             }
         }
@@ -90,33 +102,52 @@ fun PatientTrendsScreen(
         } else if (errorMessage != null) {
             ErrorStateBanner(message = errorMessage!!, onRetry = { loadCharts() })
         } else if (charts != null) {
-            val activePoints: List<ChartPoint> = when (selectedDomain) {
-                "Vasomotor" -> charts!!.vasomotorTrend
-                "Sleep" -> charts!!.sleepTrend
-                "Mood" -> charts!!.moodTrend
-                "Cognitive" -> charts!!.cognitiveTrend
-                else -> charts!!.overallTrend
+            val dto = charts!!
+            val series = dto.timeSeriesData[selectedCode].orEmpty().map { pt ->
+                ChartPoint(
+                    date = pt.date,
+                    score = pt.rawScore,
+                    rollingAvg7d = pt.sma7,
+                    baseline30d = pt.sma30
+                )
             }
-            val lineColor = when (selectedDomain) {
-                "Vasomotor" -> BlushStrong
-                "Sleep" -> LavenderStrong
-                "Mood" -> ButterStrong
-                "Cognitive" -> PowderBlueStrong
-                else -> colors.primary
+            val summary = dto.symptomSummary[selectedCode]
+            val selectedLabel = SYMPTOM_SERIES_OPTIONS.firstOrNull { it.first == selectedCode }?.second ?: selectedCode
+            val lineColor = when (selectedCode) {
+                "VM_HF", "VM_NS" -> semantic.chartTertiary
+                "SL_SQ" -> semantic.chartSecondary
+                "PS_MD", "PS_AX" -> semantic.chartQuaternary
+                else -> semantic.chartPrimary
             }
 
             BentoCard {
-                Text("$selectedDomain Trajectory ($selectedDays days)", style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(10.dp))
-                if (activePoints.isEmpty()) {
-                    Text(
-                        "No $selectedDomain check-in entries recorded in this window.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("$selectedLabel ($selectedDays days)", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "${dto.totalRecordedDays} recorded day(s) • ${dto.adherenceRatePct.toInt()}% tracking",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                    summary?.let {
+                        SeverityPill(label = it.trend.replace("_", " ").replaceFirstChar { c -> c.uppercase() })
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (series.size < 2) {
+                    EmptyStateCard(
+                        title = "More check-ins needed",
+                        description = "At least 2 recorded $selectedLabel entries in this $selectedDays-day window are needed to plot a trend."
                     )
                 } else {
                     CanvasLineChart(
-                        points = activePoints,
+                        points = series,
                         lineColor = lineColor,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -125,15 +156,26 @@ fun PatientTrendsScreen(
                 }
             }
 
-            BentoCard(containerColor = colors.primaryContainer.copy(alpha = 0.45f)) {
-                Text("Clinical Summary", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = charts!!.narrativeSummary?.takeIf { it.isNotBlank() }
-                        ?: "Log daily check-ins consistently to generate statistical Mann-Kendall trend summaries.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
+            if (summary != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
+                ) {
+                    MetricBentoCard(
+                        label = "Mean Intensity",
+                        value = String.format(Locale.US, "%.1f / 4", summary.meanIntensity),
+                        supportingText = "Across assessed days",
+                        accentColor = lineColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricBentoCard(
+                        label = "Presence Rate",
+                        value = "${summary.presenceRatePct.toInt()}%",
+                        supportingText = "30d baseline: ${String.format(Locale.US, "%.1f", summary.currentSma30)}",
+                        accentColor = colors.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Row(

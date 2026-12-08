@@ -122,6 +122,12 @@ interface MenoCareApiService {
         @Query("patient_id") patientId: String? = null
     ): AnalyticsChartsDto
 
+    @GET("analytics/charts")
+    suspend fun getBackendCharts(
+        @Query("days") days: Int = 30,
+        @Query("patient_id") patientId: String? = null
+    ): BackendAnalyticsChartsDto
+
     @GET("analytics/differential")
     suspend fun getDifferential(@Query("patient_id") patientId: String? = null): DifferentialResponseDto
 

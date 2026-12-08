@@ -14,6 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.theme.LocalSemanticColors
+import com.menocare.app.core.theme.MenoCareRadii
+import com.menocare.app.core.theme.MenoCareSpacing
 import com.menocare.app.core.ui.*
 import com.menocare.app.data.model.BackendAdherenceDto
 import com.menocare.app.data.model.BackendMedicationDto
@@ -26,12 +29,14 @@ fun PatientCareScreen() {
     val repository = MenoCareApplication.instance.container.repository
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
+    val semantic = LocalSemanticColors.current
 
     var medications by remember { mutableStateOf<List<BackendMedicationDto>>(emptyList()) }
     var adherence by remember { mutableStateOf<BackendAdherenceDto?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var pendingDeleteMed by remember { mutableStateOf<BackendMedicationDto?>(null) }
 
     fun loadCare() {
         isLoading = true
@@ -54,15 +59,31 @@ fun PatientCareScreen() {
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(MenoCareSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
-        SectionHeader(
-            title = "Medications & Adherence",
-            subtitle = "Daily therapy checklist & 30-day consistency",
-            actionLabel = "Add",
-            onActionClick = { showAddDialog = true }
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Medications & Adherence", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Daily checklist & 30-day consistency",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                onClick = { showAddDialog = true },
+                shape = RoundedCornerShape(MenoCareRadii.md)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add")
+            }
+        }
 
         if (isLoading && medications.isEmpty()) {
             LoadingStateCard("Loading your medication plan...")
@@ -70,28 +91,33 @@ fun PatientCareScreen() {
             ErrorStateBanner(message = errorMessage!!, onRetry = { loadCare() })
         }
 
-        // Adherence Card (live data, no hardcoded 94%)
+        // Adherence Summary Card (using backend `adherence_rate_pct`)
+        val adh = adherence
+        val takenTodayCount = medications.count { it.takenToday }
         BentoCard(containerColor = colors.primaryContainer.copy(alpha = 0.5f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("30-Day Adherence", style = MaterialTheme.typography.titleMedium)
-                    val adh = adherence
                     Text(
-                        text = if (adh != null && adh.expectedCount > 0)
-                            "${adh.takenCount} of ${adh.expectedCount} doses logged"
+                        text = if (medications.isNotEmpty())
+                            "$takenTodayCount of ${medications.size} taken today" +
+                                (adh?.let { " • ${it.totalDosesLogged} total doses logged" } ?: "")
                         else
                             "Add active medications to track adherence",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = adherence?.let { "${it.adherencePct.toInt()}%" } ?: "—",
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = if (medications.isNotEmpty() && adh != null)
+                        "${adh.adherenceRatePct.toInt()}%"
+                    else "—",
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                     color = colors.primary
                 )
             }
@@ -106,7 +132,7 @@ fun PatientCareScreen() {
             )
         } else {
             medications.forEach { med ->
-                BentoCard {
+                BentoCard(contentPadding = PaddingValues(MenoCareSpacing.sm)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -119,15 +145,32 @@ fun PatientCareScreen() {
                                 }
                             }
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(med.name, style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    med.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (med.takenToday) {
+                                    SeverityPill(
+                                        label = "Taken",
+                                        containerColor = semantic.successContainer,
+                                        contentColor = semantic.success
+                                    )
+                                }
+                            }
                             Text(
-                                "${med.dosage} • ${med.frequency}",
+                                "${med.dosage} • ${med.frequency.replace("_", " ")}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant
                             )
                             if (!med.instructions.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     med.instructions,
                                     style = MaterialTheme.typography.labelMedium,
@@ -135,11 +178,7 @@ fun PatientCareScreen() {
                                 )
                             }
                         }
-                        IconButton(onClick = {
-                            scope.launch {
-                                repository.deleteMedication(med.id).onSuccess { loadCare() }
-                            }
-                        }) {
+                        IconButton(onClick = { pendingDeleteMed = med }) {
                             Icon(
                                 Icons.Outlined.Delete,
                                 contentDescription = "Remove ${med.name}",
@@ -150,11 +189,26 @@ fun PatientCareScreen() {
                 }
             }
         }
+    }
 
-        ExtendedFloatingActionButton(
-            onClick = { showAddDialog = true },
-            icon = { Icon(Icons.Default.Add, contentDescription = null) },
-            text = { Text("Add Medication") }
+    // Delete Confirmation Dialog
+    pendingDeleteMed?.let { med ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMed = null },
+            title = { Text("Remove Medication?") },
+            text = { Text("Remove ${med.name} (${med.dosage}) from your active medication routine?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteMed = null
+                        scope.launch { repository.deleteMedication(med.id).onSuccess { loadCare() } }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error)
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMed = null }) { Text("Cancel") }
+            }
         )
     }
 
@@ -173,25 +227,25 @@ fun PatientCareScreen() {
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Medication / Supplement Name") },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                     OutlinedTextField(
                         value = dosage,
                         onValueChange = { dosage = it },
                         label = { Text("Dosage (e.g. 50 mcg, 200 mg)") },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                     OutlinedTextField(
                         value = frequency,
                         onValueChange = { frequency = it },
                         label = { Text("Frequency (e.g. Once daily)") },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                     OutlinedTextField(
                         value = instructions,
                         onValueChange = { instructions = it },
                         label = { Text("Instructions (optional)") },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                 }
             },
