@@ -1,127 +1,152 @@
 package com.menocare.app.ui.patient
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.network.ApiClient
-import com.menocare.app.core.theme.*
+import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.ui.ErrorStateBanner
+import com.menocare.app.core.ui.SeverityPill
+import com.menocare.app.data.model.BaselineMrsRequest
+import com.menocare.app.data.model.BaselineMrsResponse
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val MRS_ITEMS = listOf(
+    "MRS_01" to "Hot flashes, sweating (episodes of sweating)",
+    "MRS_02" to "Heart discomfort (unusual awareness of heart beat, racing)",
+    "MRS_03" to "Sleep problems (difficulty falling asleep, waking early)",
+    "MRS_04" to "Depressive mood (feeling down, sad, on the verge of tears)",
+    "MRS_05" to "Irritability (feeling nervous, inner tension, aggressive)",
+    "MRS_06" to "Anxiety (inner restlessness, feeling panicky)",
+    "MRS_07" to "Physical and mental exhaustion (general decrease in performance)",
+    "MRS_08" to "Sexual problems (change in sexual desire, activity, satisfaction)",
+    "MRS_09" to "Bladder problems (difficulty urinating, increased need, incontinence)",
+    "MRS_10" to "Dryness of vagina (sensation of dryness or burning)",
+    "MRS_11" to "Joint and muscular discomfort (pain in joints, rheumatoid complaints)"
+)
 
 @Composable
 fun MrsAssessmentDialog(
     onDismiss: () -> Unit,
-    onCompleted: (Int) -> Unit
+    onCompleted: () -> Unit = {}
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val mrsItems = listOf(
-        "Hot flushes, sweating (episodes of sweating)",
-        "Heart discomfort (unusual awareness of heartbeat, rapid heartbeat)",
-        "Sleep problems (difficulty in falling asleep, difficulty in sleeping through)",
-        "Depressive mood (feeling down, sad, on the verge of tears, lack of drive)",
-        "Irritability (feeling nervous, inner tension, feeling aggressive)",
-        "Anxiety (inner restlessness, feeling panicky)",
-        "Physical and mental exhaustion (general decrease in performance, impaired memory)",
-        "Sexual problems (change in sexual desire, in satisfaction)",
-        "Bladder problems (difficulty in urinating, increased need to urinate, bladder incontinence)",
-        "Dryness of vagina (sensation of dryness or burning in the vagina, difficulty with intercourse)",
-        "Joint and muscular discomfort (pain in the joints, rheumatoid complaints)"
-    )
+    val repository = MenoCareApplication.instance.container.repository
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
-    val scores = remember { mutableStateListOf(*Array(11) { 1 }) }
+    val scores = remember {
+        mutableStateMapOf<String, Int>().apply {
+            MRS_ITEMS.forEach { (code, _) -> put(code, 0) }
+        }
+    }
+    var amenorrheaDays by remember { mutableFloatStateOf(0f) }
+    var cycleVariationDays by remember { mutableFloatStateOf(0f) }
+    var isOophorectomy by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<BaselineMrsResponse?>(null) }
+
+    val totalScore = scores.values.sum()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Cream,
         title = {
-            Column {
-                Text("Menopause Rating Scale (MRS)", style = Typography.headlineMedium.copy(fontSize = 18.sp), color = Charcoal)
-                Text("Validated 11-item clinical scale (0–44)", style = Typography.bodyMedium.copy(fontSize = 12.sp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Menopause Rating Scale")
+                SeverityPill(label = "$totalScore / 44")
             }
         },
         text = {
-            LazyColumn(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp),
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                itemsIndexed(mrsItems) { index, itemText ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(SurfaceCard, RoundedCornerShape(12.dp))
-                            .border(1.dp, BorderWarm, RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    ) {
-                        Text("${index + 1}. $itemText", style = Typography.titleMedium.copy(fontSize = 12.sp), color = Charcoal)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            listOf("0 None", "1 Mild", "2 Mod", "3 Sev", "4 V.Sev").forEachIndexed { sIdx, sLabel ->
-                                val isSelected = scores[index] == sIdx
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .background(if (isSelected) SageSoft else Ivory, RoundedCornerShape(8.dp))
-                                        .border(1.dp, if (isSelected) SageDark else BorderWarm, RoundedCornerShape(8.dp))
-                                        .clickable { scores[index] = sIdx }
-                                        .padding(vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = sLabel,
-                                        fontSize = 9.sp,
-                                        fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                                        color = if (isSelected) SageDark else Charcoal
-                                    )
-                                }
-                            }
+                if (errorMessage != null) {
+                    ErrorStateBanner(message = errorMessage!!)
+                }
+
+                if (result != null) {
+                    Text(
+                        "Baseline MRS Saved",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.primary
+                    )
+                    Text("Total Score: ${result!!.mrsScore.totalScore}/44 (${result!!.mrsScore.severity})")
+                    Text("STRAW+10 Stage: ${result!!.strawStageLabel}")
+                } else {
+                    Text(
+                        "Rate each symptom from 0 (None) to 4 (Very Severe):",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    MRS_ITEMS.forEach { (code, label) ->
+                        val current = scores[code] ?: 0
+                        Column {
+                            Text("$label ($current/4)", style = MaterialTheme.typography.labelLarge)
+                            Slider(
+                                value = current.toFloat(),
+                                onValueChange = { scores[code] = it.roundToInt().coerceIn(0, 4) },
+                                valueRange = 0f..4f,
+                                steps = 3
+                            )
                         }
+                    }
+                    HorizontalDivider()
+                    Text("Cycle Context for STRAW+10 Staging", style = MaterialTheme.typography.titleMedium)
+                    Text("Days since last period: ${amenorrheaDays.roundToInt()}", style = MaterialTheme.typography.bodyMedium)
+                    Slider(value = amenorrheaDays, onValueChange = { amenorrheaDays = it }, valueRange = 0f..400f)
+                    Text("Cycle length variation (days): ${cycleVariationDays.roundToInt()}", style = MaterialTheme.typography.bodyMedium)
+                    Slider(value = cycleVariationDays, onValueChange = { cycleVariationDays = it }, valueRange = 0f..45f)
+                    Row {
+                        Checkbox(checked = isOophorectomy, onCheckedChange = { isOophorectomy = it })
+                        Text("History of bilateral oophorectomy", modifier = Modifier.padding(top = 12.dp))
                     }
                 }
             }
         },
         confirmButton = {
-            val totalScore = scores.sum()
-            Button(
-                onClick = {
-                    isSubmitting = true
-                    coroutineScope.launch {
-                        try {
-                            val answers = scores.mapIndexed { idx, v -> "mrs_${idx + 1}" to v }.toMap()
-                            ApiClient.service.submitBaselineMrs(answers)
-                        } catch (e: Exception) {
-                            // Resilient fallback
-                        } finally {
-                            isSubmitting = false
-                            onCompleted(totalScore)
-                            onDismiss()
+            if (result != null) {
+                Button(onClick = {
+                    onCompleted()
+                    onDismiss()
+                }) { Text("Done") }
+            } else {
+                Button(
+                    onClick = {
+                        isSubmitting = true
+                        errorMessage = null
+                        scope.launch {
+                            repository.submitBaselineMrs(
+                                BaselineMrsRequest(
+                                    responses = scores.toMap(),
+                                    cycleLengthVariationDays = cycleVariationDays.roundToInt(),
+                                    amenorrheaDays = amenorrheaDays.roundToInt(),
+                                    isBilateralOophorectomy = isOophorectomy
+                                )
+                            ).onSuccess {
+                                isSubmitting = false
+                                result = it
+                            }.onFailure { err ->
+                                isSubmitting = false
+                                errorMessage = err.message ?: "Unable to submit MRS assessment."
+                            }
                         }
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = SageDark, contentColor = Cream),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Submit Score ($totalScore / 44)")
+                    },
+                    enabled = !isSubmitting
+                ) { Text(if (isSubmitting) "Saving..." else "Submit MRS") }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = CharcoalMuted)
-            }
+            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }

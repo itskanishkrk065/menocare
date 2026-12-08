@@ -2,162 +2,234 @@ package com.menocare.app.ui.patient
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.menocare.app.MenoCareApplication
 import com.menocare.app.core.theme.*
+import com.menocare.app.core.ui.*
+import com.menocare.app.data.model.AssessmentHistoryItemDto
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
-fun PatientCalendarScreen(
-    onNavigateBack: () -> Unit
-) {
-    LazyColumn(
+fun PatientCalendarScreen() {
+    val repository = MenoCareApplication.instance.container.repository
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+
+    var currentMonth by remember { mutableStateOf(YearMonth.now()) }
+    var selectedDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var history by remember { mutableStateOf<List<AssessmentHistoryItemDto>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun loadHistory() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            repository.getAssessmentHistory()
+                .onSuccess {
+                    history = it
+                    isLoading = false
+                }
+                .onFailure { err ->
+                    isLoading = false
+                    errorMessage = err.message ?: "Unable to load cycle history."
+                }
+        }
+    }
+
+    LaunchedEffect(Unit) { loadHistory() }
+
+    val historyByDate = remember(history) {
+        history.associateBy { it.date.take(10) }
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ivory)
-            .padding(horizontal = 16.dp),
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Button(
-                onClick = onNavigateBack,
-                colors = ButtonDefaults.buttonColors(containerColor = SageSoft, contentColor = SageDark),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.padding(vertical = 4.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("← Back to Overview", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            }
+        SectionHeader(
+            title = "Cycle & Symptom Calendar",
+            subtitle = "Track bleeding patterns and daily symptom logs"
+        )
+
+        if (isLoading) {
+            LoadingStateCard("Loading calendar history...")
+        } else if (errorMessage != null) {
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadHistory() })
         }
 
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Cream, RoundedCornerShape(18.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(18.dp))
-                    .padding(18.dp)
+        BentoCard {
+            // Month Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(PeachSoft, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = "Calendar", tint = Peach)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Cycle & Period Cadence", style = Typography.headlineMedium.copy(fontSize = 17.sp), color = Charcoal)
-                        Text("Days Since Last Period: 8 Days · Irregular Perimenopausal Cadence", style = Typography.bodyMedium.copy(fontSize = 11.sp))
-                    }
+                IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Month")
+                }
+                Text(
+                    text = "${currentMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${currentMonth.year}",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Month")
                 }
             }
-        }
 
-        // Calendar Grid Representation
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceCard, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Text("November 2026", style = Typography.titleMedium, color = Charcoal)
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    listOf("S", "M", "T", "W", "T", "F", "S").forEach {
-                        Text(it, style = Typography.labelSmall.copy(color = CharcoalMuted), modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    }
+            // Weekday labels
+            Row(modifier = Modifier.fillMaxWidth()) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                    Text(
+                        text = day,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant
+                    )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-                // Days 1 to 28
-                val days = (1..28).toList()
-                val chunked = days.chunked(7)
-                chunked.forEach { week ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        week.forEach { day ->
-                            val isBleedingDay = day in 1..4
-                            val isSpottingDay = day == 5 || day == 14
-                            Box(
+            val firstDayOffset = currentMonth.atDay(1).dayOfWeek.value - 1 // Monday=0
+            val daysInMonth = currentMonth.lengthOfMonth()
+            val totalCells = firstDayOffset + daysInMonth
+            val rows = (totalCells + 6) / 7
+
+            for (row in 0 until rows) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (col in 0 until 7) {
+                        val cellIndex = row * 7 + col
+                        val dayNum = cellIndex - firstDayOffset + 1
+                        if (dayNum in 1..daysInMonth) {
+                            val dateObj = currentMonth.atDay(dayNum)
+                            val entry = historyByDate[dateObj.toString()]
+                            val bleedStatus = entry?.bleeding?.status ?: "none"
+                            val isSelected = selectedDate == dateObj
+                            val dotColor = when (bleedStatus) {
+                                "heavy" -> ErrorRed
+                                "normal" -> BlushStrong
+                                "light" -> PeachSoft
+                                "spotting" -> ButterStrong
+                                else -> if (entry != null) colors.primary else null
+                            }
+
+                            Column(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .background(
-                                        when {
-                                            isBleedingDay -> PeachSoft
-                                            isSpottingDay -> LavenderSoft
-                                            else -> Ivory
-                                        },
-                                        RoundedCornerShape(8.dp)
-                                    )
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) colors.primaryContainer else colors.surfaceVariant.copy(alpha = 0.4f))
                                     .border(
-                                        1.dp,
-                                        when {
-                                            isBleedingDay -> Peach
-                                            isSpottingDay -> Lavender
-                                            else -> BorderWarm.copy(alpha = 0.5f)
-                                        },
-                                        RoundedCornerShape(8.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
+                                        width = if (isSelected) 1.5.dp else 0.dp,
+                                        color = if (isSelected) colors.primary else colors.surface,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable { selectedDate = dateObj }
+                                    .padding(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = "$day",
-                                    fontSize = 12.sp,
-                                    color = if (isBleedingDay) Peach else Charcoal,
-                                    fontWeight = if (isBleedingDay || isSpottingDay) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal
+                                    text = "$dayNum",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) colors.onPrimaryContainer else colors.onSurface
                                 )
+                                if (dotColor != null) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                    )
+                                }
                             }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LegendDot("Heavy", ErrorRed)
+                LegendDot("Normal", BlushStrong)
+                LegendDot("Spotting", ButterStrong)
+                LegendDot("Logged", colors.primary)
             }
         }
 
-        // Legend & Cadence Insights
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Cream, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Flow & Bleeding Guide", style = Typography.titleMedium.copy(fontSize = 13.sp), color = Charcoal)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(12.dp).background(Peach, RoundedCornerShape(3.dp)))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Menstrual Flow (Days 1–4): Heavy to Moderate", fontSize = 11.sp, color = Charcoal)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(12.dp).background(Lavender, RoundedCornerShape(3.dp)))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Mid-cycle Spotting (Days 5, 14): Low Progesterone", fontSize = 11.sp, color = Charcoal)
+        // Day Detail Panel
+        selectedDate?.let { date ->
+            val entry = historyByDate[date.toString()]
+            BentoCard {
+                Text("Details for $date", style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(8.dp))
+                if (entry == null) {
+                    Text(
+                        "No check-in or bleeding event recorded on this date.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                } else {
+                    val bleed = entry.bleeding?.status ?: "none"
+                    Text(
+                        "Bleeding / Flow: ${bleed.replaceFirstChar { it.uppercase() }}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    entry.responses.forEach { (code, value) ->
+                        Text(
+                            "• ${code.replace("_", " ")}: intensity ${value.intensity}/4" +
+                                (value.frequency?.let { " ($it episodes)" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
         }
+    }
+}
 
-        item { Spacer(modifier = Modifier.height(24.dp)) }
+@Composable
+private fun LegendDot(label: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }

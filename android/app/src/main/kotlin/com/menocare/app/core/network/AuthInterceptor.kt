@@ -15,6 +15,11 @@ class AuthInterceptor : Interceptor {
             requestBuilder.header("Authorization", "Bearer $token")
         }
 
-        return chain.proceed(requestBuilder.build())
+        val response = chain.proceed(requestBuilder.build())
+        val path = original.url.encodedPath
+        if (response.code == 401 && !path.endsWith("/auth/login") && !path.endsWith("/auth/register")) {
+            SessionManager.notifySessionExpired()
+        }
+        return response
     }
 }

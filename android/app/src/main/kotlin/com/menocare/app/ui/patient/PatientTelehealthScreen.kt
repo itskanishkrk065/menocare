@@ -1,203 +1,190 @@
 package com.menocare.app.ui.patient
 
-import android.widget.Toast
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.theme.*
+import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.ui.*
+import com.menocare.app.data.model.BackendAppointmentDto
+import com.menocare.app.data.model.RequestAppointmentRequest
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
-fun PatientTelehealthScreen(
-    onNavigateBack: () -> Unit
-) {
+fun PatientTelehealthScreen() {
+    val repository = MenoCareApplication.instance.container.repository
     val context = LocalContext.current
-    var isInCall by remember { mutableStateOf(false) }
-    var isMicMuted by remember { mutableStateOf(false) }
-    var isVideoOff by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
-    if (isInCall) {
-        // Video Consultation Room (Simulated WebRTC)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF0F172A))
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 80.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(100.dp)
-                        .background(SageDark, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.MedicalServices, contentDescription = "Doctor", tint = Cream, modifier = Modifier.size(50.dp))
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("Dr. Elena Vance, MD", style = Typography.headlineMedium.copy(color = Cream, fontSize = 20.sp))
-                Text("Secure HIPAA Encrypted Telehealth Session · 04:12", style = Typography.bodyMedium.copy(color = Oat, fontSize = 12.sp))
-            }
+    var appointments by remember { mutableStateOf<List<BackendAppointmentDto>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showRequestDialog by remember { mutableStateOf(false) }
 
-            // Controls Bar
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0xFF1E293B), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { isMicMuted = !isMicMuted },
-                    modifier = Modifier.background(if (isMicMuted) ErrorRed else Color(0xFF334155), CircleShape)
-                ) {
-                    Icon(if (isMicMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = "Mic", tint = Cream)
+    fun loadAppointments() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            repository.getAppointments()
+                .onSuccess {
+                    appointments = it
+                    isLoading = false
                 }
-
-                IconButton(
-                    onClick = { isVideoOff = !isVideoOff },
-                    modifier = Modifier.background(if (isVideoOff) ErrorRed else Color(0xFF334155), CircleShape)
-                ) {
-                    Icon(if (isVideoOff) Icons.Default.VideocamOff else Icons.Default.Videocam, contentDescription = "Video", tint = Cream)
+                .onFailure { err ->
+                    isLoading = false
+                    errorMessage = err.message ?: "Unable to load telehealth appointments."
                 }
-
-                IconButton(
-                    onClick = { isInCall = false },
-                    modifier = Modifier.background(ErrorRed, CircleShape)
-                ) {
-                    Icon(Icons.Default.CallEnd, contentDescription = "End", tint = Cream)
-                }
-            }
         }
-        return
     }
 
-    LazyColumn(
+    LaunchedEffect(Unit) { loadAppointments() }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ivory)
-            .padding(horizontal = 16.dp),
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Button(
-                onClick = onNavigateBack,
-                colors = ButtonDefaults.buttonColors(containerColor = SageSoft, contentColor = SageDark),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.padding(vertical = 4.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("← Back to Overview", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            }
+        SectionHeader(
+            title = "Telehealth & Visits",
+            subtitle = "Video consultations with your linked specialist",
+            actionLabel = "Request Visit",
+            onActionClick = { showRequestDialog = true }
+        )
+
+        if (isLoading) {
+            LoadingStateCard("Loading your appointments...")
+        } else if (errorMessage != null) {
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadAppointments() })
         }
 
-        // Header
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Cream, RoundedCornerShape(18.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(18.dp))
-                    .padding(18.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(SageSoft, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
+        if (appointments.isEmpty() && !isLoading) {
+            EmptyStateCard(
+                title = "No scheduled appointments",
+                description = "Request a video consultation with your linked clinician.",
+                actionLabel = "Request Appointment",
+                onAction = { showRequestDialog = true }
+            )
+        } else {
+            appointments.forEach { appt ->
+                BentoCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.VideoCall, contentDescription = "Telehealth", tint = SageDark)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(appt.requestedDate.take(16).replace("T", " "), style = MaterialTheme.typography.titleMedium)
+                            appt.doctorName?.let {
+                                Text("With $it", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                            }
+                        }
+                        SeverityPill(label = appt.status.replaceFirstChar { it.uppercase() })
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Doctor Telehealth Hub", style = Typography.headlineMedium.copy(fontSize = 17.sp), color = Charcoal)
-                        Text("Real-time virtual consultations & clinical reviews", style = Typography.bodyMedium.copy(fontSize = 11.sp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(appt.reason, style = MaterialTheme.typography.bodyMedium)
+                    if (!appt.doctorNotes.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Clinician note: ${appt.doctorNotes}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                    if (!appt.meetingLink.isNullOrBlank() && appt.status != "cancelled") {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                val intent = CustomTabsIntent.Builder().build()
+                                intent.launchUrl(context, Uri.parse(appt.meetingLink))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Default.VideoCall, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Join Video Consultation")
+                        }
                     }
                 }
             }
         }
 
-        // Active Upcoming Visit Card
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceCard, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(16.dp))
-                    .padding(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Thursday, Dec 03 · 10:00 AM", style = Typography.titleMedium.copy(fontSize = 14.sp), color = Charcoal)
-                        Text("Follow-up: 30-Day Hormone Therapy Evaluation", style = Typography.bodyMedium.copy(fontSize = 11.sp))
+        ExtendedFloatingActionButton(
+            onClick = { showRequestDialog = true },
+            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+            text = { Text("Request Appointment") }
+        )
+    }
+
+    if (showRequestDialog) {
+        var reason by remember { mutableStateOf("") }
+        var preferredDate by remember { mutableStateOf(LocalDate.now().plusDays(3).toString()) }
+        var reqError by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showRequestDialog = false },
+            title = { Text("Request Telehealth Visit") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (reqError != null) {
+                        Text(reqError!!, color = colors.error, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Box(
-                        modifier = Modifier
-                            .background(SageSoft, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text("CONFIRMED", style = Typography.labelSmall.copy(color = SageDark, fontSize = 10.sp))
+                    OutlinedTextField(
+                        value = preferredDate,
+                        onValueChange = { preferredDate = it },
+                        label = { Text("Preferred Date (YYYY-MM-DD)") },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = { Text("Reason for Consultation") },
+                        minLines = 2,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (reason.isBlank()) {
+                        reqError = "Please enter a reason for the visit."
+                        return@Button
                     }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Button(
-                    onClick = { isInCall = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = SageDark, contentColor = Cream),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Default.VideoCall, contentDescription = "Join")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Join Video Consultation Room", fontSize = 13.sp)
-                }
+                    scope.launch {
+                        repository.requestAppointment(
+                            RequestAppointmentRequest(
+                                reason = reason.trim(),
+                                requestedDate = preferredDate.trim()
+                            )
+                        ).onSuccess {
+                            showRequestDialog = false
+                            loadAppointments()
+                        }.onFailure { err ->
+                            reqError = err.message ?: "Link a doctor in Settings first to request visits."
+                        }
+                    }
+                }) { Text("Submit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRequestDialog = false }) { Text("Cancel") }
             }
-        }
-
-        // Request New Appointment
-        item {
-            OutlinedButton(
-                onClick = { Toast.makeText(context, "Consultation request sent to Dr. Vance's triage coordinator.", Toast.LENGTH_LONG).show() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Request", tint = Charcoal)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Request New Appointment Date", color = Charcoal, fontSize = 12.sp)
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(24.dp)) }
+        )
     }
 }

@@ -1,170 +1,198 @@
 package com.menocare.app.ui.patient
 
-import android.widget.Toast
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.theme.*
-import com.menocare.app.data.model.LabAnalyte
-import com.menocare.app.data.model.LabReportDto
+import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.ui.*
+import com.menocare.app.data.model.BackendLabReportDto
+import com.menocare.app.data.model.VerifyLabAnalyteInput
+import com.menocare.app.data.model.VerifyLabReportRequest
+import kotlinx.coroutines.launch
 
 @Composable
-fun PatientLabsScreen(
-    onNavigateBack: () -> Unit
-) {
+fun PatientLabsScreen() {
+    val repository = MenoCareApplication.instance.container.repository
     val context = LocalContext.current
-    val labReports = listOf(
-        LabReportDto(
-            id = "lab-01",
-            testDate = "Nov 15, 2026",
-            panelName = "Endocrine Menopause Hormone Panel",
-            analytes = listOf(
-                LabAnalyte("FSH (Follicle-Stimulating Hormone)", "48.2", "mIU/mL", "25.8 - 134.8 (Post)", isAbnormal = true),
-                LabAnalyte("Estradiol (E2)", "32.0", "pg/mL", "< 30.0 (Post)", isAbnormal = false),
-                LabAnalyte("TSH (Thyroid Stimulating Hormone)", "2.14", "uIU/mL", "0.45 - 4.50", isAbnormal = false),
-                LabAnalyte("Free T4", "1.12", "ng/dL", "0.82 - 1.77", isAbnormal = false),
-                LabAnalyte("Ferritin", "42", "ng/mL", "15 - 150", isAbnormal = false)
-            ),
-            isVerified = true
-        )
-    )
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
-    LazyColumn(
+    var reports by remember { mutableStateOf<List<BackendLabReportDto>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isUploading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun loadReports() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            repository.getLabReports()
+                .onSuccess {
+                    reports = it
+                    isLoading = false
+                }
+                .onFailure { err ->
+                    isLoading = false
+                    errorMessage = err.message ?: "Unable to load lab reports."
+                }
+        }
+    }
+
+    LaunchedEffect(Unit) { loadReports() }
+
+    val filePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isUploading = true
+        errorMessage = null
+        scope.launch {
+            val mime = context.contentResolver.getType(uri) ?: "application/pdf"
+            var fileName = "lab_report.pdf"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && nameIdx >= 0) {
+                    fileName = cursor.getString(nameIdx) ?: fileName
+                }
+            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null) {
+                isUploading = false
+                errorMessage = "Unable to read selected file."
+                return@launch
+            }
+            repository.uploadLabReport(bytes, fileName, mime)
+                .onSuccess {
+                    isUploading = false
+                    loadReports()
+                }
+                .onFailure { err ->
+                    isUploading = false
+                    errorMessage = err.message ?: "Failed to upload lab report."
+                }
+        }
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ivory)
-            .padding(horizontal = 16.dp),
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onNavigateBack,
-                    colors = ButtonDefaults.buttonColors(containerColor = SageSoft, contentColor = SageDark),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("← Back to Overview", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                }
+        SectionHeader(
+            title = "Labs & Biomarkers",
+            subtitle = "Upload PDF or image lab reports for OCR extraction"
+        )
 
-                Button(
-                    onClick = { Toast.makeText(context, "Opening Document Picker...", Toast.LENGTH_SHORT).show() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Cream),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = "Upload", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Upload Lab PDF", fontSize = 11.sp)
-                }
-            }
+        Button(
+            onClick = { filePicker.launch("*/*") },
+            enabled = !isUploading,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(Icons.Default.UploadFile, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(if (isUploading) "Extracting Analytes..." else "Upload Lab PDF / Image")
         }
 
-        // Header Card
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Cream, RoundedCornerShape(18.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(18.dp))
-                    .padding(18.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(TealSoft, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Biotech, contentDescription = "Labs", tint = TealDark)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Diagnostic Lab Vault", style = Typography.headlineMedium.copy(fontSize = 17.sp), color = Charcoal)
-                        Text("Longitudinal blood tests, reference ranges & clinician verification", style = Typography.bodyMedium.copy(fontSize = 11.sp))
-                    }
-                }
-            }
+        if (isLoading) {
+            LoadingStateCard("Loading lab reports...")
+        } else if (errorMessage != null) {
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadReports() })
         }
 
-        // Reports
-        items(labReports) { report ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceCard, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(report.panelName, style = Typography.titleMedium.copy(fontSize = 14.sp), color = Charcoal)
-                    Box(
-                        modifier = Modifier
-                            .background(SageSoft, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text("VERIFIED BY DOCTOR", style = Typography.labelSmall.copy(color = SageDark, fontSize = 9.sp))
-                    }
-                }
-
-                Text("Date: ${report.testDate}", style = Typography.bodyMedium.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 2.dp))
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                report.analytes.forEach { analyte ->
+        if (reports.isEmpty() && !isLoading) {
+            EmptyStateCard(
+                title = "No lab reports uploaded",
+                description = "Upload FSH, Estradiol, TSH, or Ferritin reports to verify biomarkers."
+            )
+        } else {
+            reports.forEach { report ->
+                BentoCard {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .background(if (analyte.isAbnormal) PeachSoft else Ivory, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(analyte.name, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Charcoal)
-                            Text("Ref: ${analyte.referenceRange}", fontSize = 10.sp, color = CharcoalMuted)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
+                            Text(report.fileName.ifBlank { "Lab Report" }, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${analyte.value} ${analyte.unit}",
-                                fontSize = 12.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                color = if (analyte.isAbnormal) Peach else SageDark
+                                report.reportDate ?: "Pending date",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
                             )
-                            if (analyte.isAbnormal) {
-                                Text("Elevated / Menopause Range", fontSize = 9.sp, color = Peach)
+                        }
+                        SeverityPill(
+                            label = if (report.status == "verified") "Verified" else "Needs Review",
+                            containerColor = if (report.status == "verified") colors.primaryContainer else colors.errorContainer,
+                            contentColor = if (report.status == "verified") colors.onPrimaryContainer else colors.onErrorContainer
+                        )
+                    }
+
+                    if (report.analytes.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        report.analytes.forEach { analyte ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(analyte.analyteName, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "${analyte.numericValue} ${analyte.unit}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (analyte.flag == "high" || analyte.flag == "low") colors.error else colors.primary
+                                )
                             }
+                        }
+                    }
+
+                    if (report.status != "verified" && report.analytes.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                scope.launch {
+                                    repository.verifyLabReport(
+                                        report.id,
+                                        VerifyLabReportRequest(
+                                            reportDate = report.reportDate,
+                                            analytes = report.analytes.map {
+                                                VerifyLabAnalyteInput(
+                                                    analyteName = it.analyteName,
+                                                    numericValue = it.numericValue,
+                                                    unit = it.unit,
+                                                    referenceRangeLow = it.referenceRangeLow,
+                                                    referenceRangeHigh = it.referenceRangeHigh
+                                                )
+                                            }
+                                        )
+                                    ).onSuccess { loadReports() }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Confirm & Verify Values")
                         }
                     }
                 }
             }
         }
-
-        item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 }

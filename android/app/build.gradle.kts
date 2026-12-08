@@ -16,8 +16,12 @@ android {
   }
 
   buildTypes {
+    debug {
+      buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/api/v1/\"")
+    }
     release {
       isMinifyEnabled = false
+      buildConfigField("String", "API_BASE_URL", "\"https://api.menocare.app/api/v1/\"")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
@@ -28,7 +32,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
@@ -87,4 +91,9 @@ dependencies {
   implementation(libs.retrofit)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.retrofit.serialization.converter)
+
+  // Security, Storage & Browser
+  implementation(libs.androidx.security.crypto)
+  implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.browser)
 }

@@ -1,0 +1,123 @@
+package com.menocare.app
+
+import com.menocare.app.core.network.ApiClient
+import com.menocare.app.core.theme.AccentPalette
+import com.menocare.app.core.theme.AppearanceMode
+import com.menocare.app.core.theme.TextScaleMode
+import com.menocare.app.data.model.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class PatientMigrationModelTest {
+
+    @Test
+    fun `test AuthTokenResponse deserializes flat backend login payload`() {
+        val raw = """
+            {
+              "access_token": "jwt-123",
+              "token_type": "bearer",
+              "user_id": "u-1",
+              "role": "patient",
+              "full_name": "Maya Lin",
+              "profile_id": "p-1"
+            }
+        """.trimIndent()
+        val parsed = ApiClient.json.decodeFromString<AuthTokenResponse>(raw)
+        assertEquals("jwt-123", parsed.accessToken)
+        assertEquals("patient", parsed.role)
+        assertEquals("Maya Lin", parsed.fullName)
+        assertEquals("p-1", parsed.profileId)
+    }
+
+    @Test
+    fun `test PatientOverviewResponseDto deserializes v2 overview payload`() {
+        val raw = """
+            {
+              "metric_version": "2.0.0",
+              "timezone": "Asia/Kolkata",
+              "period": { "days": 30, "logged_days": 12, "complete_days": 10, "adherence_pct": 40.0 },
+              "overall_summary": {
+                "headline": "Moderate symptom pattern",
+                "avg_daily_burden": 9.5,
+                "scale_max": 24,
+                "burden_tier": "Moderate",
+                "direction": "improving"
+              },
+              "burden_series": [
+                { "date": "2026-12-01", "burden": 10.0, "sma_7": 9.8, "status": "complete" }
+              ],
+              "data_quality": { "has_checked_in_today": true }
+            }
+        """.trimIndent()
+        val parsed = ApiClient.json.decodeFromString<PatientOverviewResponseDto>(raw)
+        assertEquals("2.0.0", parsed.metricVersion)
+        assertEquals(12, parsed.period.loggedDays)
+        assertEquals(9.5, parsed.overallSummary.avgDailyBurden ?: 0.0, 0.01)
+        assertTrue(parsed.dataQuality.hasCheckedInToday)
+        assertEquals(1, parsed.burdenSeries.size)
+    }
+
+    @Test
+    fun `test AdaptiveSessionDto deserializes core rotating and adaptive questions`() {
+        val raw = """
+            {
+              "session_id": "sess-1",
+              "assessment_date": "2026-12-08",
+              "status": "in_progress",
+              "core_count": 7,
+              "rotating_count": 6,
+              "adaptive_count": 1,
+              "questions": [
+                {
+                  "code": "CORE_VM_HF",
+                  "question_text": "Hot flashes today?",
+                  "domain": "vasomotor",
+                  "input_type": "likert_0_4",
+                  "requires_frequency": true,
+                  "tier": "core"
+                }
+              ],
+              "answers": {},
+              "is_completed": false
+            }
+        """.trimIndent()
+        val parsed = ApiClient.json.decodeFromString<AdaptiveSessionDto>(raw)
+        assertEquals("sess-1", parsed.sessionId)
+        assertEquals(1, parsed.questions.size)
+        assertTrue(parsed.questions.first().requiresFrequency)
+    }
+
+    @Test
+    fun `test AssessmentHistoryItemDto deserializes nested responses and bleeding`() {
+        val raw = """
+            [
+              {
+                "assessment_id": "a-1",
+                "date": "2026-12-07",
+                "responses": {
+                  "CORE_VM_HF": { "intensity": 3, "frequency": 4 }
+                },
+                "bleeding": {
+                  "status": "spotting",
+                  "duration_days": 1,
+                  "has_clots": false,
+                  "pelvic_pain_intensity": 1
+                }
+              }
+            ]
+        """.trimIndent()
+        val parsed = ApiClient.json.decodeFromString<List<AssessmentHistoryItemDto>>(raw)
+        assertEquals(1, parsed.size)
+        assertEquals(3, parsed.first().responses["CORE_VM_HF"]?.intensity)
+        assertEquals("spotting", parsed.first().bleeding?.status)
+    }
+
+    @Test
+    fun `test Theme enum key mapping falls back safely`() {
+        assertEquals(AccentPalette.BLUSH, AccentPalette.fromKey("blush"))
+        assertEquals(AccentPalette.SAGE, AccentPalette.fromKey("unknown"))
+        assertEquals(AppearanceMode.DARK, AppearanceMode.fromKey("dark"))
+        assertEquals(TextScaleMode.LARGE, TextScaleMode.fromKey("large"))
+        assertEquals(1.125f, TextScaleMode.LARGE.factor, 0.001f)
+    }
+}

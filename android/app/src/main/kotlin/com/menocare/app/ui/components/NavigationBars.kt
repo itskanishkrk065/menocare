@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -25,13 +26,21 @@ fun PatientBottomNavBar(
     onOpenCheckIn: () -> Unit,
     onOpenMore: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = colors.primary,
+        selectedTextColor = colors.primary,
+        indicatorColor = colors.primaryContainer,
+        unselectedIconColor = colors.onSurfaceVariant,
+        unselectedTextColor = colors.onSurfaceVariant
+    )
     NavigationBar(
-        containerColor = Cream,
-        contentColor = Charcoal,
-        tonalElevation = 8.dp,
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        tonalElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, BorderWarm, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .border(1.dp, colors.outline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
     ) {
         // 1. Overview
@@ -39,29 +48,17 @@ fun PatientBottomNavBar(
             selected = currentRoute == "patient_overview",
             onClick = { onNavigate("patient_overview") },
             icon = { Icon(Icons.Default.Home, contentDescription = "Overview", modifier = Modifier.size(22.dp)) },
-            label = { Text("Overview", fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = SageDark,
-                selectedTextColor = SageDark,
-                indicatorColor = SageSoft,
-                unselectedIconColor = CharcoalMuted,
-                unselectedTextColor = CharcoalMuted
-            )
+            label = { Text("Overview", fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
+            colors = itemColors
         )
 
-        // 2. Trends
+        // 2. Insights & Trends
         NavigationBarItem(
-            selected = currentRoute == "patient_trends",
+            selected = currentRoute == "patient_trends" || currentRoute == "patient_insights" || currentRoute == "health_journey",
             onClick = { onNavigate("patient_trends") },
-            icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Trends", modifier = Modifier.size(22.dp)) },
-            label = { Text("Trends", fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = SageDark,
-                selectedTextColor = SageDark,
-                indicatorColor = SageSoft,
-                unselectedIconColor = CharcoalMuted,
-                unselectedTextColor = CharcoalMuted
-            )
+            icon = { Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = "Insights", modifier = Modifier.size(22.dp)) },
+            label = { Text("Insights", fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
+            colors = itemColors
         )
 
         // 3. Center FAB: Daily Check-In
@@ -71,15 +68,15 @@ fun PatientBottomNavBar(
             icon = {
                 Surface(
                     shape = CircleShape,
-                    color = SageDark,
+                    color = colors.primary,
                     shadowElevation = 4.dp,
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Start Check-in",
-                            tint = Cream,
+                            tint = colors.onPrimary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -88,29 +85,23 @@ fun PatientBottomNavBar(
             label = {
                 Text(
                     "Check-In",
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                 )
             },
             colors = NavigationBarItemDefaults.colors(
                 indicatorColor = Color.Transparent,
-                unselectedTextColor = CharcoalMuted
+                unselectedTextColor = colors.onSurfaceVariant
             )
         )
 
-        // 4. Care (Medications)
+        // 4. Care & Meds
         NavigationBarItem(
-            selected = currentRoute == "patient_care" || currentRoute == "patient_calendar",
+            selected = currentRoute == "patient_care" || currentRoute == "patient_calendar" || currentRoute == "symptoms_factors",
             onClick = { onNavigate("patient_care") },
             icon = { Icon(Icons.Default.Medication, contentDescription = "Care", modifier = Modifier.size(22.dp)) },
-            label = { Text("Care", fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = SageDark,
-                selectedTextColor = SageDark,
-                indicatorColor = SageSoft,
-                unselectedIconColor = CharcoalMuted,
-                unselectedTextColor = CharcoalMuted
-            )
+            label = { Text("Care", fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
+            colors = itemColors
         )
 
         // 5. More Menu
@@ -118,14 +109,8 @@ fun PatientBottomNavBar(
             selected = false,
             onClick = onOpenMore,
             icon = { Icon(Icons.Default.Menu, contentDescription = "More", modifier = Modifier.size(22.dp)) },
-            label = { Text("More", fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
-            colors = NavigationBarItemDefaults.colors(
-                selectedIconColor = SageDark,
-                selectedTextColor = SageDark,
-                indicatorColor = SageSoft,
-                unselectedIconColor = CharcoalMuted,
-                unselectedTextColor = CharcoalMuted
-            )
+            label = { Text("More", fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium) },
+            colors = itemColors
         )
     }
 }
