@@ -153,7 +153,7 @@ data class BackendChartPointDto(
 data class SymptomTrendSummaryDto(
     val name: String = "",
     val trend: String = "insufficient_data",
-    val confidence: Double = 0.0,
+    val confidence: String = "low",
     @SerialName("p_value") val pValue: Double = 1.0,
     @SerialName("presence_rate_pct") val presenceRatePct: Double = 0.0,
     @SerialName("mean_intensity") val meanIntensity: Double = 0.0,

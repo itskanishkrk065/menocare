@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.clinical.SymptomCodeMapper
 import com.menocare.app.core.theme.*
 import com.menocare.app.core.ui.*
 import com.menocare.app.data.model.AssessmentHistoryItemDto
@@ -50,9 +51,9 @@ fun PatientCalendarScreen() {
                     history = it
                     isLoading = false
                 }
-                .onFailure { err ->
+                .onFailure {
                     isLoading = false
-                    errorMessage = err.message ?: "Unable to load cycle history."
+                    errorMessage = "Unable to load your cycle calendar right now. Please try again."
                 }
         }
     }
@@ -214,9 +215,11 @@ fun PatientCalendarScreen() {
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     entry.responses.forEach { (code, value) ->
+                        val label = SymptomCodeMapper.labelFor(code)
+                        val level = SymptomCodeMapper.severityLabel(value.intensity)
                         Text(
-                            "• ${code.replace("_", " ")}: intensity ${value.intensity}/4" +
-                                (value.frequency?.let { " ($it episodes)" } ?: ""),
+                            "• $label: $level (${value.intensity}/4)" +
+                                (value.frequency?.let { " • $it episodes" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }

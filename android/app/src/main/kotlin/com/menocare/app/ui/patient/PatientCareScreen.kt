@@ -156,16 +156,14 @@ fun PatientCareScreen() {
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                if (med.takenToday) {
-                                    SeverityPill(
-                                        label = "Taken",
-                                        containerColor = semantic.successContainer,
-                                        contentColor = semantic.success
-                                    )
-                                }
+                                SeverityPill(
+                                    label = if (med.takenToday) "Taken" else "Due today",
+                                    containerColor = if (med.takenToday) semantic.successContainer else colors.surfaceVariant,
+                                    contentColor = if (med.takenToday) semantic.success else colors.onSurfaceVariant
+                                )
                             }
                             Text(
-                                "${med.dosage} • ${med.frequency.replace("_", " ")}",
+                                "${med.dosage} • ${med.frequency.replace("_", " ").replaceFirstChar { it.uppercase() }}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant
                             )

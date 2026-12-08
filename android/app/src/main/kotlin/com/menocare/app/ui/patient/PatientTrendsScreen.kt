@@ -1,31 +1,39 @@
 package com.menocare.app.ui.patient
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.clinical.SymptomCodeMapper
 import com.menocare.app.core.theme.*
 import com.menocare.app.core.ui.*
 import com.menocare.app.data.model.BackendAnalyticsChartsDto
 import com.menocare.app.data.model.ChartPoint
+import com.menocare.app.data.model.SymptomTrendSummaryDto
 import com.menocare.app.ui.components.CanvasLineChart
 import com.menocare.app.ui.navigation.Screen
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val SYMPTOM_SERIES_OPTIONS = listOf(
-    "VM_HF" to "Hot Flashes",
-    "VM_NS" to "Night Sweats",
-    "SL_SQ" to "Sleep",
-    "PS_MD" to "Mood",
-    "PS_AX" to "Anxiety",
-    "PH_FT" to "Fatigue"
+private val DEFAULT_SYMPTOM_SERIES = listOf(
+    "VM_HF",
+    "VM_NS",
+    "SL_SQ",
+    "PS_MD",
+    "PS_AX",
+    "PH_FT"
 )
 
 @Composable
@@ -42,19 +50,24 @@ fun PatientTrendsScreen(
     var charts by remember { mutableStateOf<BackendAnalyticsChartsDto?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showStatsDetail by remember { mutableStateOf(false) }
 
     fun loadCharts() {
         isLoading = true
         errorMessage = null
         scope.launch {
             repository.getBackendCharts(selectedDays)
-                .onSuccess {
-                    charts = it
+                .onSuccess { dto ->
+                    charts = dto
+                    val availableKeys = (dto.symptomSummary.keys + dto.timeSeriesData.keys).distinct()
+                    if (availableKeys.isNotEmpty() && selectedCode !in availableKeys) {
+                        selectedCode = availableKeys.first()
+                    }
                     isLoading = false
                 }
-                .onFailure { err ->
+                .onFailure {
                     isLoading = false
-                    errorMessage = err.message ?: "Unable to load symptom trends."
+                    errorMessage = "We couldn't load your symptom patterns right now. Please check your connection and try again."
                 }
         }
     }
@@ -70,17 +83,25 @@ fun PatientTrendsScreen(
         verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
         SectionHeader(
-            title = "Symptom Trends",
-            subtitle = "Longitudinal trajectories & 7-day rolling averages",
-            actionLabel = "Alerts & Screening",
+            title = "Symptom Insights",
+            subtitle = "How your symptoms are shifting over time",
+            actionLabel = "Observations",
             onActionClick = { onNavigate(Screen.PatientInsights.route) }
         )
 
         SegmentedSelector(
-            options = listOf(7 to "7d", 30 to "30d", 90 to "90d"),
+            options = listOf(7 to "7 days", 30 to "30 days", 90 to "90 days"),
             selected = selectedDays,
             onSelect = { selectedDays = it }
         )
+
+        val availableCodes = remember(charts) {
+            val dto = charts
+            if (dto == null) DEFAULT_SYMPTOM_SERIES
+            else (dto.symptomSummary.keys + dto.timeSeriesData.keys)
+                .distinct()
+                .ifEmpty { DEFAULT_SYMPTOM_SERIES }
+        }
 
         Row(
             modifier = Modifier
@@ -88,7 +109,9 @@ fun PatientTrendsScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SYMPTOM_SERIES_OPTIONS.forEach { (code, label) ->
+            availableCodes.forEach { code ->
+                val rawName = charts?.symptomSummary?.get(code)?.name
+                val label = SymptomCodeMapper.labelFor(code, rawName)
                 FilterChip(
                     selected = selectedCode == code,
                     onClick = { selectedCode = code },
@@ -98,7 +121,7 @@ fun PatientTrendsScreen(
         }
 
         if (isLoading) {
-            LoadingStateCard("Loading $selectedDays-day trends...")
+            LoadingStateCard("Reviewing your $selectedDays-day symptom patterns...")
         } else if (errorMessage != null) {
             ErrorStateBanner(message = errorMessage!!, onRetry = { loadCharts() })
         } else if (charts != null) {
@@ -112,38 +135,43 @@ fun PatientTrendsScreen(
                 )
             }
             val summary = dto.symptomSummary[selectedCode]
-            val selectedLabel = SYMPTOM_SERIES_OPTIONS.firstOrNull { it.first == selectedCode }?.second ?: selectedCode
-            val lineColor = when (selectedCode) {
-                "VM_HF", "VM_NS" -> semantic.chartTertiary
-                "SL_SQ" -> semantic.chartSecondary
-                "PS_MD", "PS_AX" -> semantic.chartQuaternary
+            val selectedLabel = SymptomCodeMapper.labelFor(selectedCode, summary?.name)
+            val lineColor = when {
+                selectedCode.contains("VM") -> semantic.chartTertiary
+                selectedCode.contains("SL") -> semantic.chartSecondary
+                selectedCode.contains("PS") -> semantic.chartQuaternary
                 else -> semantic.chartPrimary
             }
 
+            // 1. Plain-language trajectory card
             BentoCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("$selectedLabel ($selectedDays days)", style = MaterialTheme.typography.titleLarge)
+                        Text(selectedLabel, style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "${dto.totalRecordedDays} recorded day(s) • ${dto.adherenceRatePct.toInt()}% tracking",
+                            plainLanguageSummary(selectedLabel, summary, series.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant
                         )
                     }
-                    summary?.let {
-                        SeverityPill(label = it.trend.replace("_", " ").replaceFirstChar { c -> c.uppercase() })
-                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    SeverityPill(
+                        label = friendlyTrendLabel(summary?.trend),
+                        containerColor = trendPillContainer(summary?.trend, colors, semantic),
+                        contentColor = trendPillContent(summary?.trend, colors, semantic)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (series.size < 2) {
                     EmptyStateCard(
-                        title = "More check-ins needed",
-                        description = "At least 2 recorded $selectedLabel entries in this $selectedDays-day window are needed to plot a trend."
+                        title = "Still building your baseline",
+                        description = "Log a few more daily check-ins to see how $selectedLabel shifts over this $selectedDays-day window."
                     )
                 } else {
                     CanvasLineChart(
@@ -153,28 +181,64 @@ fun PatientTrendsScreen(
                             .fillMaxWidth()
                             .height(200.dp)
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        "${dto.totalRecordedDays} check-in days recorded in the last $selectedDays days",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant
+                    )
                 }
             }
 
+            // 2. Pattern Summary + Expandable Details
             if (summary != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
+                BentoCard(
+                    modifier = Modifier.clickable { showStatsDetail = !showStatsDetail }
                 ) {
-                    MetricBentoCard(
-                        label = "Mean Intensity",
-                        value = String.format(Locale.US, "%.1f / 4", summary.meanIntensity),
-                        supportingText = "Across assessed days",
-                        accentColor = lineColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricBentoCard(
-                        label = "Presence Rate",
-                        value = "${summary.presenceRatePct.toInt()}%",
-                        supportingText = "30d baseline: ${String.format(Locale.US, "%.1f", summary.currentSma30)}",
-                        accentColor = colors.primary,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Pattern Summary", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                patternOverviewCopy(summary),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showStatsDetail) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (showStatsDetail) "Hide details" else "Show details",
+                            tint = colors.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showStatsDetail) {
+                        Column {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
+                            ) {
+                                MetricBentoCard(
+                                    label = "Typical Intensity",
+                                    value = "${String.format(Locale.US, "%.1f", summary.meanIntensity)} / 4",
+                                    supportingText = SymptomCodeMapper.severityLabel(summary.meanIntensity.toInt()),
+                                    accentColor = lineColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                MetricBentoCard(
+                                    label = "Days Noticed",
+                                    value = "${summary.presenceRatePct.toInt()}%",
+                                    supportingText = "30d average: ${String.format(Locale.US, "%.1f", summary.currentSma30)}",
+                                    accentColor = colors.primary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -185,7 +249,7 @@ fun PatientTrendsScreen(
                 OutlinedButton(
                     onClick = { onNavigate(Screen.PatientInsights.route) },
                     modifier = Modifier.weight(1f)
-                ) { Text("Alerts & Screening") }
+                ) { Text("Clinical Observations") }
                 OutlinedButton(
                     onClick = { onNavigate(Screen.HealthJourney.route) },
                     modifier = Modifier.weight(1f)
@@ -193,4 +257,60 @@ fun PatientTrendsScreen(
             }
         }
     }
+}
+
+private fun friendlyTrendLabel(rawTrend: String?): String = when (rawTrend?.lowercase()) {
+    "improving", "decreasing" -> "Easing"
+    "worsening", "increasing" -> "Increasing"
+    "stable" -> "Steady"
+    else -> "Building data"
+}
+
+@Composable
+private fun trendPillContainer(
+    rawTrend: String?,
+    colors: ColorScheme,
+    semantic: MenoCareSemanticColors
+) = when (rawTrend?.lowercase()) {
+    "improving", "decreasing" -> semantic.successContainer
+    "worsening", "increasing" -> semantic.warningContainer
+    else -> colors.surfaceVariant
+}
+
+@Composable
+private fun trendPillContent(
+    rawTrend: String?,
+    colors: ColorScheme,
+    semantic: MenoCareSemanticColors
+) = when (rawTrend?.lowercase()) {
+    "improving", "decreasing" -> semantic.success
+    "worsening", "increasing" -> semantic.warning
+    else -> colors.onSurfaceVariant
+}
+
+private fun plainLanguageSummary(
+    label: String,
+    summary: SymptomTrendSummaryDto?,
+    pointCount: Int
+): String {
+    if (pointCount < 2 || summary == null) {
+        return "Keep logging daily check-ins to reveal how $label behaves over time."
+    }
+    return when (summary.trend.lowercase()) {
+        "improving", "decreasing" -> "$label has been gradually easing across recent check-ins."
+        "worsening", "increasing" -> "$label has appeared a bit more often or more strongly lately."
+        "stable" -> "$label has stayed relatively steady across your recent check-ins."
+        else -> "More check-ins will help clarify whether $label is shifting."
+    }
+}
+
+private fun patternOverviewCopy(summary: SymptomTrendSummaryDto): String {
+    val level = SymptomCodeMapper.severityLabel(summary.meanIntensity.toInt()).lowercase()
+    val frequency = summary.presenceRatePct.toInt()
+    val confidenceCopy = when (summary.confidence.lowercase()) {
+        "high" -> "clear pattern"
+        "moderate" -> "emerging pattern"
+        else -> "early pattern (more check-ins will sharpen this)"
+    }
+    return "Average intensity is $level, noted on $frequency% of days • $confidenceCopy. Tap for numbers."
 }

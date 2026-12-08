@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.clinical.SymptomCodeMapper
 import com.menocare.app.core.theme.MenoCareRadii
 import com.menocare.app.core.theme.MenoCareSizes
 import com.menocare.app.core.theme.MenoCareSpacing
@@ -121,7 +122,7 @@ fun AdaptiveCheckInSheet(
                     session?.let { s ->
                         val adaptiveCount = s.questions.count { it.isAdaptive }
                         Text(
-                            "${s.coreCount} core • ${s.rotatingCount} rotating" +
+                            "${s.coreCount} daily essentials • ${s.rotatingCount} rotating" +
                                 if (adaptiveCount > 0) " • $adaptiveCount follow-up" else "",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant
@@ -254,9 +255,9 @@ fun AdaptiveCheckInSheet(
                                                     confirmedCodes.addAll(res.suggestedCategories.map { it.categoryCode })
                                                     isClassifying = false
                                                 }
-                                                .onFailure { err ->
+                                                .onFailure {
                                                     isClassifying = false
-                                                    classifyError = err.message ?: "Could not extract symptoms."
+                                                    classifyError = "Could not extract symptoms right now. You can still submit your check-in."
                                                 }
                                         }
                                     },
@@ -345,9 +346,9 @@ fun AdaptiveCheckInSheet(
                                     ).onSuccess {
                                         isSubmitting = false
                                         onSubmitSuccess()
-                                    }.onFailure { err ->
+                                    }.onFailure {
                                         isSubmitting = false
-                                        errorMessage = err.message ?: "Failed to submit daily check-in."
+                                        errorMessage = "Could not submit your check-in right now. Your answers are saved—please try again."
                                     }
                                 }
                             },
@@ -381,7 +382,7 @@ private fun AdaptiveQuestionCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = question.resolvedTitle,
+                text = SymptomCodeMapper.labelFor(question.code, question.resolvedTitle),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurface,
                 modifier = Modifier.weight(1f)
@@ -389,7 +390,7 @@ private fun AdaptiveQuestionCard(
             Spacer(modifier = Modifier.width(8.dp))
             SeverityPill(
                 label = if (question.isAdaptive) "Follow-Up"
-                else question.domain.replace("_", " ").replaceFirstChar { it.uppercase() }
+                else SymptomCodeMapper.domainLabel(question.domain)
             )
         }
         if (question.resolvedPrompt.isNotBlank()) {

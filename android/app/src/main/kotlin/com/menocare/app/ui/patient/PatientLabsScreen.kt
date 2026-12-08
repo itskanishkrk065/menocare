@@ -36,6 +36,7 @@ fun PatientLabsScreen() {
     var isLoading by remember { mutableStateOf(true) }
     var isUploading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedFileNameDialog by remember { mutableStateOf<String?>(null) }
 
     fun loadReports() {
         isLoading = true
@@ -136,8 +137,16 @@ fun PatientLabsScreen() {
                                 report.fileName.ifBlank { "Lab Report" },
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.MiddleEllipsis
                             )
+                            if (report.fileName.length > 24) {
+                                TextButton(
+                                    onClick = { selectedFileNameDialog = report.fileName },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("View full filename", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                             Text(
                                 report.reportDate ?: "Pending date",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -200,5 +209,16 @@ fun PatientLabsScreen() {
                 }
             }
         }
+    }
+
+    selectedFileNameDialog?.let { fullName ->
+        AlertDialog(
+            onDismissRequest = { selectedFileNameDialog = null },
+            title = { Text("Lab Report File") },
+            text = { Text(fullName, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = { selectedFileNameDialog = null }) { Text("Close") }
+            }
+        )
     }
 }

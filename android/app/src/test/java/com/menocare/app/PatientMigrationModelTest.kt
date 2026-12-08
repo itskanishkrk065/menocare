@@ -1,5 +1,6 @@
 package com.menocare.app
 
+import com.menocare.app.core.clinical.SymptomCodeMapper
 import com.menocare.app.core.network.ApiClient
 import com.menocare.app.core.theme.AccentPalette
 import com.menocare.app.core.theme.AppearanceMode
@@ -98,7 +99,8 @@ class PatientMigrationModelTest {
               "adherence_rate_pct": 50.0,
               "total_recorded_days": 15,
               "symptom_summary": {
-                "VM_HF": { "name": "Hot Flashes", "trend": "stable", "presence_rate_pct": 80.0, "mean_intensity": 2.1, "current_sma_30": 2.0 }
+                "VM_HF": { "name": "Hot Flashes", "trend": "stable", "confidence": "low", "presence_rate_pct": 80.0, "mean_intensity": 2.1, "current_sma_30": 2.0 },
+                "SL_SQ": { "name": "Sleep", "trend": "improving", "confidence": "high", "presence_rate_pct": 55.0, "mean_intensity": 1.6, "current_sma_30": 1.8 }
               },
               "time_series_data": {
                 "VM_HF": [{ "date": "2026-12-01", "raw_score": 2.0, "sma_7": 2.1, "sma_30": 2.0 }]
@@ -198,5 +200,15 @@ class PatientMigrationModelTest {
         val med = ApiClient.json.decodeFromString<BackendMedicationDto>(medRaw)
         assertEquals("Estradiol Patch", med.name)
         assertTrue(med.takenToday)
+    }
+
+    @Test
+    fun `test SymptomCodeMapper returns patient friendly names without internal codes`() {
+        assertEquals("Hot Flashes", SymptomCodeMapper.labelFor("CORE_VM_HF"))
+        assertEquals("Back & Pelvic Ache", SymptomCodeMapper.labelFor("ROT_MSK_BCK"))
+        assertEquals("Time to Fall Asleep", SymptomCodeMapper.labelFor("ADAPT_SL_LAT"))
+        assertEquals("Hot Flashes", SymptomCodeMapper.labelFor("VM_HF"))
+        assertEquals("Early Transition", SymptomCodeMapper.stageLabel("early_perimenopause"))
+        assertFalse(SymptomCodeMapper.labelFor("ROT_CUSTOM_CHECK").contains("_"))
     }
 }
