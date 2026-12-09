@@ -106,12 +106,13 @@ const DonutWithLegend: React.FC<DonutWidgetProps> = ({
   centerLabel,
   onSegmentClick,
 }) => {
+  const [activeSlice, setActiveSlice] = useState<string | null>(null);
   const total = items.reduce((acc, it) => acc + it.value, 0);
   const nonZero = items.filter((it) => it.value > 0);
 
   if (total === 0) {
     return (
-      <div className="h-[170px] flex items-center justify-center text-xs text-charcoal-muted">
+      <div className="h-[170px] flex items-center justify-center text-xs text-[var(--text-secondary)]">
         No recorded data available.
       </div>
     );
@@ -131,6 +132,8 @@ const DonutWithLegend: React.FC<DonutWidgetProps> = ({
               paddingAngle={2}
               stroke="none"
               isAnimationActive={false}
+              onMouseEnter={(_, idx) => setActiveSlice(nonZero[idx]?.name ?? null)}
+              onMouseLeave={() => setActiveSlice(null)}
               onClick={(entry) => onSegmentClick?.(entry)}
               className={onSegmentClick ? 'cursor-pointer' : ''}
             >
@@ -138,8 +141,10 @@ const DonutWithLegend: React.FC<DonutWidgetProps> = ({
                 <Cell
                   key={entry.name || idx}
                   fill={entry.color}
+                  fillOpacity={activeSlice && activeSlice !== entry.name ? 0.32 : 1}
                   stroke={OVERVIEW_COLORS.cardBg}
                   strokeWidth={2}
+                  className="motion-safe:transition-opacity motion-safe:duration-150"
                 />
               ))}
             </Pie>
@@ -163,13 +168,23 @@ const DonutWithLegend: React.FC<DonutWidgetProps> = ({
       <div className="flex-1 w-full space-y-2 min-w-0">
         {items.map((it) => {
           const pct = total > 0 ? Math.round((it.value / total) * 100) : 0;
+          const isHighlighted = activeSlice === it.name;
+          const isDimmed = activeSlice !== null && !isHighlighted;
           return (
             <button
               key={it.name}
               type="button"
               disabled={!onSegmentClick && !it.drill}
+              onMouseEnter={() => it.value > 0 && setActiveSlice(it.name)}
+              onMouseLeave={() => setActiveSlice(null)}
+              onFocus={() => it.value > 0 && setActiveSlice(it.name)}
+              onBlur={() => setActiveSlice(null)}
               onClick={() => onSegmentClick?.(it)}
-              className="w-full text-left py-1 px-2 rounded-lg hover:bg-[var(--surface-soft)] transition-colors disabled:hover:bg-transparent space-y-1"
+              className={`w-full text-left py-1.5 px-2.5 rounded-lg motion-safe:transition-all disabled:hover:bg-transparent space-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 ${
+                isHighlighted
+                  ? 'bg-[var(--surface-soft)] ring-1 ring-[var(--primary)]/35'
+                  : 'hover:bg-[var(--surface-soft)]'
+              } ${isDimmed ? 'opacity-65' : 'opacity-100'}`}
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="flex items-center gap-2 min-w-0">
@@ -186,7 +201,7 @@ const DonutWithLegend: React.FC<DonutWidgetProps> = ({
               </div>
               <div className="h-1 w-full rounded-full bg-[var(--surface-soft)] overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-full motion-safe:transition-all"
                   style={{ width: `${Math.max(pct, it.value > 0 ? 4 : 0)}%`, backgroundColor: it.color }}
                 />
               </div>
@@ -792,9 +807,10 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     return <DonutWithLegend items={items} centerLabel="reports" onSegmentClick={() => onDrillDown({ tab: 'diagnostics' })} />;
   }
 
-  // I. Check-in Participation (Hero Engagement Rate + Segmented Bar + Status Tiles)
+  // I. Check-in Participation (Hero Engagement Rate + Real-Data Sparkline + Status Tiles)
   if (widgetId === 'doc_checkin_participation') {
     const raw = data?.checkin_participation || [];
+    const trend = Array.isArray(data?.engagement_trend) ? data.engagement_trend : [];
     const colorMap: Record<string, string> = { Active: '#5B6F54', Intermittent: '#7A9B96', Inactive: '#D9A760', Unclassified: '#C5BEB3' };
     const total = raw.reduce((acc: number, r: any) => acc + (r.count || 0), 0);
     const activeCount = raw
@@ -811,8 +827,8 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     }
 
     return (
-      <div className="flex flex-col justify-between h-full gap-4">
-        <div className="space-y-2.5">
+      <div className="flex flex-col justify-between h-full gap-3">
+        <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-2">
               <span className="font-sans text-3xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-none">
@@ -824,7 +840,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
               {activeCount} of {total} patients
             </span>
           </div>
-          <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--surface-soft)]">
+          <div className="h-2 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--surface-soft)]">
             {raw.map((r: any) => {
               const pct = (r.count / total) * 100;
               if (pct <= 0) return null;
@@ -839,6 +855,35 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
             })}
           </div>
         </div>
+
+        {trend.length >= 2 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+              <span>Daily active check-ins</span>
+              <span className="tabular-nums">{trend.length}d logged</span>
+            </div>
+            <div className="h-11 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trend} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+                  <Tooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    labelFormatter={(v) => String(v)}
+                    formatter={(v: any) => [`${v} unique patients`, 'Logged']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="unique_patients"
+                    stroke="#5B6F54"
+                    fill="#5B6F54"
+                    fillOpacity={0.14}
+                    strokeWidth={1.75}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           {raw.map((r: any) => {
@@ -1178,7 +1223,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
                 <div
                   key={al.id}
                   onClick={() => onInspectAlert(al)}
-                  className="py-3.5 px-2.5 rounded-xl hover:bg-[var(--surface-soft)] cursor-pointer transition-colors flex items-center justify-between gap-4"
+                  className="py-3.5 px-2.5 rounded-xl border-l-2 border-transparent hover:border-[var(--primary)] hover:bg-[var(--surface-soft)] cursor-pointer motion-safe:transition-colors flex items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <span
@@ -1289,11 +1334,11 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
           </div>
         )}
 
-        <div className="pt-2 border-t border-[var(--card-border)] flex items-center justify-between">
+        <div className="pt-2 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onDrillDown({ tab: 'consultations' })}
-            className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1.5"
+            className="w-full py-2 px-3.5 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold hover:opacity-90 motion-safe:transition-opacity inline-flex items-center justify-center gap-1.5"
           >
             <span>Open Full Calendar</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1303,7 +1348,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     );
   }
 
-  // Recent Patient Activity Widget
+  // Recent Patient Activity Widget (Subtle Vertical Timeline Rail)
   if (widgetId === 'doc_recent_activity') {
     if (activityFeed.length === 0) {
       return (
@@ -1313,21 +1358,22 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
       );
     }
     return (
-      <div className="divide-y divide-[var(--card-border)] max-h-[260px] overflow-y-auto pr-1">
+      <div className="relative pl-5 ml-2 border-l border-[var(--card-border)] max-h-[260px] overflow-y-auto pr-1 space-y-1">
         {activityFeed.slice(0, 8).map((item) => (
           <div
             key={item.id}
             onClick={() => item.patient_id && onSelectPatient(item.patient_id)}
-            className="py-3 flex items-center justify-between gap-4 hover:bg-[var(--surface-soft)] px-3 rounded-xl cursor-pointer transition-colors"
+            className="relative py-2.5 px-3 rounded-xl hover:bg-[var(--surface-soft)] cursor-pointer motion-safe:transition-colors flex items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[var(--primary)]/50 shrink-0" aria-hidden="true" />
-              <div className="min-w-0 text-[13px] truncate">
-                <span className="font-semibold text-[var(--text-primary)]">
-                  {item.patient_name || patientNameMap[item.patient_id] || 'Patient'}
-                </span>
-                <span className="text-[var(--text-secondary)] ml-2">{sanitizeText(item.title)}</span>
-              </div>
+            <span
+              className="absolute -left-[25px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[var(--card-bg)] border-2 border-[var(--primary)]/70"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 text-[13px] truncate">
+              <span className="font-semibold text-[var(--text-primary)]">
+                {item.patient_name || patientNameMap[item.patient_id] || 'Patient'}
+              </span>
+              <span className="text-[var(--text-secondary)] ml-2">{sanitizeText(item.title)}</span>
             </div>
             <span className="text-xs text-[var(--text-muted)] tabular-nums shrink-0">
               {item.timestamp || item.created_at || '—'}
