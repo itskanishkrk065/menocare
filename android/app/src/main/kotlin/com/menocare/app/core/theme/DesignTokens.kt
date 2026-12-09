@@ -17,10 +17,10 @@ object MenoCareSpacing {
 }
 
 object MenoCareRadii {
-    val sm: Dp = 10.dp
+    val sm: Dp = 12.dp
     val md: Dp = 14.dp
-    val lg: Dp = 18.dp
-    val xl: Dp = 22.dp
+    val lg: Dp = 20.dp
+    val xl: Dp = 24.dp
     val pill: Dp = 999.dp
 }
 
@@ -56,22 +56,22 @@ data class MenoCareSemanticColors(
 
 val LightSemanticColors = MenoCareSemanticColors(
     elevatedSurface = Color(0xFFFFFFFF),
-    subtleSurface = Color(0xFFF1ECE2),
-    divider = Color(0xFFE6DFD4),
-    disabledText = Color(0xFF9A9389),
+    subtleSurface = Color(0xFFFCF2EA),
+    divider = Color(0xFFC4C8BE),
+    disabledText = Color(0xFF747870),
     success = Color(0xFF2E6F40),
-    onSuccess = Color(0xFFFAF8F3),
-    successContainer = Color(0xFFE4EFE6),
+    onSuccess = Color(0xFFFFFFFF),
+    successContainer = Color(0xFFD6E8CC),
     warning = Color(0xFF9A6700),
-    onWarning = Color(0xFFFAF8F3),
+    onWarning = Color(0xFFFFFFFF),
     warningContainer = Color(0xFFF9ECC9),
-    info = Color(0xFF2B6478),
-    onInfo = Color(0xFFFAF8F3),
-    infoContainer = Color(0xFFDAE9F1),
-    chartPrimary = Color(0xFF4A5F43),
-    chartSecondary = Color(0xFF8E7FB8),
+    info = Color(0xFF446460),
+    onInfo = Color(0xFFFFFFFF),
+    infoContainer = Color(0xFFC7EAE4),
+    chartPrimary = Color(0xFF53634D),
+    chartSecondary = Color(0xFF675876),
     chartTertiary = Color(0xFFD98C7A),
-    chartQuaternary = Color(0xFF6FA3BF)
+    chartQuaternary = Color(0xFF446460)
 )
 
 val DarkSemanticColors = MenoCareSemanticColors(

@@ -37,6 +37,37 @@ interface PatientProfileViewProps {
   onScheduleMeeting: (patientId: string) => void;
 }
 
+const SYMPTOM_CODE_LABELS: Record<string, string> = {
+  VM_HF: 'Hot Flashes',
+  VM_NS: 'Night Sweats',
+  SL_IN: 'Insomnia',
+  SL_NW: 'Night Waking',
+  SL_DA: 'Daytime Fatigue',
+  MD_MS: 'Mood Swings',
+  MD_AN: 'Anxiety',
+  MD_DP: 'Low Mood',
+  MD_IR: 'Irritability',
+  CG_BF: 'Brain Fog',
+  CG_MM: 'Memory Lapses',
+  SO_FT: 'Fatigue',
+  SO_JA: 'Joint & Muscle Pain',
+  SO_HA: 'Headaches',
+  SO_PA: 'Heart Palpitations',
+  UG_VD: 'Vaginal Dryness',
+  UG_UF: 'Urinary Frequency',
+  UG_LB: 'Low Libido',
+};
+
+function formatSymptomLabel(rawLabel?: string, rawCode?: string): string {
+  const key = (rawCode || rawLabel || '').trim().toUpperCase();
+  if (SYMPTOM_CODE_LABELS[key]) return SYMPTOM_CODE_LABELS[key];
+  const label = (rawLabel || rawCode || '').trim();
+  if (/^[A-Z]{2}_[A-Z]{2}$/.test(label)) {
+    return label.replace('_', ' ');
+  }
+  return label;
+}
+
 export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   patientId,
   patientsList,
@@ -384,12 +415,14 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </span>
             <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] font-medium text-[var(--text-primary)] border border-[var(--card-border)]">
               Active Protocol: <strong className="font-semibold text-[var(--primary)]">
-                {patientDetails?.current_medications?.length > 0 ? patientDetails.current_medications.join(', ') : 'Oral Micronized Progesterone 100mg QHS'}
+                {Array.isArray(patientDetails?.current_medications)
+                  ? (patientDetails.current_medications.length > 0 ? patientDetails.current_medications.join(', ') : 'No active medications recorded')
+                  : (patientDetails?.current_medications || 'No active medications recorded')}
               </strong>
             </span>
             {alertsList.map((a: any) => (
               <span key={a.id} className="px-2.5 py-1 rounded-md font-semibold bg-[var(--surface-soft)] text-[#8C6D23] border border-sand">
-                {a.condition_name} ({a.confidence_score}%)
+                {a.condition_name}
               </span>
             ))}
           </div>
@@ -486,13 +519,13 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       <nav className="border-b border-[var(--card-border)] overflow-x-auto custom-scrollbar" data-purpose="clinical-module-tabs">
         <div className="flex items-center gap-6 text-xs font-semibold whitespace-nowrap min-w-max pb-0.5">
           {[
-            { id: 'feed', label: 'Health Timeline Feed', icon: FileText, count: timelineEvents.length },
-            { id: 'charts', label: 'Biometrics & Trends', icon: Activity },
-            { id: 'differentials', label: 'Health Patterns & Diagnostic Matrix', icon: ShieldAlert, count: diffData?.screenings?.length },
-            { id: 'labs', label: 'Blood Tests & Labs', icon: FlaskConical, count: Object.keys(diffData?.verified_labs_used || {}).length || labReports.length },
-            { id: 'hrt_advisor', label: 'Hormone Therapy Guide', icon: Heart },
-            { id: 'notes', label: "Doctor's Notes & SOAP Plan", icon: PenTool, count: clinicalNotes.length },
-            { id: 'messages', label: 'Patient Chat', icon: MessageSquare },
+            { id: 'feed', label: 'Timeline', icon: FileText, count: timelineEvents.length },
+            { id: 'charts', label: 'Trends', icon: Activity },
+            { id: 'differentials', label: 'Screening', icon: ShieldAlert, count: diffData?.screenings?.length },
+            { id: 'labs', label: 'Labs', icon: FlaskConical, count: Object.keys(diffData?.verified_labs_used || {}).length || labReports.length },
+            { id: 'hrt_advisor', label: 'HRT Advisor', icon: Heart },
+            { id: 'notes', label: 'SOAP Notes', icon: PenTool, count: clinicalNotes.length },
+            { id: 'messages', label: 'Messages', icon: MessageSquare },
           ].map((tab: any) => {
             const Icon = tab.icon;
             const isActive = activeProfileTab === tab.id;
@@ -669,10 +702,10 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                                   isEmerg ? 'bg-[#FFDAD6] text-[#BA1A1A]' : 'bg-amber-100 text-amber-800'
                                 }`}
                               >
-                                {event.severity_level} • {event.confidence_score}%
+                                {event.severity_level || 'review'}
                               </span>
                             </div>
-                            <span className="text-[11px] text-[var(--text-muted)]">Automated Diagnostic Surveillance Alert</span>
+                            <span className="text-[11px] text-[var(--text-muted)]">Clinical Observation</span>
                           </div>
                         </div>
                         <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-soft)] px-2.5 py-1 rounded-md border border-[var(--card-border)]">
@@ -917,7 +950,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                               : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--card-border)]'
                           }`}
                         >
-                          {s.label}: <b>{s.intensity}</b>
+                          {formatSymptomLabel(s.label, s.code)}: <b>{s.intensity}</b>
                         </span>
                       ))}
                     </div>
@@ -1004,14 +1037,14 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                             : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
                         }`}
                       >
-                        {cond.confidence_score}% Confidence
+                        {isCritical ? 'Urgent Review' : isHigh ? 'Review Recommended' : 'Monitor'}
                       </span>
                     </div>
 
                     <p className="text-[11px] text-[var(--text-muted)]">{cond.category}</p>
 
                     <div className="space-y-1 pt-1">
-                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">Diagnostic Criteria Met:</span>
+                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">Supporting Clinical Criteria:</span>
                       <ul className="text-xs text-[var(--text-secondary)] list-disc list-inside space-y-0.5">
                         {cond.matching_criteria_met.map((crit: string, idx: number) => (
                           <li key={idx}>{crit}</li>

@@ -47,7 +47,7 @@ export const PracticeCodeCard: React.FC<PracticeCodeCardProps> = ({ practiceCode
         <div className="text-right">
           <span className="text-xs text-charcoal-muted font-medium block">Pairing Code</span>
           <span className="text-base font-mono font-bold tracking-widest text-[var(--primary)]">
-            {practiceCode || 'DR-SHARMA-91A'}
+            {practiceCode || 'Pending'}
           </span>
         </div>
 

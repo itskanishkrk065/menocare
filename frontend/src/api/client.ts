@@ -248,9 +248,24 @@ export const api = {
 
   // Doctor
   getDoctorProfile: () => apiRequest<any>('/doctors/profile'),
+  updateDoctorProfile: (data: {
+    full_name: string;
+    specialty?: string | null;
+    license_number?: string | null;
+    clinic_name?: string | null;
+    clinic_phone?: string | null;
+    clinic_address?: string | null;
+  }) => apiRequest<any>('/doctors/profile', { method: 'PUT', body: JSON.stringify(data) }),
   getPracticeCode: () => apiRequest<any>('/doctors/practice-code'),
   listAuthorizedPatients: () => apiRequest<any[]>('/doctors/patients'),
   getDoctorOverview: () => apiRequest<any>('/doctors/overview'),
+  getDoctorAnalytics: (days: number = 30) => apiRequest<any>(`/doctors/analytics?days=${days}`),
+  getDoctorWidgetsData: (days: number = 30) => apiRequest<any>(`/doctors/widgets-data?days=${days}`),
+  getPageLayout: (pageId: string) => apiRequest<any>(`/page-layouts/${pageId}`),
+  savePageLayout: (pageId: string, payload: any) =>
+    apiRequest<any>(`/page-layouts/${pageId}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  resetPageLayout: (pageId: string) =>
+    apiRequest<any>(`/page-layouts/${pageId}/reset`, { method: 'POST' }),
   doctorCreateAppointment: (data: any) =>
     apiRequest<any>('/doctors/appointments', { method: 'POST', body: JSON.stringify(data) }),
   updateAppointmentStatus: (id: string, data: any) =>

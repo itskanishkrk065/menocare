@@ -68,12 +68,15 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   const selectedPatient = validPatients.find((p) => (p.patient_id || p.id) === selectedPatientId);
 
   return (
-    <div className="bg-cream rounded-2xl border border-[var(--card-border)] shadow-warm-sm grid grid-cols-1 md:grid-cols-12 overflow-hidden h-[600px]">
+    <div
+      className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] grid grid-cols-1 md:grid-cols-12 overflow-hidden h-[600px]"
+      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
+    >
       {/* Left Column: Patient Selector List (4 cols, full width on mobile when no patient selected) */}
       <div className={`md:col-span-4 border-r border-[var(--card-border)] bg-[var(--surface-secondary)] flex flex-col ${selectedPatientId ? 'hidden md:flex' : 'flex'}`}>
         <div className="p-4 border-b border-[var(--card-border)]">
-          <h4 className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
-            <MessageSquare className="w-4 h-4 text-[var(--primary)]" />
+          <h4 className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+            <MessageSquare className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
             <span>Patient Threads ({validPatients.length})</span>
           </h4>
         </div>
@@ -87,18 +90,18 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 onClick={() => setSelectedPatientId(pid)}
                 className={`p-3.5 cursor-pointer transition-colors flex items-center space-x-3 min-h-[48px] ${
                   selectedPatientId === pid
-                    ? 'bg-cream border-l-4 border-sage-dark shadow-warm-sm'
+                    ? 'bg-[var(--card-bg)] border-l-4 border-[var(--primary)]'
                     : 'hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <div className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] font-bold text-xs flex items-center justify-center shrink-0">
                   {p.full_name?.charAt(0) || 'P'}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-xs text-charcoal truncate">
+                  <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
                     {p.full_name || 'Patient'}
                   </div>
-                  <div className="text-xs text-charcoal-muted truncate capitalize">
+                  <div className="text-xs text-[var(--text-secondary)] truncate capitalize">
                     {p.straw_stage ? p.straw_stage.replace(/_/g, ' ') : 'Patient'}
                   </div>
                 </div>
@@ -109,7 +112,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
       </div>
 
       {/* Right Column: Active Conversation (8 cols, full width on mobile when thread active) */}
-      <div className={`md:col-span-8 flex flex-col h-full bg-cream ${selectedPatientId ? 'flex' : 'hidden md:flex'}`}>
+      <div className={`md:col-span-8 flex flex-col h-full bg-[var(--card-bg)] ${selectedPatientId ? 'flex' : 'hidden md:flex'}`}>
         {selectedPatient ? (
           <>
             {/* Conversation Header */}

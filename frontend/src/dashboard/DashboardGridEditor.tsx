@@ -179,6 +179,11 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
 interface DashboardGridEditorProps {
   layout: DashboardLayout;
   ctx: DashboardRuntimeContext;
+  registry?: Record<string, DashboardRegistryEntry>;
+  defaultLayout?: DashboardLayout;
+  libraryCategories?: { id: string; label: string }[];
+  fixedTopCount?: number;
+  hidePresets?: boolean;
   experienceSettings?: ExperienceSettings;
   onUpdateExperienceSettings?: (next: ExperienceSettings) => Promise<void>;
   onSaveLayout: (nextLayout: DashboardLayout) => Promise<void>;
@@ -189,12 +194,18 @@ interface DashboardGridEditorProps {
 export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   layout,
   ctx,
+  registry,
+  defaultLayout,
+  libraryCategories,
+  fixedTopCount = 2,
+  hidePresets = false,
   experienceSettings = DEFAULT_EXPERIENCE_SETTINGS,
   onUpdateExperienceSettings,
   onSaveLayout,
   onResetLayout,
   onQuickViewChange,
 }) => {
+  const activeRegistry = registry || DASHBOARD_COMPONENT_REGISTRY;
   const [editMode, setEditMode] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [draft, setDraft] = useState<DashboardLayout>(layout);
@@ -347,7 +358,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         }
       : undefined;
     return resolveFreeReflow({
-      items: activeLayout.items.slice(2),
+      items: activeLayout.items.slice(fixedTopCount),
       measuredHeights,
       anchorHeights: anchorHeightsRef.current,
       containerWidthPx: canvasWidthPx,
@@ -359,7 +370,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
   const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {
     return items
-      .slice(2)
+      .slice(fixedTopCount)
       .filter((it) => it.instance_id !== excludeId)
       .map((it) => ({
         id: it.instance_id,
@@ -552,7 +563,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           );
           // Push accompanying neighbours down rather than teleporting the resized widget
           const reflowed = resolveFreeReflow({
-            items: updatedItems.slice(2),
+            items: updatedItems.slice(fixedTopCount),
             measuredHeights: { ...measuredHeights, [item.instance_id]: finalHeightPx },
             anchorHeights: anchorHeightsRef.current,
             containerWidthPx: containerW,
@@ -631,7 +642,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             : it
         );
         const reflowed = resolveFreeReflow({
-          items: updatedItems.slice(2),
+          items: updatedItems.slice(fixedTopCount),
           measuredHeights: { ...measuredHeights, [item.instance_id]: finalHeightPx },
           anchorHeights: anchorHeightsRef.current,
           containerWidthPx: containerW,
@@ -891,7 +902,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     ? activeLayout.items.find((i) => i.instance_id === settingsItemId) || null
     : null;
   const settingsEntry = settingsItem
-    ? DASHBOARD_COMPONENT_REGISTRY[settingsItem.component_id] || null
+    ? activeRegistry[settingsItem.component_id] || null
     : null;
 
   return (
@@ -931,25 +942,25 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             </button>
           </div>
         ) : (
-          <div className="w-full rounded-2xl p-3.5 bg-[var(--sage-fill)] border border-[var(--primary)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
+          <div className="w-full rounded-2xl p-3 bg-[var(--sage-fill)] border border-[var(--primary)]/50 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
                   {DASHBOARD_STRINGS.editor.bannerTitle}
                 </span>
                 {hasUnsavedChanges && (
                   <span className="px-2 py-0.5 rounded-full bg-[var(--butter-fill)] text-[var(--butter-text)] text-[10px] font-semibold">
-                    Unsaved changes
+                    Unsaved
                   </span>
                 )}
               </div>
-              <div className="text-xs text-[var(--text-secondary)]">
+              <div className="text-xs text-[var(--text-secondary)] truncate">
                 {layoutMode === 'free'
-                  ? 'Free Move active: drag cards or resize edges & corners (Shift+Arrows for keyboard).'
-                  : `${DASHBOARD_STRINGS.editor.bannerHint} Drag edges/corners or Shift+Arrows to resize.`}
+                  ? 'Drag cards or resize edges & corners (Shift+Arrows).'
+                  : `${DASHBOARD_STRINGS.editor.bannerHint} Drag edges/corners or Shift+Arrows.`}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setSnapToGrid((prev) => !prev)}
@@ -963,14 +974,16 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               >
                 <span>{snapToGrid ? 'Snap: On' : 'Snap: Off'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setIsPresetOpen(true)}
-                className="min-h-[38px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                <span>Presets</span>
-              </button>
+              {!hidePresets && (
+                <button
+                  type="button"
+                  onClick={() => setIsPresetOpen(true)}
+                  className="min-h-[38px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <span>Presets</span>
+                </button>
+              )}
               <div className="inline-flex rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] p-0.5">
                 <button
                   type="button"
@@ -1032,7 +1045,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewMode((v) => !v)}
-                className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
               >
                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -1044,15 +1057,15 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(true)}
-                className="min-h-[40px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{DASHBOARD_STRINGS.editor.restoreDefault}</span>
+                <span>Reset</span>
               </button>
               <button
                 type="button"
                 onClick={handleCancel}
-                className="min-h-[40px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{DASHBOARD_STRINGS.editor.cancel}</span>
@@ -1061,7 +1074,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="min-h-[40px] px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -1105,8 +1118,8 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         <div className="space-y-4">
           {/* Protected Top Cards (always full width at top) */}
           <div className="space-y-4">
-            {activeLayout.items.slice(0, 2).map((item) => {
-              const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+            {activeLayout.items.slice(0, fixedTopCount).map((item) => {
+              const entry = activeRegistry[item.component_id];
               if (!entry) return null;
               return (
                 <div key={item.instance_id} className="w-full">
@@ -1135,8 +1148,8 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
           {/* Mobile fallback stack (< 768px) */}
           <div className="space-y-4 md:hidden">
-            {activeLayout.items.slice(2).map((item) => {
-              const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+            {activeLayout.items.slice(fixedTopCount).map((item) => {
+              const entry = activeRegistry[item.component_id];
               if (!entry) return null;
               return (
                 <div key={item.instance_id} className="w-full">
@@ -1170,7 +1183,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
           {/* Desktop Free-Move Non-Overlapping Canvas (>= 768px) */}
           {(() => {
-            const freeItems = activeLayout.items.slice(2);
+            const freeItems = activeLayout.items.slice(fixedTopCount);
             const canvasBottom = freeItems.reduce((max, item) => {
               const isDraggingThis = freeDrag?.id === item.instance_id;
               const isResizingThis = liveResize?.id === item.instance_id;
@@ -1195,7 +1208,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 style={{ minHeight: `${Math.max(420, canvasBottom + 48)}px` }}
               >
                 {freeItems.map((item) => {
-                  const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+                  const entry = activeRegistry[item.component_id];
                   if (!entry) return null;
                   const isDraggingThis = freeDrag?.id === item.instance_id;
                   const isResizingThis = liveResize?.id === item.instance_id;
@@ -1294,7 +1307,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                                     ...it,
                                     size: sz,
                                     width_units: newWidthUnits,
-                                    height_units: undefined,
+                                    height_units: it.height_units,
                                     size_preset: sz,
                                     x: resolved.x,
                                     y: resolved.y,
@@ -1363,7 +1376,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           >
             <div ref={gridRef} className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
               {activeLayout.items.map((item) => {
-                const entry = DASHBOARD_COMPONENT_REGISTRY[item.component_id];
+                const entry = activeRegistry[item.component_id];
                 if (!entry) return null;
                 const isProtectedTop =
                   item.component_id === 'greeting_today' ||
@@ -1413,7 +1426,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                                   ...it,
                                   size: sz,
                                   width_units: newWidthUnits,
-                                  height_units: undefined,
+                                  height_units: it.height_units,
                                   size_preset: sz,
                                 }
                               : it
@@ -1455,7 +1468,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
       {(() => {
         const appItem = draft.items.find((i) => i.instance_id === appearanceItemId) || null;
-        const appEntry = appItem ? DASHBOARD_COMPONENT_REGISTRY[appItem.component_id] : null;
+        const appEntry = appItem ? activeRegistry[appItem.component_id] : null;
         return (
           <ComponentAppearanceModal
             isOpen={Boolean(appItem && appEntry)}
@@ -1481,16 +1494,17 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       <ComponentLibraryPanel
         isOpen={isLibraryOpen}
         onClose={() => setIsLibraryOpen(false)}
-        entries={Object.values(DASHBOARD_COMPONENT_REGISTRY)}
+        entries={Object.values(activeRegistry)}
         currentItems={draft.items}
         ctx={ctx}
+        categories={libraryCategories}
         onAddComponent={handleAddComponent}
       />
 
       <ComponentSettingsModal
         item={settingsItem}
         entry={settingsEntry}
-        symptoms={ctx.overview.symptom_ranking}
+        symptoms={ctx?.overview?.symptom_ranking || []}
         visibilityRule={
           settingsItem
             ? (editMode ? draftVisibility : experienceSettings.visibility_rules)?.[settingsItem.instance_id] || 'always'
@@ -1526,9 +1540,9 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       <DashboardPresetModal
         isOpen={isPresetOpen}
         activePreset={draftPreset}
-        registry={DASHBOARD_COMPONENT_REGISTRY}
+        registry={activeRegistry}
         ctx={ctx}
-        defaultLayout={getDefaultLayoutClient()}
+        defaultLayout={defaultLayout || getDefaultLayoutClient()}
         onClose={() => setIsPresetOpen(false)}
         onApplyPreset={(presetId, nextLayout) => {
           setDraftPreset(presetId);

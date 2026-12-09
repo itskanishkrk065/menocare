@@ -1,6 +1,6 @@
 """Doctor dashboard and clinical patient management endpoints."""
 
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 import random
 import string
 from typing import Optional, List, Dict, Any
@@ -13,7 +13,8 @@ from backend.app.core.database import get_db
 from backend.app.models import (
     User, DoctorProfile, DoctorPracticeCode, PatientDoctorAccess, PatientProfile,
     AnomalyAlert, AuditLog, AppointmentRequest, DoctorClinicalNote, LabReport,
-    Assessment, Response, BleedingRecord
+    LabAnalyte, Assessment, Response, BleedingRecord, PatientMedication,
+    MedicationLog, PatientDoctorMessage
 )
 from backend.app.schemas import DoctorProfileResponse, PracticeCodeResponse
 from backend.app.api.deps import get_current_user, get_current_doctor
@@ -42,6 +43,15 @@ class ClinicalNoteCreate(BaseModel):
     plan: Optional[str] = None
 
 
+class DoctorProfileUpdate(BaseModel):
+    full_name: str
+    specialty: Optional[str] = None
+    license_number: Optional[str] = None
+    clinic_name: Optional[str] = None
+    clinic_phone: Optional[str] = None
+    clinic_address: Optional[str] = None
+
+
 @router.get("/profile", response_model=DoctorProfileResponse)
 async def get_doctor_profile(
     doctor: DoctorProfile = Depends(get_current_doctor),
@@ -50,6 +60,52 @@ async def get_doctor_profile(
 ):
     """Retrieves doctor profile with current active practice code."""
     # Find active practice code
+    code_res = await db.execute(
+        select(DoctorPracticeCode)
+        .where(DoctorPracticeCode.doctor_id == doctor.id, DoctorPracticeCode.is_active == True)
+        .order_by(DoctorPracticeCode.created_at.desc())
+    )
+    active_code = code_res.scalars().first()
+
+    return DoctorProfileResponse(
+        id=doctor.id,
+        user_id=doctor.user_id,
+        full_name=current_user.full_name,
+        license_number=doctor.license_number,
+        specialty=doctor.specialty,
+        clinic_name=doctor.clinic_name,
+        clinic_phone=doctor.clinic_phone,
+        clinic_address=doctor.clinic_address,
+        active_code=active_code.code if active_code else None,
+    )
+
+
+@router.put("/profile", response_model=DoctorProfileResponse)
+async def update_doctor_profile(
+    payload: DoctorProfileUpdate,
+    doctor: DoctorProfile = Depends(get_current_doctor),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Updates doctor profile details and user full name."""
+    cleaned_name = payload.full_name.strip()
+    if not cleaned_name:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Full name cannot be empty",
+        )
+
+    current_user.full_name = cleaned_name
+    doctor.specialty = payload.specialty.strip() if payload.specialty else None
+    doctor.license_number = payload.license_number.strip() if payload.license_number else None
+    doctor.clinic_name = payload.clinic_name.strip() if payload.clinic_name else None
+    doctor.clinic_phone = payload.clinic_phone.strip() if payload.clinic_phone else None
+    doctor.clinic_address = payload.clinic_address.strip() if payload.clinic_address else None
+
+    await db.commit()
+    await db.refresh(current_user)
+    await db.refresh(doctor)
+
     code_res = await db.execute(
         select(DoctorPracticeCode)
         .where(DoctorPracticeCode.doctor_id == doctor.id, DoctorPracticeCode.is_active == True)
@@ -227,6 +283,192 @@ async def get_doctor_overview(
             }
             for a in today_appts
         ],
+    }
+
+
+SYMPTOM_META = {
+    "VM_HF": ("Hot Flashes", "Vasomotor"),
+    "VM_NS": ("Night Sweats", "Vasomotor"),
+    "SL_SQ": ("Sleep Quality", "Sleep"),
+    "SL_IN": ("Insomnia", "Sleep"),
+    "SL_NW": ("Night Waking", "Sleep"),
+    "PH_FT": ("Fatigue", "Somatic"),
+    "SO_FT": ("Fatigue", "Somatic"),
+    "SO_JA": ("Joint Pain", "Somatic"),
+    "PS_MD": ("Low Mood", "Mood"),
+    "PS_AX": ("Anxiety", "Mood"),
+    "MD_AN": ("Anxiety", "Mood"),
+    "MD_MS": ("Mood Swings", "Mood"),
+    "CG_BF": ("Brain Fog", "Cognitive"),
+    "UG_VD": ("Vaginal Dryness", "Urogenital"),
+}
+
+
+@router.get("/analytics")
+async def get_doctor_analytics(
+    days: int = 30,
+    doctor: DoctorProfile = Depends(get_current_doctor),
+    db: AsyncSession = Depends(get_db),
+):
+    """Real longitudinal cohort symptom analytics across active linked patients."""
+    window_days = max(7, min(days, 90))
+
+    links_res = await db.execute(
+        select(PatientDoctorAccess.patient_id).where(
+            PatientDoctorAccess.doctor_id == doctor.id,
+            PatientDoctorAccess.status == "active",
+        )
+    )
+    patient_ids = [r[0] for r in links_res.all()]
+    if not patient_ids:
+        return {
+            "window_days": window_days,
+            "window_start": None,
+            "window_end": None,
+            "total_linked_patients": 0,
+            "active_logging_patients": 0,
+            "total_checkins_in_window": 0,
+            "daily_series": [],
+            "symptom_prevalence": [],
+            "stage_distribution": [],
+        }
+
+    max_date_res = await db.execute(
+        select(func.max(Assessment.assessment_date)).where(
+            Assessment.patient_id.in_(patient_ids)
+        )
+    )
+    latest_date = max_date_res.scalar() or date.today()
+    window_start = latest_date - timedelta(days=window_days - 1)
+
+    assess_res = await db.execute(
+        select(
+            Assessment.id,
+            Assessment.patient_id,
+            Assessment.assessment_date,
+        ).where(
+            Assessment.patient_id.in_(patient_ids),
+            Assessment.assessment_date >= window_start,
+            Assessment.assessment_date <= latest_date,
+        )
+    )
+    assessments = assess_res.all()
+    assess_map = {a[0]: (a[1], a[2]) for a in assessments}
+    assess_ids = list(assess_map.keys())
+    active_patients = len({a[1] for a in assessments})
+
+    daily_buckets: Dict[date, Dict[str, Any]] = {}
+    symptom_buckets: Dict[str, Dict[str, Any]] = {}
+
+    if assess_ids:
+        resp_res = await db.execute(
+            select(
+                Response.assessment_id,
+                Response.question_code,
+                Response.intensity,
+            ).where(
+                Response.assessment_id.in_(assess_ids),
+                Response.intensity.isnot(None),
+            )
+        )
+        for assess_id, q_code, intensity in resp_res.all():
+            p_id, a_date = assess_map[assess_id]
+            d_entry = daily_buckets.setdefault(
+                a_date,
+                {
+                    "patients": set(),
+                    "all": [],
+                    "vasomotor": [],
+                    "sleep": [],
+                    "mood": [],
+                    "somatic": [],
+                },
+            )
+            d_entry["patients"].add(p_id)
+            d_entry["all"].append(float(intensity))
+
+            label, domain = SYMPTOM_META.get(
+                q_code, (q_code.replace("_", " ").title(), "Other")
+            )
+            if domain == "Vasomotor":
+                d_entry["vasomotor"].append(float(intensity))
+            elif domain == "Sleep":
+                d_entry["sleep"].append(float(intensity))
+            elif domain == "Mood":
+                d_entry["mood"].append(float(intensity))
+            elif domain == "Somatic":
+                d_entry["somatic"].append(float(intensity))
+
+            s_entry = symptom_buckets.setdefault(
+                q_code,
+                {
+                    "code": q_code,
+                    "label": label,
+                    "domain": domain,
+                    "values": [],
+                    "mod_sev": 0,
+                },
+            )
+            s_entry["values"].append(float(intensity))
+            if intensity >= 2:
+                s_entry["mod_sev"] += 1
+
+    def _mean(vals: List[float]) -> Optional[float]:
+        return round(sum(vals) / len(vals), 2) if vals else None
+
+    daily_series = []
+    for d in sorted(daily_buckets.keys()):
+        b = daily_buckets[d]
+        daily_series.append(
+            {
+                "date": str(d),
+                "checkins_count": len(b["patients"]),
+                "avg_intensity": _mean(b["all"]),
+                "vasomotor_avg": _mean(b["vasomotor"]),
+                "sleep_avg": _mean(b["sleep"]),
+                "mood_avg": _mean(b["mood"]),
+                "somatic_avg": _mean(b["somatic"]),
+            }
+        )
+
+    symptom_prevalence = []
+    for code, s in symptom_buckets.items():
+        n = len(s["values"])
+        symptom_prevalence.append(
+            {
+                "code": code,
+                "label": s["label"],
+                "domain": s["domain"],
+                "avg_intensity": round(sum(s["values"]) / n, 2),
+                "moderate_severe_pct": round((s["mod_sev"] / n) * 100),
+                "entries_count": n,
+            }
+        )
+    symptom_prevalence.sort(key=lambda x: x["avg_intensity"], reverse=True)
+
+    stage_res = await db.execute(
+        select(PatientProfile.straw_stage, func.count(PatientProfile.id))
+        .where(PatientProfile.id.in_(patient_ids))
+        .group_by(PatientProfile.straw_stage)
+    )
+    stage_distribution = [
+        {
+            "stage": (row[0] or "unknown").replace("_", " ").title(),
+            "count": row[1],
+        }
+        for row in stage_res.all()
+    ]
+
+    return {
+        "window_days": window_days,
+        "window_start": str(window_start),
+        "window_end": str(latest_date),
+        "total_linked_patients": len(patient_ids),
+        "active_logging_patients": active_patients,
+        "total_checkins_in_window": len(assessments),
+        "daily_series": daily_series,
+        "symptom_prevalence": symptom_prevalence,
+        "stage_distribution": stage_distribution,
     }
 
 
@@ -599,3 +841,452 @@ async def evaluate_hrt_treatment(
         has_migraine_with_aura=payload.has_migraine_with_aura,
         has_unexplained_bleeding=payload.has_unexplained_bleeding,
     )
+
+
+@router.get("/widgets-data")
+async def get_doctor_widgets_data(
+    days: int = 30,
+    doctor: DoctorProfile = Depends(get_current_doctor),
+    db: AsyncSession = Depends(get_db),
+):
+    """Comprehensive, non-fabricated patient-level and observation-level data for Doctor Widgets."""
+    window_days = max(7, min(days, 365))
+    today = date.today()
+    current_year = today.year
+
+    # 1. Linked active patients + profiles + users + linked_at
+    links_res = await db.execute(
+        select(PatientDoctorAccess, PatientProfile, User)
+        .join(PatientProfile, PatientProfile.id == PatientDoctorAccess.patient_id)
+        .join(User, User.id == PatientProfile.user_id)
+        .where(
+            PatientDoctorAccess.doctor_id == doctor.id,
+            PatientDoctorAccess.status == "active",
+        )
+    )
+    linked_rows = links_res.all()
+    patient_ids = [prof.id for _, prof, _ in linked_rows]
+    patient_name_map = {prof.id: usr.full_name for _, prof, usr in linked_rows}
+
+    if not patient_ids:
+        return {
+            "window_days": window_days,
+            "data_window_start": None,
+            "data_window_end": None,
+            "total_patients": 0,
+            "stage_distribution": [],
+            "clinical_status_distribution": [],
+            "age_distribution": [],
+            "patient_growth": [],
+            "review_status": [],
+            "patients_requiring_attention": [],
+            "followup_status": {"supported": False, "items": []},
+            "lab_review_status": [],
+            "checkin_participation": [],
+            "engagement_trend": [],
+            "medication_adherence": [],
+            "symptom_progress": [],
+            "biomarkers": {},
+            "bleeding_patterns": [],
+            "symptom_severity_profile": [],
+            "symptom_heatmap": {"dates": [], "symptoms": [], "cells": []},
+            "appointment_distribution": [],
+            "consultation_activity": [],
+            "outstanding_workload": [],
+            "quick_metrics": {
+                "total_patients": 0,
+                "patients_needing_attention": 0,
+                "emergency_priority_patients": 0,
+                "todays_appointments": 0,
+                "upcoming_appointments": 0,
+                "pending_followups": 0,
+                "overdue_followups": 0,
+                "new_patients_this_month": 0,
+                "unread_patient_messages": 0,
+                "reports_awaiting_review": 0,
+            },
+        }
+
+    # Fetch alerts, assessments, labs, meds, messages, appointments, bleeding
+    alerts_res = await db.execute(
+        select(AnomalyAlert).where(AnomalyAlert.patient_id.in_(patient_ids))
+    )
+    all_alerts = alerts_res.scalars().all()
+
+    assess_res = await db.execute(
+        select(Assessment).where(Assessment.patient_id.in_(patient_ids))
+    )
+    all_assessments = assess_res.scalars().all()
+
+    max_assess_date = max((a.assessment_date for a in all_assessments), default=today)
+    win_start = max_assess_date - timedelta(days=min(window_days, 90) - 1)
+
+    # Assessments per patient (ever & in window)
+    assess_count_ever: Dict[str, int] = {pid: 0 for pid in patient_ids}
+    assess_count_win: Dict[str, int] = {pid: 0 for pid in patient_ids}
+    assess_in_win_map: Dict[str, Any] = {}
+    daily_unique_patients: Dict[date, set] = {}
+
+    for a in all_assessments:
+        assess_count_ever[a.patient_id] = assess_count_ever.get(a.patient_id, 0) + 1
+        if win_start <= a.assessment_date <= max_assess_date:
+            assess_count_win[a.patient_id] = assess_count_win.get(a.patient_id, 0) + 1
+            assess_in_win_map[a.id] = (a.patient_id, a.assessment_date)
+            daily_unique_patients.setdefault(a.assessment_date, set()).add(a.patient_id)
+
+    # A. Menopausal Stage Distribution (patient-level)
+    stage_counts: Dict[str, Dict[str, Any]] = {}
+    for _, prof, _ in linked_rows:
+        raw_stage = prof.straw_stage or "unclassified"
+        label = raw_stage.replace("_", " ").title()
+        entry = stage_counts.setdefault(raw_stage, {"key": raw_stage, "label": label, "count": 0})
+        entry["count"] += 1
+
+    # B. Clinical Status Distribution (patient-level, highest active alert or assessment sufficiency)
+    patient_alerts_map: Dict[str, List[AnomalyAlert]] = {pid: [] for pid in patient_ids}
+    for al in all_alerts:
+        if al.patient_id in patient_alerts_map:
+            patient_alerts_map[al.patient_id].append(al)
+
+    sev_rank = {"emergency": 4, "urgent": 3, "high": 3, "warning": 2, "moderate": 2, "low": 1}
+    status_buckets: Dict[str, int] = {
+        "Stable": 0,
+        "Low": 0,
+        "Moderate": 0,
+        "High": 0,
+        "Emergency": 0,
+        "Unclassified": 0,
+    }
+    patients_attention_by_priority: Dict[str, set] = {"Emergency": set(), "Urgent": set(), "Warning": set()}
+    emergency_patient_ids = set()
+    attention_patient_ids = set()
+
+    for pid in patient_ids:
+        active_als = [a for a in patient_alerts_map[pid] if not a.is_acknowledged_by_doctor]
+        if active_als:
+            attention_patient_ids.add(pid)
+            top_rank = max(sev_rank.get(str(a.severity_level).lower(), 1) for a in active_als)
+            if top_rank >= 4:
+                status_buckets["Emergency"] += 1
+                emergency_patient_ids.add(pid)
+                patients_attention_by_priority["Emergency"].add(pid)
+            elif top_rank == 3:
+                status_buckets["High"] += 1
+                patients_attention_by_priority["Urgent"].add(pid)
+            elif top_rank == 2:
+                status_buckets["Moderate"] += 1
+                patients_attention_by_priority["Warning"].add(pid)
+            else:
+                status_buckets["Low"] += 1
+                patients_attention_by_priority["Warning"].add(pid)
+        else:
+            if assess_count_ever.get(pid, 0) >= 3:
+                status_buckets["Stable"] += 1
+            else:
+                status_buckets["Unclassified"] += 1
+
+    # C. Patient Age Distribution
+    age_bands = [
+        ("Under 40", 0, 39),
+        ("40–44", 40, 44),
+        ("45–49", 45, 49),
+        ("50–54", 50, 54),
+        ("55+", 55, 120),
+        ("Unknown", -1, -1),
+    ]
+    age_counts = {b[0]: 0 for b in age_bands}
+    for _, prof, _ in linked_rows:
+        if prof.birth_year:
+            age = current_year - prof.birth_year
+            matched = False
+            for label, lo, hi in age_bands[:-1]:
+                if lo <= age <= hi:
+                    age_counts[label] += 1
+                    matched = True
+                    break
+            if not matched:
+                age_counts["Unknown"] += 1
+        else:
+            age_counts["Unknown"] += 1
+
+    # D / S. Patient Growth (Monthly registration / linking)
+    growth_by_month: Dict[str, int] = {}
+    new_this_month = 0
+    this_ym = f"{today.year:04d}-{today.month:02d}"
+    for acc, prof, _ in linked_rows:
+        dt = acc.linked_at or prof.created_at
+        if dt:
+            ym = f"{dt.year:04d}-{dt.month:02d}"
+            growth_by_month[ym] = growth_by_month.get(ym, 0) + 1
+            if ym == this_ym:
+                new_this_month += 1
+    patient_growth = [{"month": ym, "count": growth_by_month[ym]} for ym in sorted(growth_by_month.keys())]
+
+    # E. Clinical Review Status (observation-level)
+    obs_pending = sum(1 for a in all_alerts if not a.is_acknowledged_by_doctor and str(a.severity_level).lower() not in ("urgent", "emergency"))
+    obs_urgent = sum(1 for a in all_alerts if not a.is_acknowledged_by_doctor and str(a.severity_level).lower() in ("urgent", "emergency"))
+    obs_reviewed = sum(1 for a in all_alerts if a.is_acknowledged_by_doctor)
+
+    # H & M. Lab Reports & Biomarkers
+    labs_res = await db.execute(select(LabReport).where(LabReport.patient_id.in_(patient_ids)))
+    all_labs = labs_res.scalars().all()
+    lab_status_counts: Dict[str, int] = {"Needs Review": 0, "New Reports": 0, "Reviewed": 0}
+    lab_map = {lr.id: lr for lr in all_labs}
+    for lr in all_labs:
+        st = str(lr.status or "").lower()
+        if st in ("reviewed", "verified"):
+            lab_status_counts["Reviewed"] += 1
+        elif st in ("pending", "uploaded", "new"):
+            lab_status_counts["New Reports"] += 1
+        else:
+            lab_status_counts["Needs Review"] += 1
+
+    analytes_res = await db.execute(
+        select(LabAnalyte).where(LabAnalyte.lab_report_id.in_(list(lab_map.keys()) or ["__none__"]))
+    )
+    biomarker_series: Dict[str, List[Dict[str, Any]]] = {}
+    for an in analytes_res.scalars().all():
+        if an.analyte_name in ("FSH", "Estradiol", "Hemoglobin", "Ferritin"):
+            lr = lab_map.get(an.lab_report_id)
+            biomarker_series.setdefault(an.analyte_name, []).append(
+                {
+                    "date": str(lr.report_date) if lr and lr.report_date else (str(lr.created_at.date()) if lr and lr.created_at else ""),
+                    "value": an.numeric_value,
+                    "unit": an.unit,
+                    "ref_low": an.reference_range_low,
+                    "ref_high": an.reference_range_high,
+                    "flag": an.flag,
+                    "patient_id": lr.patient_id if lr else None,
+                    "patient_name": patient_name_map.get(lr.patient_id, "Patient") if lr else "Patient",
+                }
+            )
+    for k in biomarker_series:
+        biomarker_series[k].sort(key=lambda x: x["date"])
+
+    # I. Check-in Participation (patient-level in window)
+    part_counts = {"Active": 0, "Intermittent": 0, "Inactive": 0, "Unclassified": 0}
+    for pid in patient_ids:
+        cnt_win = assess_count_win.get(pid, 0)
+        cnt_ever = assess_count_ever.get(pid, 0)
+        if cnt_ever == 0:
+            part_counts["Unclassified"] += 1
+        elif cnt_win >= 10:
+            part_counts["Active"] += 1
+        elif cnt_win >= 1:
+            part_counts["Intermittent"] += 1
+        else:
+            part_counts["Inactive"] += 1
+
+    # J. Patient Engagement Over Time
+    engagement_trend = [
+        {"date": str(d), "unique_patients": len(daily_unique_patients[d])}
+        for d in sorted(daily_unique_patients.keys())
+    ]
+
+    # K. Medication Adherence (only from real MedicationLog + PatientMedication, never inferred from prescriptions alone)
+    meds_res = await db.execute(select(PatientMedication).where(PatientMedication.patient_id.in_(patient_ids)))
+    med_patients = {m.patient_id for m in meds_res.scalars().all()}
+    med_logs_res = await db.execute(select(MedicationLog).where(MedicationLog.patient_id.in_(patient_ids)))
+    logs_by_patient: Dict[str, List[bool]] = {}
+    for ml in med_logs_res.scalars().all():
+        logs_by_patient.setdefault(ml.patient_id, []).append(bool(ml.taken))
+    adh_counts = {"High (≥80%)": 0, "Moderate (50–79%)": 0, "Low (<50%)": 0, "Insufficient Data": 0}
+    for pid in patient_ids:
+        p_logs = logs_by_patient.get(pid, [])
+        if len(p_logs) >= 3:
+            pct = sum(1 for t in p_logs if t) / len(p_logs)
+            if pct >= 0.8:
+                adh_counts["High (≥80%)"] += 1
+            elif pct >= 0.5:
+                adh_counts["Moderate (50–79%)"] += 1
+            else:
+                adh_counts["Low (<50%)"] += 1
+        elif pid in med_patients or len(p_logs) > 0:
+            adh_counts["Insufficient Data"] += 1
+        else:
+            adh_counts["Insufficient Data"] += 1
+
+    # L, O, P. Symptom Progress, Severity Profile, and Heatmap from real Response rows
+    resp_rows = []
+    if assess_in_win_map:
+        r_res = await db.execute(
+            select(Response.assessment_id, Response.question_code, Response.intensity).where(
+                Response.assessment_id.in_(list(assess_in_win_map.keys())),
+                Response.intensity.isnot(None),
+            )
+        )
+        resp_rows = r_res.all()
+
+    mid_date = win_start + timedelta(days=(max_assess_date - win_start).days // 2)
+    patient_halves: Dict[str, Dict[str, List[float]]] = {pid: {"first": [], "second": []} for pid in patient_ids}
+    sev_profile: Dict[str, Dict[str, Any]] = {}
+    heatmap_dates_set = set()
+    heatmap_acc: Dict[tuple, List[float]] = {}
+
+    for aid, qcode, intensity in resp_rows:
+        pid, adate = assess_in_win_map[aid]
+        val = float(intensity)
+        if adate <= mid_date:
+            patient_halves[pid]["first"].append(val)
+        else:
+            patient_halves[pid]["second"].append(val)
+
+        label, _ = SYMPTOM_META.get(qcode, (qcode.replace("_", " ").title(), "Other"))
+        sp = sev_profile.setdefault(
+            label, {"symptom": label, "none": 0, "mild": 0, "moderate": 0, "severe": 0, "total": 0}
+        )
+        sp["total"] += 1
+        if intensity == 0:
+            sp["none"] += 1
+        elif intensity == 1:
+            sp["mild"] += 1
+        elif intensity == 2:
+            sp["moderate"] += 1
+        else:
+            sp["severe"] += 1
+
+        heatmap_dates_set.add(adate)
+        heatmap_acc.setdefault((label, str(adate)), []).append(val)
+
+    prog_counts = {"Improved": 0, "No Meaningful Change": 0, "Worsened": 0, "Insufficient Data": 0}
+    for pid in patient_ids:
+        f_vals = patient_halves[pid]["first"]
+        s_vals = patient_halves[pid]["second"]
+        if len(f_vals) >= 6 and len(s_vals) >= 6:
+            diff = (sum(s_vals) / len(s_vals)) - (sum(f_vals) / len(f_vals))
+            if diff <= -0.25:
+                prog_counts["Improved"] += 1
+            elif diff >= 0.25:
+                prog_counts["Worsened"] += 1
+            else:
+                prog_counts["No Meaningful Change"] += 1
+        else:
+            prog_counts["Insufficient Data"] += 1
+
+    symptom_severity_profile = sorted(sev_profile.values(), key=lambda x: x["total"], reverse=True)[:6]
+    heatmap_dates = [str(d) for d in sorted(heatmap_dates_set)[-14:]]
+    heatmap_symptoms = [s["symptom"] for s in symptom_severity_profile[:5]]
+    heatmap_cells = [
+        {
+            "symptom": sym,
+            "date": dt_str,
+            "avg": round(sum(heatmap_acc[(sym, dt_str)]) / len(heatmap_acc[(sym, dt_str)]), 2)
+            if (sym, dt_str) in heatmap_acc
+            else None,
+        }
+        for sym in heatmap_symptoms
+        for dt_str in heatmap_dates
+    ]
+
+    # N. Bleeding Patterns
+    bl_res = await db.execute(select(BleedingRecord.status, func.count(BleedingRecord.id)).where(BleedingRecord.patient_id.in_(patient_ids)).group_by(BleedingRecord.status))
+    bleeding_patterns = [
+        {"status": (r[0] or "Unknown").replace("_", " ").title(), "count": r[1]}
+        for r in bl_res.all()
+    ]
+
+    # Q, R. Appointments & Consultations
+    appts_res = await db.execute(select(AppointmentRequest).where(AppointmentRequest.doctor_id == doctor.id))
+    all_appts = appts_res.scalars().all()
+    appt_dist = {"Upcoming": 0, "Completed": 0, "Cancelled": 0, "Missed / Past Action": 0}
+    today_appts_cnt = 0
+    upcoming_appts_cnt = 0
+    completed_by_window = {"7d": 0, "30d": 0, "90d": 0}
+
+    for ap in all_appts:
+        st = str(ap.status or "").lower()
+        if st == "completed":
+            appt_dist["Completed"] += 1
+            delta = (today - ap.requested_date).days
+            if 0 <= delta <= 7:
+                completed_by_window["7d"] += 1
+            if 0 <= delta <= 30:
+                completed_by_window["30d"] += 1
+            if 0 <= delta <= 90:
+                completed_by_window["90d"] += 1
+        elif st == "cancelled":
+            appt_dist["Cancelled"] += 1
+        elif ap.requested_date < today:
+            appt_dist["Missed / Past Action"] += 1
+        else:
+            appt_dist["Upcoming"] += 1
+            upcoming_appts_cnt += 1
+            if ap.requested_date == today:
+                today_appts_cnt += 1
+
+    # Messages unread count
+    msg_res = await db.execute(
+        select(func.count(PatientDoctorMessage.id)).where(
+            PatientDoctorMessage.doctor_id == doctor.id,
+            PatientDoctorMessage.sender_role == "patient",
+            PatientDoctorMessage.is_read == False,
+        )
+    )
+    unread_messages = msg_res.scalar() or 0
+
+    reports_awaiting = lab_status_counts["Needs Review"] + lab_status_counts["New Reports"]
+
+    return {
+        "window_days": window_days,
+        "data_window_start": str(win_start),
+        "data_window_end": str(max_assess_date),
+        "total_patients": len(patient_ids),
+        "stage_distribution": list(stage_counts.values()),
+        "clinical_status_distribution": [{"status": k, "count": v} for k, v in status_buckets.items()],
+        "age_distribution": [{"band": k, "count": v} for k, v in age_counts.items() if v > 0 or k != "Unknown"],
+        "patient_growth": patient_growth,
+        "review_status": [
+            {"status": "Pending", "count": obs_pending},
+            {"status": "Urgent", "count": obs_urgent},
+            {"status": "Reviewed", "count": obs_reviewed},
+        ],
+        "patients_requiring_attention": [
+            {"priority": k, "count": len(v)} for k, v in patients_attention_by_priority.items()
+        ],
+        "followup_status": {
+            "supported": False,
+            "note": "No dedicated follow-up due-date records in backend schema.",
+            "items": [
+                {"status": "Due Today", "count": 0},
+                {"status": "Overdue", "count": 0},
+                {"status": "Upcoming", "count": 0},
+                {"status": "Completed", "count": 0},
+            ],
+        },
+        "lab_review_status": [{"status": k, "count": v} for k, v in lab_status_counts.items()],
+        "checkin_participation": [{"category": k, "count": v} for k, v in part_counts.items()],
+        "engagement_trend": engagement_trend,
+        "medication_adherence": [{"category": k, "count": v} for k, v in adh_counts.items()],
+        "symptom_progress": [{"category": k, "count": v} for k, v in prog_counts.items()],
+        "biomarkers": biomarker_series,
+        "bleeding_patterns": bleeding_patterns,
+        "symptom_severity_profile": symptom_severity_profile,
+        "symptom_heatmap": {
+            "dates": heatmap_dates,
+            "symptoms": heatmap_symptoms,
+            "cells": heatmap_cells,
+        },
+        "appointment_distribution": [{"status": k, "count": v} for k, v in appt_dist.items()],
+        "consultation_activity": [
+            {"period": "7d", "completed": completed_by_window["7d"]},
+            {"period": "30d", "completed": completed_by_window["30d"]},
+            {"period": "90d", "completed": completed_by_window["90d"]},
+        ],
+        "outstanding_workload": [
+            {"task": "Pending Reviews", "count": obs_pending + obs_urgent},
+            {"task": "Reports Awaiting Review", "count": reports_awaiting},
+            {"task": "Unread Patient Messages", "count": unread_messages},
+        ],
+        "quick_metrics": {
+            "total_patients": len(patient_ids),
+            "patients_needing_attention": len(attention_patient_ids),
+            "emergency_priority_patients": len(emergency_patient_ids),
+            "todays_appointments": today_appts_cnt,
+            "upcoming_appointments": upcoming_appts_cnt,
+            "pending_followups": 0,
+            "overdue_followups": 0,
+            "new_patients_this_month": new_this_month,
+            "unread_patient_messages": unread_messages,
+            "reports_awaiting_review": reports_awaiting,
+        },
+    }

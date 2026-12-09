@@ -29,8 +29,8 @@ import com.menocare.app.core.theme.*
 @Composable
 fun BentoCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
     contentPadding: PaddingValues = PaddingValues(MenoCareSpacing.md),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -366,6 +366,84 @@ fun EmptyStateCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 FilledTonalButton(onClick = onAction) {
                     Text(actionLabel)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Stitch 5-option single-row horizontal severity selector (0 None .. 4 Very Severe).
+ * Always aligns all 5 options on a single horizontal row with equal width on normal phones.
+ */
+@Composable
+fun StitchSeveritySelector(
+    selectedScore: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val options = listOf(
+        0 to "None",
+        1 to "Mild",
+        2 to "Moderate",
+        3 to "Severe",
+        4 to "Very Severe"
+    )
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        options.forEach { (score, label) ->
+            val selected = selectedScore == score
+            val bg by animateColorAsState(
+                targetValue = if (selected) colors.primary else colors.surfaceContainerLow,
+                animationSpec = tween(150),
+                label = "severity_bg_$score"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (selected) colors.onPrimary else colors.onSurface,
+                animationSpec = tween(150),
+                label = "severity_fg_$score"
+            )
+
+            Surface(
+                onClick = { onSelect(score) },
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 56.dp),
+                shape = RoundedCornerShape(MenoCareRadii.sm),
+                color = bg,
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) colors.primary else colors.outlineVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "$score",
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = fg
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

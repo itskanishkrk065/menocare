@@ -6,7 +6,15 @@ import type { ComponentAppearanceConfig } from './componentAppearance';
 export type DashboardComponentSize = 'S' | 'M' | 'L';
 export type DashboardComponentOrientation = 'horizontal' | 'vertical';
 export type DashboardComponentView = 'chart' | 'summary';
-export type DashboardComponentCategory = 'overview' | 'analytics' | 'care';
+export type DashboardComponentCategory =
+  | 'overview'
+  | 'analytics'
+  | 'care'
+  | 'practice_overview'
+  | 'patient_population'
+  | 'clinical_intelligence'
+  | 'patient_engagement'
+  | 'practice_operations';
 
 export interface DashboardComponentConfig {
   period?: ReportingPeriodDays;
