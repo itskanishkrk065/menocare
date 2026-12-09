@@ -216,6 +216,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
             {activeTab === 'patients' && (
               <PatientDirectoryView
                 patients={patients}
+                alerts={alerts}
+                appointments={appointments}
                 initialStage={directoryDrill?.stage}
                 initialPriority={directoryDrill?.priority}
                 initialAgeBand={directoryDrill?.ageBand}
