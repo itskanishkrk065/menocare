@@ -230,6 +230,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
 }) => {
   const [selectedBiomarker, setSelectedBiomarker] = useState<'FSH' | 'Estradiol' | 'Hemoglobin' | 'Ferritin'>('FSH');
   const [queueTab, setQueueTab] = useState<'pending' | 'urgent' | 'reviewed'>('pending');
+  const [hoveredStage, setHoveredStage] = useState<string | null>(null);
 
   const todayISO = getLocalTodayISO();
   const qm = data?.quick_metrics || {};
@@ -411,11 +412,11 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
               </div>
             )}
             {isTallKpi && (
-              <div className="flex items-center justify-between text-xs pt-1">
-                <span className="text-[var(--text-secondary)] tabular-nums">
-                  {emergency} emergency · {pendingObs} pending review
+              <div className="w-full py-2.5 px-4 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] flex items-center justify-between text-xs font-semibold">
+                <span className="tabular-nums opacity-90 font-medium">
+                  {emergency} emergency · {pendingObs} pending
                 </span>
-                <span className="font-semibold text-[var(--primary)] inline-flex items-center gap-1 shrink-0">
+                <span className="inline-flex items-center gap-1.5 shrink-0">
                   <span>Open Triage Queue</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
@@ -599,26 +600,42 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         </div>
       );
     }
+    const activeStageObj = raw.find((r: any) => (r.key || r.label) === hoveredStage);
     return (
       <div className="flex flex-col justify-between h-full gap-4">
-        {/* Proportional stacked cohort bar */}
+        {/* Proportional stacked cohort bar with interactive hover/focus highlight */}
         <div className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">Cohort distribution</span>
-            <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">{total} patients</span>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+              {activeStageObj ? activeStageObj.label : 'Cohort distribution'}
+            </span>
+            <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums shrink-0">
+              {activeStageObj
+                ? `${activeStageObj.count} (${total > 0 ? Math.round((activeStageObj.count / total) * 100) : 0}%)`
+                : `${total} patients`}
+            </span>
           </div>
           <div className="h-3 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--surface-soft)]">
             {raw.map((r: any, idx: number) => {
+              const stageId = r.key || r.label;
               const pct = (r.count / total) * 100;
               if (pct <= 0) return null;
+              const isDimmed = hoveredStage !== null && hoveredStage !== stageId;
               return (
                 <button
-                  key={r.key || r.label}
+                  key={stageId}
                   type="button"
+                  aria-label={`${r.label}: ${r.count} patients (${Math.round(pct)}%)`}
                   title={`${r.label}: ${r.count} (${Math.round(pct)}%)`}
+                  onMouseEnter={() => setHoveredStage(stageId)}
+                  onMouseLeave={() => setHoveredStage(null)}
+                  onFocus={() => setHoveredStage(stageId)}
+                  onBlur={() => setHoveredStage(null)}
                   onClick={() => onDrillDown({ tab: 'patients', stage: r.key })}
                   style={{ width: `${pct}%`, backgroundColor: PALETTE[idx % PALETTE.length] }}
-                  className="h-full hover:opacity-85 transition-opacity"
+                  className={`h-full motion-safe:transition-opacity focus:outline-none ${
+                    isDimmed ? 'opacity-35' : 'opacity-100'
+                  }`}
                 />
               );
             })}
@@ -626,16 +643,27 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         </div>
 
         {/* Interactive stage rows */}
-        <div className="space-y-2.5 flex-1">
+        <div className="space-y-2 flex-1">
           {raw.map((r: any, idx: number) => {
+            const stageId = r.key || r.label;
             const pct = total > 0 ? Math.round((r.count / total) * 100) : 0;
             const color = PALETTE[idx % PALETTE.length];
+            const isHighlighted = hoveredStage === stageId;
+            const isDimmed = hoveredStage !== null && !isHighlighted;
             return (
               <button
-                key={r.key || r.label}
+                key={stageId}
                 type="button"
+                onMouseEnter={() => setHoveredStage(stageId)}
+                onMouseLeave={() => setHoveredStage(null)}
+                onFocus={() => setHoveredStage(stageId)}
+                onBlur={() => setHoveredStage(null)}
                 onClick={() => onDrillDown({ tab: 'patients', stage: r.key })}
-                className="w-full text-left p-2 rounded-xl hover:bg-[var(--surface-soft)] transition-colors space-y-1.5"
+                className={`w-full text-left p-2 rounded-xl motion-safe:transition-all space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 ${
+                  isHighlighted
+                    ? 'bg-[var(--surface-soft)] ring-1 ring-[var(--primary)]/35'
+                    : 'hover:bg-[var(--surface-soft)]'
+                } ${isDimmed ? 'opacity-65' : 'opacity-100'}`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="flex items-center gap-2 min-w-0">
@@ -647,7 +675,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
                   </span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-[var(--surface-soft)] overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${Math.max(pct, r.count > 0 ? 4 : 0)}%`, backgroundColor: color }} />
+                  <div className="h-full rounded-full motion-safe:transition-all" style={{ width: `${Math.max(pct, r.count > 0 ? 4 : 0)}%`, backgroundColor: color }} />
                 </div>
               </button>
             );
