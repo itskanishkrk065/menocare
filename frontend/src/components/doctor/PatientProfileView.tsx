@@ -25,6 +25,9 @@ import {
   Stethoscope,
   Pill,
   Info,
+  User,
+  LayoutGrid,
+  MoreVertical,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -128,8 +131,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   onScheduleMeeting,
 }) => {
   const [activeProfileTab, setActiveProfileTab] = useState<
-    'feed' | 'charts' | 'differentials' | 'labs' | 'notes' | 'hrt_advisor' | 'messages'
-  >('feed');
+    'overview' | 'feed' | 'charts' | 'differentials' | 'labs' | 'notes' | 'hrt_advisor' | 'messages' | 'personal_info'
+  >('overview');
   const [isTelehealthLiveOpen, setIsTelehealthLiveOpen] = useState(false);
 
   const [patientDetails, setPatientDetails] = useState<any | null>(null);
@@ -161,12 +164,23 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [expandedTimelineIds, setExpandedTimelineIds] = useState<Record<string, boolean>>({});
   const [expandedScreeningIds, setExpandedScreeningIds] = useState<Record<string, boolean>>({});
   const [showLabFiles, setShowLabFiles] = useState(false);
-  const [showPersonalDetails, setShowPersonalDetails] = useState(false);
-  const [isFullTimelineExpanded, setIsFullTimelineExpanded] = useState(false);
+  const [showIdentityMenu, setShowIdentityMenu] = useState(false);
+  const [mobileIdentityExpanded, setMobileIdentityExpanded] = useState(false);
+  const [isFullTimelineExpanded, setIsFullTimelineExpanded] = useState(true);
+  const [expandedOverviewCheckins, setExpandedOverviewCheckins] = useState<Record<string, boolean>>({});
+  const [expandedPersonalSections, setExpandedPersonalSections] = useState<Record<string, boolean>>({
+    demographics: true,
+    contact: true,
+    reproductive: true,
+    menopausal: false,
+    medical: false,
+    protocol: false,
+  });
   const [timelineLimit, setTimelineLimit] = useState<number>(TIMELINE_DEFAULT_LIMIT);
 
   useEffect(() => {
     // BUG-007 Fix: Reset all transient patient-specific states to prevent data leaks across patient switches
+    setActiveProfileTab('overview');
     setAiReport(null);
     setIsAddingNote(false);
     setSubjective('');
@@ -178,9 +192,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
     setExpandedFlagIds({});
     setExpandedTimelineIds({});
     setExpandedScreeningIds({});
+    setExpandedOverviewCheckins({});
     setShowLabFiles(false);
-    setShowPersonalDetails(false);
-    setIsFullTimelineExpanded(false);
+    setShowIdentityMenu(false);
+    setMobileIdentityExpanded(false);
+    setIsFullTimelineExpanded(true);
     setTimelineLimit(TIMELINE_DEFAULT_LIMIT);
     loadAllPatientData(windowDays);
   }, [patientId]);
@@ -366,12 +382,12 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] group motion-safe:transition-colors"
+            className="inline-flex items-center gap-2.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] group motion-safe:transition-colors"
           >
-            <span className="w-7 h-7 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)]">
-              <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="w-8 h-8 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)]">
+              <ArrowLeft className="w-4 h-4" />
             </span>
-            <span>Patient Cohort</span>
+            <span>Patient Profile</span>
           </button>
         </div>
 
@@ -379,7 +395,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           <button
             type="button"
             onClick={() => setIsTelehealthLiveOpen(true)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-xs font-semibold motion-safe:transition-opacity"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-full bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-xs font-semibold motion-safe:transition-opacity"
           >
             <Video className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Launch Telehealth</span>
@@ -389,7 +405,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             type="button"
             onClick={handleGenerateSummary}
             disabled={isGeneratingAi}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors disabled:opacity-50"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-medium motion-safe:transition-colors disabled:opacity-50"
           >
             <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
             <span>{isGeneratingAi ? 'Synthesizing…' : 'AI Summary'}</span>
@@ -398,7 +414,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           <button
             type="button"
             onClick={handleDownloadPdf}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-medium motion-safe:transition-colors"
           >
             <Download className="w-3.5 h-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
             <span>Passport PDF</span>
@@ -410,7 +426,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               setActiveProfileTab('notes');
               setIsAddingNote(true);
             }}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--surface-soft)] hover:border-[var(--primary)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-full bg-[var(--card-bg)] hover:border-[var(--primary)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-medium motion-safe:transition-colors"
           >
             <Plus className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
             <span>Post Note</span>
@@ -419,353 +435,460 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. COMPACT PATIENT IDENTITY & PROGRESSIVE PERSONAL DETAILS                */}
+      {/* 2. EDITORIAL CLINICAL WORKSPACE (Left Identity + Right Workspace)         */}
       {/* ========================================================================= */}
-      <section
-        className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] px-5 py-4"
-        style={{ boxShadow: '0 1px 2px rgba(60, 50, 30, 0.04)' }}
-        data-purpose="patient-summary-hero"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Left: Compact Patient Identity */}
-          <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-serif text-xl sm:text-2xl font-normal text-[var(--text-primary)] tracking-[-0.01em] leading-tight">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT: Vertically Oriented Patient Identity Panel */}
+        <aside
+          className="lg:col-span-3 lg:sticky lg:top-6 bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden relative"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
+          data-purpose="patient-identity-panel"
+        >
+          {/* Mobile Collapsible Summary Header */}
+          <div className="lg:hidden px-5 py-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-serif text-[26px] font-normal text-[var(--text-primary)] leading-tight truncate">
                 {patientName}
               </h1>
-              {hasCritical && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--blush-fill)] text-[var(--blush-text)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" aria-hidden="true" />
-                  Priority Review
+              <div className="flex items-center gap-2 mt-1 text-xs text-[var(--text-secondary)]">
+                {patientAge != null && <span>{patientAge} yrs</span>}
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--sage-fill)] text-[var(--sage-text)]">
+                  {strawStage}
                 </span>
-              )}
+              </div>
             </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setShowPersonalDetails((v) => !v)}
-                aria-expanded={showPersonalDetails}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
-              >
-                <span>{showPersonalDetails ? 'Hide personal & clinical details' : 'Personal & clinical details'}</span>
-                {showPersonalDetails ? (
-                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setMobileIdentityExpanded((v) => !v)}
+              aria-expanded={mobileIdentityExpanded}
+              aria-label="Toggle patient dossier details"
+              className="p-2 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)]"
+            >
+              {mobileIdentityExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
           </div>
 
-          {/* Right: Compact Overall Symptom Score (/ 24) */}
-          <div className="lg:border-l border-t lg:border-t-0 border-[var(--card-border)] pt-3 lg:pt-0 lg:pl-5 flex items-center justify-between lg:justify-end gap-4 shrink-0">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-[var(--text-primary)]">
-                  Overall Symptom Score
-                </span>
+          <div className={`${mobileIdentityExpanded ? 'block' : 'hidden'} lg:block p-5 sm:p-6 pb-16 space-y-5 relative z-10`}>
+            {/* Top Medallion + Subtle Contextual Menu */}
+            <div className="flex items-start justify-between">
+              <div className="w-16 h-16 rounded-full bg-[var(--surface-soft)] border border-[var(--card-border)] flex items-center justify-center text-[var(--primary)]">
+                <svg className="w-8 h-8" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M16 27V11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  <path d="M16 18C12 18 9 15 9 11C13 11 16 14 16 18Z" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.3" />
+                  <path d="M16 14C20 14 23 11 23 7C19 7 16 10 16 14Z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.3" />
+                </svg>
+              </div>
+
+              <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setShowScoreInfo((v) => !v)}
-                  aria-label="Explain overall symptom score"
-                  aria-expanded={showScoreInfo}
-                  title="Average daily sum of 6 canonical core symptoms (0–4 each, max 24) across complete check-ins."
-                  className="text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
+                  onClick={() => setShowIdentityMenu((v) => !v)}
+                  aria-label="Patient dossier actions"
+                  aria-expanded={showIdentityMenu}
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] transition-colors"
                 >
-                  <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                  <MoreVertical className="w-4 h-4" aria-hidden="true" />
                 </button>
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                Last {burdenPeriodDays} Days · {totalCheckins}/{burdenPeriodDays}d check-ins
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 tabular-nums">
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">
-                  {burdenScore !== null ? burdenScore.toFixed(1) : '—'}
-                </span>
-                <span className="text-xs font-medium text-[var(--text-muted)]">/ 24</span>
-              </div>
-              {burdenScore !== null && burdenTier ? (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                    burdenTier === 'High'
-                      ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                      : burdenTier === 'Moderate'
-                      ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
-                      : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                  }`}
-                >
-                  {burdenTier}
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-muted)]">
-                  Insufficient data
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {showScoreInfo && (
-          <p className="mt-3 text-[11px] text-[var(--text-secondary)] bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-lg px-3 py-2 leading-relaxed">
-            Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, max 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded.
-          </p>
-        )}
-
-        {showPersonalDetails && (
-          <div className="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
-            {patientAge != null && (
-              <span>
-                Age: <strong className="font-medium text-[var(--text-primary)]">{patientAge} years</strong>
-              </span>
-            )}
-            <span>
-              Transition stage: <strong className="font-medium text-[var(--primary)]">{strawStage}</strong>
-            </span>
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              MRN #{patientId.substring(0, 8).toUpperCase()}
-            </span>
-            <span>
-              Protocol:{' '}
-              <strong className="font-medium text-[var(--text-primary)]">
-                {activeMeds || 'No active medications recorded'}
-              </strong>
-            </span>
-            {patientDetails?.surgical_history?.amenorrhea_days != null && (
-              <span>
-                Amenorrhea:{' '}
-                <strong className="font-medium text-[var(--text-primary)]">
-                  {patientDetails.surgical_history.amenorrhea_days} days
-                </strong>
-              </span>
-            )}
-            {patientDetails?.linked_doctor_name && (
-              <span>
-                Clinician:{' '}
-                <strong className="font-medium text-[var(--text-primary)]">
-                  {sanitizeClinicalCopy(
-                    /^dr\.?\s/i.test(patientDetails.linked_doctor_name.trim())
-                      ? patientDetails.linked_doctor_name.trim()
-                      : `Dr. ${patientDetails.linked_doctor_name.trim()}`
-                  )}
-                </strong>
-              </span>
-            )}
-            {patientDetails?.bmi != null && (
-              <span>
-                BMI: <strong className="font-medium text-[var(--text-primary)]">{patientDetails.bmi} kg/m²</strong>
-              </span>
-            )}
-            <span>
-              Labs: <strong className="font-medium text-[var(--text-primary)]">{labCount}</strong>
-            </span>
-            <span>
-              Composite MRS:{' '}
-              <strong className="font-medium text-[var(--text-primary)]">
-                {compositeMrsScore != null ? `${compositeMrsScore} (${mrsLabel})` : 'Not scored'}
-              </strong>
-            </span>
-            {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
-              <span
-                className={`font-medium ${
-                  burdenDirection === 'improving'
-                    ? 'text-[var(--sage-text)]'
-                    : burdenDirection === 'worsening'
-                    ? 'text-[var(--blush-text)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {burdenDelta < 0
-                  ? `↓ ${Math.abs(burdenDelta)} pts vs prior`
-                  : burdenDelta > 0
-                  ? `↑ ${burdenDelta} pts vs prior`
-                  : 'Steady vs prior'}
-              </span>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 3. COMPACT, EXPANDABLE CLINICAL PRIORITY STRIP (Real Alerts Only)         */}
-      {/* ========================================================================= */}
-      <section
-        className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
-        data-purpose="clinical-attention-panel"
-      >
-        <div className="px-5 py-3 bg-[var(--surface-soft)] border-b border-[var(--card-border)] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-              Clinical Attention &amp; Priority Flags
-            </h2>
-          </div>
-          <span className="text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-            {sortedAlerts.length === 0
-              ? 'All clear'
-              : `${sortedAlerts.length} active · ${urgentAlertCount} urgent`}
-          </span>
-        </div>
-
-        {sortedAlerts.length === 0 ? (
-          <div className="px-5 py-3.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-            <span>No unreviewed clinical priority flags for this patient.</span>
-          </div>
-        ) : (
-          <div className="divide-y divide-[var(--card-border)]">
-            {sortedAlerts.map((al: any) => {
-              const sev = String(al.severity_level || 'review').toLowerCase();
-              const isUrgent = sev === 'emergency' || sev === 'urgent' || sev === 'high';
-              const isExpanded = Boolean(expandedFlagIds[al.id]);
-              const isAck = Boolean(acknowledgedAlerts[al.id] || al.is_acknowledged_by_doctor);
-              const cleanEvidence = sanitizeClinicalCopy(al.evidence_summary || al.description);
-              const cleanWorkup = sanitizeClinicalCopy(al.recommended_action);
-
-              return (
-                <div
-                  key={al.id}
-                  className={`px-5 py-3.5 border-l-[3px] ${
-                    isUrgent ? 'border-l-[var(--blush-strong)]' : 'border-l-[var(--butter-strong)]'
-                  }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isUrgent ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-                        {al.condition_name}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 ${
-                          isUrgent
-                            ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                            : 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
-                        }`}
-                      >
-                        {sev}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedFlagIds((prev) => ({ ...prev, [al.id]: !prev[al.id] }))
-                        }
-                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] inline-flex items-center gap-1"
-                      >
-                        <span>{isExpanded ? 'Hide' : 'Details'}</span>
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveProfileTab('differentials')}
-                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--surface-soft)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-primary)]"
-                      >
-                        Screening
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAcknowledgedAlerts((prev) => ({ ...prev, [al.id]: true }))
-                        }
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                          isAck
-                            ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                            : 'bg-[var(--primary)] text-[var(--text-on-accent)] hover:opacity-90'
-                        }`}
-                      >
-                        {isAck ? 'Acknowledged' : 'Acknowledge'}
-                      </button>
-                    </div>
+                {showIdentityMenu && (
+                  <div className="absolute right-0 mt-1 w-48 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-lg py-1.5 z-20 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowIdentityMenu(false);
+                        setActiveProfileTab('personal_info');
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] text-[var(--text-primary)] font-medium"
+                    >
+                      View Personal Information
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowIdentityMenu(false);
+                        setActiveProfileTab('feed');
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] text-[var(--text-primary)] font-medium"
+                    >
+                      Open Full Timeline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowIdentityMenu(false);
+                        onScheduleMeeting(patientId);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] text-[var(--primary)] font-medium"
+                    >
+                      Schedule Consultation
+                    </button>
                   </div>
+                )}
+              </div>
+            </div>
 
-                  {isExpanded && (cleanEvidence || cleanWorkup) && (
-                    <div className="mt-3 ml-4.5 p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2 text-xs">
-                      {cleanEvidence && (
-                        <p className="text-[var(--text-secondary)] leading-relaxed">{cleanEvidence}</p>
-                      )}
-                      {cleanWorkup && (
-                        <p className="text-[var(--text-primary)] leading-relaxed">
-                          <strong className="font-semibold text-[var(--primary)]">Recommended Workup: </strong>
-                          {cleanWorkup}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 4. REFINED PROFILE NAVIGATION (role="tablist")                            */}
-      {/* ========================================================================= */}
-      <nav
-        className="border-b border-[var(--card-border)] overflow-x-auto custom-scrollbar"
-        aria-label="Patient clinical sections"
-        data-purpose="clinical-module-tabs"
-      >
-        <div
-          className="flex items-center gap-6 text-xs font-semibold whitespace-nowrap min-w-max"
-          role="tablist"
-        >
-          {[
-            { id: 'feed', label: 'Timeline', icon: FileText, count: timelineEvents.filter((e) => e.type !== 'alert').length },
-            { id: 'charts', label: 'Trends', icon: Activity },
-            { id: 'differentials', label: 'Screening', icon: ShieldAlert, count: diffData?.screenings?.length },
-            { id: 'labs', label: 'Labs', icon: FlaskConical, count: labCount },
-            { id: 'notes', label: 'SOAP Notes', icon: PenTool, count: clinicalNotes.length },
-            { id: 'messages', label: 'Messages', icon: MessageSquare },
-          ].map((tab: any) => {
-            const Icon = tab.icon;
-            const isActive = activeProfileTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveProfileTab(tab.id)}
-                className={`inline-flex items-center gap-2 py-3 border-b-2 motion-safe:transition-colors ${
-                  isActive
-                    ? 'border-[var(--primary)] text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--card-border)]'
-                }`}
-              >
-                <Icon className={`w-4 h-4 stroke-[1.8] ${isActive ? 'text-[var(--primary)]' : ''}`} aria-hidden="true" />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={`text-[11px] font-medium tabular-nums ${
-                      isActive ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
-                    ({tab.count})
+            {/* Editorial Patient Name, Age & Stage */}
+            <div className="space-y-2">
+              <h1 className="hidden lg:block font-serif text-[27px] xl:text-[29px] font-normal text-[var(--text-primary)] tracking-[-0.015em] leading-[1.15]">
+                {patientName}
+              </h1>
+              <div className="hidden lg:block text-[13px] font-medium text-[var(--text-secondary)]">
+                {patientAge != null ? `${patientAge} yrs` : 'Age not recorded'}
+              </div>
+              <div className="hidden lg:flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--sage-fill)] text-[var(--sage-text)]">
+                  {strawStage}
+                </span>
+                {hasCritical && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--blush-fill)] text-[var(--blush-text)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" aria-hidden="true" />
+                    Priority
                   </span>
                 )}
-              </button>
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--card-border)] pt-4 space-y-4">
+              <div className="flex items-start gap-2.5">
+                <FileText className="w-4 h-4 text-[var(--text-muted)] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">MRN</div>
+                  <div className="text-[13px] font-mono text-[var(--text-primary)] mt-0.5">
+                    #{patientId.substring(0, 8).toUpperCase()}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Pill className="w-4 h-4 text-[var(--text-muted)] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">Protocol</div>
+                  <div className="text-[13px] text-[var(--text-primary)] leading-snug mt-0.5">
+                    {activeMeds || 'No active medications recorded'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Calendar className="w-4 h-4 text-[var(--text-muted)] mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">Amenorrhea</div>
+                  <div className="text-[13px] text-[var(--text-primary)] tabular-nums mt-0.5">
+                    {patientDetails?.surgical_history?.amenorrhea_days != null
+                      ? `${patientDetails.surgical_history.amenorrhea_days} days`
+                      : 'Not recorded'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Subtle Botanical Wash at Bottom of Left Panel */}
+          <div
+            className="hidden lg:block absolute inset-x-0 bottom-0 h-24 pointer-events-none opacity-45"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(180deg, transparent 0%, var(--sage-fill) 100%)',
+            }}
+          />
+        </aside>
+
+        {/* RIGHT: Clinical Navigation + Active Workspace */}
+        <div className="lg:col-span-9 space-y-5 min-w-0">
+          {/* 8-Tab Clinical Navigation (Exact Order, Personal Information Final) */}
+          <nav
+            className="overflow-x-auto custom-scrollbar pb-1"
+            aria-label="Patient clinical sections"
+            data-purpose="clinical-module-tabs"
+          >
+            <div
+              className="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap min-w-max"
+              role="tablist"
+            >
+              {[
+                { id: 'overview', label: 'Overview', icon: LayoutGrid },
+                { id: 'feed', label: 'Timeline', icon: FileText },
+                { id: 'charts', label: 'Trends', icon: Activity },
+                { id: 'differentials', label: 'Screening', icon: ShieldAlert },
+                { id: 'labs', label: 'Labs', icon: FlaskConical },
+                { id: 'notes', label: 'SOAP Notes', icon: PenTool },
+                { id: 'messages', label: 'Messages', icon: MessageSquare },
+                { id: 'personal_info', label: 'Personal Information', icon: User },
+              ].map((tab: any) => {
+                const Icon = tab.icon;
+                const isActive = activeProfileTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      if (tab.id === 'feed') setIsFullTimelineExpanded(true);
+                      setActiveProfileTab(tab.id);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full motion-safe:transition-colors ${
+                      isActive
+                        ? 'bg-[var(--sage-fill)] text-[var(--text-primary)] font-semibold'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)]'
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'}`} aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* OVERVIEW TAB: Centre Clinical Attention + Right Latest Symptom Updates */}
+          {activeProfileTab === 'overview' && (() => {
+            const nonAlertTimeline = timelineEvents.filter((e) => e.type !== 'alert');
+            const latestTwoCheckins = timelineEvents.filter((e) => e.type === 'checkin').slice(0, 2);
+
+            return (
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                {/* CENTRE: Clinical Attention & Priority Flags */}
+                <section
+                  className="xl:col-span-7 bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
+                  style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
+                  data-purpose="clinical-attention-panel"
+                >
+                  <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+                      <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)] leading-snug">
+                        Clinical Attention &amp; Priority Flags
+                      </h2>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-soft)] border border-[var(--card-border)] text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                      {sortedAlerts.length === 0
+                        ? 'All clear'
+                        : `${sortedAlerts.length} active · ${urgentAlertCount} urgent`}
+                    </span>
+                  </div>
+
+                  {sortedAlerts.length === 0 ? (
+                    <div className="px-5 py-5 flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                      <span>No unreviewed clinical priority flags for this patient.</span>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--card-border)]">
+                      {sortedAlerts.map((al: any) => {
+                        const sev = String(al.severity_level || 'review').toLowerCase();
+                        const isUrgent = sev === 'emergency' || sev === 'urgent' || sev === 'high';
+                        const isExpanded = Boolean(expandedFlagIds[al.id]);
+                        const isAck = Boolean(acknowledgedAlerts[al.id] || al.is_acknowledged_by_doctor);
+                        const cleanEvidence = sanitizeClinicalCopy(al.evidence_summary || al.description);
+                        const cleanWorkup = sanitizeClinicalCopy(al.recommended_action);
+
+                        return (
+                          <div
+                            key={al.id}
+                            className={`px-5 py-4 border-l-[3px] ${
+                              isUrgent ? 'border-l-[var(--blush-strong)]' : 'border-l-[var(--butter-strong)]'
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-2 h-2 rounded-full shrink-0 mt-1.5 sm:mt-0 ${
+                                    isUrgent ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span className="text-[14px] font-medium text-[var(--text-primary)] leading-snug">
+                                  {al.condition_name}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase shrink-0 ${
+                                    isUrgent
+                                      ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                                      : 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                                  }`}
+                                >
+                                  {sev}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedFlagIds((prev) => ({ ...prev, [al.id]: !prev[al.id] }))
+                                  }
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] inline-flex items-center gap-1"
+                                >
+                                  <span>{isExpanded ? 'Hide' : 'Details'}</span>
+                                  {isExpanded ? (
+                                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                  )}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveProfileTab('differentials')}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--surface-soft)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-primary)]"
+                                >
+                                  Screening
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAcknowledgedAlerts((prev) => ({ ...prev, [al.id]: true }))
+                                  }
+                                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
+                                    isAck
+                                      ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                                      : 'bg-[var(--primary)] text-[var(--text-on-accent)] hover:opacity-90'
+                                  }`}
+                                >
+                                  {isAck ? 'Acknowledged' : 'Acknowledge'}
+                                </button>
+                              </div>
+                            </div>
+
+                            {isExpanded && (cleanEvidence || cleanWorkup) && (
+                              <div className="mt-3 p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2 text-[13px]">
+                                {cleanEvidence && (
+                                  <p className="text-[var(--text-secondary)] leading-relaxed">{cleanEvidence}</p>
+                                )}
+                                {cleanWorkup && (
+                                  <p className="text-[var(--text-primary)] leading-relaxed">
+                                    <strong className="font-semibold text-[var(--primary)]">Recommended Workup: </strong>
+                                    {cleanWorkup}
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* RIGHT: Latest Symptom Updates (2 Most Recent Check-Ins) */}
+                <section
+                  className="xl:col-span-5 bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
+                  style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
+                  data-purpose="latest-symptom-updates"
+                >
+                  <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+                    <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)] leading-snug">
+                      Latest Symptom Updates
+                    </h2>
+                  </div>
+
+                  {latestTwoCheckins.length === 0 ? (
+                    <div className="px-5 py-6 text-[13px] text-[var(--text-secondary)]">
+                      No daily symptom check-ins recorded yet.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--card-border)]">
+                      {latestTwoCheckins.map((event) => {
+                        const isExpanded = Boolean(expandedOverviewCheckins[event.id]);
+                        const symptomsList: any[] = event.symptoms || [];
+                        const activeSymptoms = symptomsList.filter((s: any) => (s.intensity ?? 0) > 0);
+                        const defaultSymptoms = (activeSymptoms.length > 0 ? activeSymptoms : symptomsList).slice(0, 3);
+                        const visibleSymptoms = isExpanded ? symptomsList : defaultSymptoms;
+                        const hiddenCount = Math.max(0, symptomsList.length - defaultSymptoms.length);
+                        const hasNotes = Boolean(event.patient_notes?.length);
+
+                        return (
+                          <div key={event.id} className="px-5 py-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[13px] font-medium text-[var(--text-primary)] tabular-nums">
+                                {event.date}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                {event.max_severity != null && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                                      event.max_severity >= 3
+                                        ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                                        : event.max_severity >= 2
+                                        ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                                        : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                                    }`}
+                                  >
+                                    Peak {event.max_severity}/4
+                                  </span>
+                                )}
+                                {(hiddenCount > 0 || hasNotes) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedOverviewCheckins((prev) => ({
+                                        ...prev,
+                                        [event.id]: !prev[event.id],
+                                      }))
+                                    }
+                                    className="text-[11px] font-medium text-[var(--primary)] hover:underline"
+                                  >
+                                    {isExpanded ? 'Less' : `+${hiddenCount || 1}`}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {visibleSymptoms.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {visibleSymptoms.map((s: any) => (
+                                  <span
+                                    key={s.code}
+                                    className={`text-[12px] px-2.5 py-0.5 rounded-lg font-medium ${
+                                      s.intensity >= 3
+                                        ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                                        : s.intensity >= 2
+                                        ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                                        : s.intensity >= 1
+                                        ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)]'
+                                    }`}
+                                  >
+                                    {formatSymptomLabel(s.label, s.code)} · <strong className="tabular-nums">{s.intensity}</strong>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {isExpanded && hasNotes && (
+                              <div className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)] italic">
+                                {event.patient_notes.map((note: string, idx: number) => (
+                                  <p key={idx}>&ldquo;{note}&rdquo;</p>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {nonAlertTimeline.length > 0 && (
+                    <div className="px-5 py-3 bg-[var(--surface-soft)]/50 border-t border-[var(--card-border)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFullTimelineExpanded(true);
+                          setActiveProfileTab('feed');
+                        }}
+                        className="w-full py-1.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-soft)] hover:bg-[var(--sage-fill)] border border-[var(--card-border)] inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>View full timeline ({nonAlertTimeline.length} records)</span>
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </section>
+              </div>
             );
-          })}
-        </div>
-      </nav>
+          })()}
 
       {/* AI Clinical Summary Banner (if generated) */}
       {aiReport && (
@@ -1782,6 +1905,189 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           />
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* TAB 8: PERSONAL INFORMATION (Real Patient Record Fields, Progressive)     */}
+      {/* ========================================================================= */}
+      {activeProfileTab === 'personal_info' && (() => {
+        const sh = patientDetails?.surgical_history || {};
+        const knownReproductiveKeys = new Set(['amenorrhea_days', 'hysterectomy', 'oophorectomy']);
+        const extraSurgicalEntries = Object.entries(sh).filter(
+          ([k, v]) => !knownReproductiveKeys.has(k) && v !== null && v !== undefined && v !== ''
+        );
+
+        const formatBoolOrText = (val: any) => {
+          if (val === true) return 'Yes';
+          if (val === false) return 'No';
+          if (val === null || val === undefined || val === '') return 'Not recorded';
+          return String(val);
+        };
+
+        const sections = [
+          {
+            id: 'demographics',
+            title: 'Basic Identity & Demographics',
+            rows: [
+              { label: 'Full Name', value: patientDetails?.full_name || 'Not recorded' },
+              { label: 'Age', value: patientAge != null ? `${patientAge} years` : 'Not recorded' },
+              { label: 'Birth Year', value: patientDetails?.birth_year != null ? String(patientDetails.birth_year) : 'Not recorded' },
+              { label: 'Medical Record Number (MRN)', value: `#${patientId.substring(0, 8).toUpperCase()}` },
+              { label: 'Linked to Clinic', value: patientDetails?.linked_at || 'Not recorded' },
+            ],
+          },
+          {
+            id: 'contact',
+            title: 'Contact & Care Team',
+            rows: [
+              { label: 'Email Address', value: patientDetails?.email || 'Not recorded' },
+              {
+                label: 'Attending Clinician',
+                value: patientDetails?.linked_doctor_name
+                  ? sanitizeClinicalCopy(
+                      /^dr\.?\s/i.test(patientDetails.linked_doctor_name.trim())
+                        ? patientDetails.linked_doctor_name.trim()
+                        : `Dr. ${patientDetails.linked_doctor_name.trim()}`
+                    )
+                  : 'Not recorded',
+              },
+            ],
+          },
+          {
+            id: 'reproductive',
+            title: 'Menstrual & Reproductive History',
+            rows: [
+              { label: 'Menopausal Transition Stage', value: strawStage },
+              {
+                label: 'Amenorrhea Duration',
+                value: sh.amenorrhea_days != null ? `${sh.amenorrhea_days} days` : 'Not recorded',
+              },
+              { label: 'Hysterectomy', value: formatBoolOrText(sh.hysterectomy) },
+              { label: 'Oophorectomy', value: formatBoolOrText(sh.oophorectomy) },
+            ],
+          },
+          {
+            id: 'menopausal',
+            title: 'Menopausal & Symptom Baseline',
+            rows: [
+              {
+                label: `Overall Symptom Score (${burdenPeriodDays}d)`,
+                value:
+                  burdenScore != null
+                    ? `${burdenScore.toFixed(1)} / 24${burdenTier ? ` (${burdenTier})` : ''}`
+                    : 'Insufficient data',
+              },
+              {
+                label: 'Composite MRS Score',
+                value: compositeMrsScore != null ? `${compositeMrsScore} (${mrsLabel})` : 'Not scored',
+              },
+              {
+                label: 'Check-In Adherence',
+                value: `${totalCheckins} / ${burdenPeriodDays} days (${adherenceRate}%)`,
+              },
+              { label: 'Verified Lab Panels', value: String(labCount) },
+            ],
+          },
+          {
+            id: 'protocol',
+            title: 'Active Protocol & Medications',
+            rows: [
+              {
+                label: 'Current Medications',
+                value: activeMeds || 'No active medications recorded',
+              },
+            ],
+          },
+          {
+            id: 'medical',
+            title: 'Relevant Medical & Surgical History',
+            rows:
+              extraSurgicalEntries.length > 0
+                ? extraSurgicalEntries.map(([k, v]) => ({
+                    label: k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                    value: formatBoolOrText(v),
+                  }))
+                : [{ label: 'Additional History', value: 'Not recorded' }],
+          },
+        ];
+
+        return (
+          <div
+            className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] divide-y divide-[var(--card-border)] overflow-hidden"
+            style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
+            data-purpose="personal-information-tab"
+          >
+            <div className="px-5 py-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)]">
+                  Personal Information
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Patient demographics, reproductive baseline, and clinical record details.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const allOpen = sections.every((s) => expandedPersonalSections[s.id]);
+                  const nextState: Record<string, boolean> = {};
+                  sections.forEach((s) => {
+                    nextState[s.id] = !allOpen;
+                  });
+                  setExpandedPersonalSections(nextState);
+                }}
+                className="text-xs font-medium text-[var(--primary)] hover:underline shrink-0"
+              >
+                {sections.every((s) => expandedPersonalSections[s.id]) ? 'Collapse all' : 'Expand all'}
+              </button>
+            </div>
+
+            {sections.map((sec) => {
+              const isOpen = Boolean(expandedPersonalSections[sec.id]);
+              return (
+                <div key={sec.id}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedPersonalSections((prev) => ({
+                        ...prev,
+                        [sec.id]: !prev[sec.id],
+                      }))
+                    }
+                    aria-expanded={isOpen}
+                    className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-soft)]/50 transition-colors"
+                  >
+                    <span className="text-[14px] font-medium text-[var(--text-primary)]">
+                      {sec.title}
+                    </span>
+                    {isOpen ? (
+                      <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-5 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-[13px]">
+                      {sec.rows.map((row) => (
+                        <div key={row.label} className="space-y-0.5">
+                          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                            {row.label}
+                          </div>
+                          <div className="text-[13px] font-medium text-[var(--text-primary)] tabular-nums break-words">
+                            {row.value}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+        </div>
+      </div>
 
       {/* Telehealth Live Consultation Room Drawer / Modal */}
       {isTelehealthLiveOpen && (
