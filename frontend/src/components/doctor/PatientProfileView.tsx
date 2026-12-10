@@ -362,7 +362,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* 1. TOP ACTION BAR                                                         */}
       {/* ========================================================================= */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3" data-purpose="patient-top-actions">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center">
           <button
             type="button"
             onClick={onBack}
@@ -373,28 +373,6 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </span>
             <span>Patient Cohort</span>
           </button>
-          <span className="text-[var(--card-border)]">/</span>
-          {patientsList && patientsList.length > 1 && onSelectPatient ? (
-            <select
-              value={patientId}
-              onChange={(e) => onSelectPatient(e.target.value)}
-              aria-label="Switch active patient dossier"
-              className="h-8 text-xs font-semibold text-[var(--text-primary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
-            >
-              {patientsList.map((p) => {
-                const pid = p.patient_id || p.id;
-                return (
-                  <option key={pid} value={pid}>
-                    {p.full_name} (#{pid.substring(0, 8).toUpperCase()})
-                  </option>
-                );
-              })}
-            </select>
-          ) : (
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {patientName} (#{patientId.substring(0, 8).toUpperCase()})
-            </span>
-          )}
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -463,46 +441,14 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
-              {patientAge != null && (
-                <>
-                  <span>
-                    Age: <strong className="font-medium text-[var(--text-primary)]">{patientAge} years</strong>
-                  </span>
-                  <span className="text-[var(--card-border)]">·</span>
-                </>
-              )}
-              <span>
-                Transition stage: <strong className="font-medium text-[var(--primary)]">{strawStage}</strong>
-              </span>
-              <span className="text-[var(--card-border)]">·</span>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                MRN #{patientId.substring(0, 8).toUpperCase()}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] pt-0.5">
-              <span>
-                Protocol:{' '}
-                <strong className="font-medium text-[var(--text-primary)]">
-                  {activeMeds || 'No active medications recorded'}
-                </strong>
-              </span>
-              {patientDetails?.surgical_history?.amenorrhea_days != null && (
-                <span className="tabular-nums">
-                  Amenorrhea:{' '}
-                  <strong className="font-medium text-[var(--text-primary)]">
-                    {patientDetails.surgical_history.amenorrhea_days} days
-                  </strong>
-                </span>
-              )}
+            <div>
               <button
                 type="button"
                 onClick={() => setShowPersonalDetails((v) => !v)}
                 aria-expanded={showPersonalDetails}
                 className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
               >
-                <span>{showPersonalDetails ? 'Hide personal details' : 'Personal details'}</span>
+                <span>{showPersonalDetails ? 'Hide personal & clinical details' : 'Personal & clinical details'}</span>
                 {showPersonalDetails ? (
                   <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
@@ -570,7 +516,32 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
         )}
 
         {showPersonalDetails && (
-          <div className="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+          <div className="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            {patientAge != null && (
+              <span>
+                Age: <strong className="font-medium text-[var(--text-primary)]">{patientAge} years</strong>
+              </span>
+            )}
+            <span>
+              Transition stage: <strong className="font-medium text-[var(--primary)]">{strawStage}</strong>
+            </span>
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              MRN #{patientId.substring(0, 8).toUpperCase()}
+            </span>
+            <span>
+              Protocol:{' '}
+              <strong className="font-medium text-[var(--text-primary)]">
+                {activeMeds || 'No active medications recorded'}
+              </strong>
+            </span>
+            {patientDetails?.surgical_history?.amenorrhea_days != null && (
+              <span>
+                Amenorrhea:{' '}
+                <strong className="font-medium text-[var(--text-primary)]">
+                  {patientDetails.surgical_history.amenorrhea_days} days
+                </strong>
+              </span>
+            )}
             {patientDetails?.linked_doctor_name && (
               <span>
                 Clinician:{' '}
