@@ -1898,12 +1898,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 7: PATIENT CHAT                                                       */}
       {/* ========================================================================= */}
       {activeProfileTab === 'messages' && (
-        <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-sm">
-          <DoctorChatHub
-            patients={[patientDetails]}
-            defaultPatientId={patientId}
-          />
-        </div>
+        <DoctorChatHub
+          patients={[patientDetails]}
+          defaultPatientId={patientId}
+          compactEmbedded
+        />
       )}
 
       {/* ========================================================================= */}

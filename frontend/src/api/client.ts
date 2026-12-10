@@ -356,6 +356,40 @@ export const api = {
     apiRequest<any[]>(`/messages/${patientId ? `?patient_id=${patientId}` : ''}`),
   sendMessage: (data: { message_text: string; patient_id?: string }) =>
     apiRequest<any>('/messages/', { method: 'POST', body: JSON.stringify(data) }),
+  getMessageThreads: () =>
+    apiRequest<any[]>('/messages/threads'),
+  markMessagesRead: (patientId: string) =>
+    apiRequest<{ status: string; patient_id: string }>('/messages/read', {
+      method: 'POST',
+      body: JSON.stringify({ patient_id: patientId }),
+    }),
+  updateMessageThread: (
+    patientId: string,
+    payload: { is_pinned?: boolean; is_archived?: boolean; is_muted?: boolean; marked_unread?: boolean }
+  ) =>
+    apiRequest<any>(`/messages/threads/${patientId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  sendMessageWithAttachment: (patientId: string, messageText: string, file: File) => {
+    const form = new FormData();
+    form.append('patient_id', patientId);
+    form.append('message_text', messageText);
+    form.append('file', file);
+    return apiRequest<any>('/messages/upload', {
+      method: 'POST',
+      body: form,
+    });
+  },
+  fetchMessageAttachmentBlob: async (attachmentId: string): Promise<string> => {
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/messages/attachments/${attachmentId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to load attachment');
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  },
 
   // Clinical Decision Support & HRT Advisor
   evaluateHrtAdvisor: (data: any) =>

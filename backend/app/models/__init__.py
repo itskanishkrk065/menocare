@@ -475,6 +475,37 @@ class PatientDoctorMessage(Base):
 
     patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="messages")
     doctor: Mapped["DoctorProfile"] = relationship("DoctorProfile", back_populates="messages")
+    attachments: Mapped[List["MessageAttachment"]] = relationship("MessageAttachment", back_populates="message", cascade="all, delete-orphan")
+
+
+class MessageAttachment(Base):
+    __tablename__ = "message_attachments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    message_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_doctor_messages.id", ondelete="CASCADE"), index=True)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_path: Mapped[str] = mapped_column(String(512), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+    message: Mapped["PatientDoctorMessage"] = relationship("PatientDoctorMessage", back_populates="attachments")
+
+
+class DoctorConversationState(Base):
+    __tablename__ = "doctor_conversation_states"
+    __table_args__ = (
+        UniqueConstraint("doctor_id", "patient_id", name="uq_doctor_patient_conv_state"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    doctor_id: Mapped[str] = mapped_column(String(36), ForeignKey("doctor_profiles.id", ondelete="CASCADE"), index=True)
+    patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
+    is_pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_muted: Mapped[bool] = mapped_column(Boolean, default=False)
+    marked_unread: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
 
 # ---------------------------------------------------------------------------

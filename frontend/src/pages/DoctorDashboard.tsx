@@ -249,6 +249,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
               <DoctorChatHub
                 patients={patients}
                 defaultPatientId={patients.length > 0 ? (patients[0].patient_id || patients[0].id) : null}
+                onSelectPatient={(pid) => setSelectedPatientId(pid)}
               />
             )}
 
