@@ -690,7 +690,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                             }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                              <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
                                 <span
                                   className={`w-2 h-2 rounded-full shrink-0 mt-1.5 sm:mt-0 ${
                                     isUrgent ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'

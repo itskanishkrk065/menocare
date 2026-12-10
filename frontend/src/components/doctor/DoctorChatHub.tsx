@@ -675,9 +675,9 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
         <div className="p-4 pb-3 border-b border-[var(--card-border)] space-y-3 bg-[var(--card-bg)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">
+              <h1 className="font-serif text-[25px] sm:text-[26px] font-normal tracking-[-0.015em] text-[var(--text-primary)] leading-none">
                 Messages
-              </h2>
+              </h1>
               {totalUnreadCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary)] text-[var(--text-on-accent)] tabular-nums">
                   {totalUnreadCount}
