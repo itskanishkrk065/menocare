@@ -61,7 +61,7 @@ const PROFILE_TYPE = {
   pill: 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium',
 } as const;
 
-const TIMELINE_DEFAULT_LIMIT = 8;
+const TIMELINE_DEFAULT_LIMIT = 12;
 
 const SYMPTOM_CODE_LABELS: Record<string, string> = {
   VM_HF: 'Hot Flashes',
@@ -161,6 +161,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [expandedTimelineIds, setExpandedTimelineIds] = useState<Record<string, boolean>>({});
   const [expandedScreeningIds, setExpandedScreeningIds] = useState<Record<string, boolean>>({});
   const [showLabFiles, setShowLabFiles] = useState(false);
+  const [showPersonalDetails, setShowPersonalDetails] = useState(false);
+  const [isFullTimelineExpanded, setIsFullTimelineExpanded] = useState(false);
   const [timelineLimit, setTimelineLimit] = useState<number>(TIMELINE_DEFAULT_LIMIT);
 
   useEffect(() => {
@@ -177,6 +179,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
     setExpandedTimelineIds({});
     setExpandedScreeningIds({});
     setShowLabFiles(false);
+    setShowPersonalDetails(false);
+    setIsFullTimelineExpanded(false);
     setTimelineLimit(TIMELINE_DEFAULT_LIMIT);
     loadAllPatientData(windowDays);
   }, [patientId]);
@@ -437,83 +441,80 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. MINIMALIST CLINICAL PATIENT SUMMARY HEADER (No Nested Cards)           */}
+      {/* 2. COMPACT PATIENT IDENTITY & PROGRESSIVE PERSONAL DETAILS                */}
       {/* ========================================================================= */}
       <section
-        className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] p-5 sm:p-6"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] px-5 py-4"
+        style={{ boxShadow: '0 1px 2px rgba(60, 50, 30, 0.04)' }}
         data-purpose="patient-summary-hero"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          {/* Left: Patient Identity & Inline Baseline */}
-          <div className="lg:col-span-8 space-y-4 min-w-0">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] tracking-[-0.01em] leading-tight">
-                  {patientName}
-                </h1>
-                {hasCritical && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--blush-fill)] text-[var(--blush-text)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" aria-hidden="true" />
-                    Priority Review
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
-                {patientAge != null && <span className="font-medium text-[var(--text-primary)]">{patientAge} yrs</span>}
-                {patientAge != null && <span className="text-[var(--card-border)]">·</span>}
-                <span className="font-medium text-[var(--primary)]">{strawStage}</span>
-                <span className="text-[var(--card-border)]">·</span>
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                  MRN #{patientId.substring(0, 8).toUpperCase()}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Left: Compact Patient Identity */}
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-serif text-xl sm:text-2xl font-normal text-[var(--text-primary)] tracking-[-0.01em] leading-tight">
+                {patientName}
+              </h1>
+              {hasCritical && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--blush-fill)] text-[var(--blush-text)]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" aria-hidden="true" />
+                  Priority Review
                 </span>
-                {patientDetails?.linked_doctor_name && (
-                  <>
-                    <span className="text-[var(--card-border)]">·</span>
-                    <span>
-                      {sanitizeClinicalCopy(
-                        /^dr\.?\s/i.test(patientDetails.linked_doctor_name.trim())
-                          ? patientDetails.linked_doctor_name.trim()
-                          : `Dr. ${patientDetails.linked_doctor_name.trim()}`
-                      )}
-                    </span>
-                  </>
-                )}
-              </div>
+              )}
             </div>
 
-            {/* Clean Hairline Baseline Strip (No Nested Card) */}
-            <div className="pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
-              <div className="flex items-center gap-1.5">
-                <Pill className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-                <span className="text-[var(--text-secondary)]">Protocol:</span>
-                <span className="font-medium text-[var(--text-primary)]">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+              {patientAge != null && (
+                <>
+                  <span>
+                    Age: <strong className="font-medium text-[var(--text-primary)]">{patientAge} years</strong>
+                  </span>
+                  <span className="text-[var(--card-border)]">·</span>
+                </>
+              )}
+              <span>
+                Transition stage: <strong className="font-medium text-[var(--primary)]">{strawStage}</strong>
+              </span>
+              <span className="text-[var(--card-border)]">·</span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                MRN #{patientId.substring(0, 8).toUpperCase()}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)] pt-0.5">
+              <span>
+                Protocol:{' '}
+                <strong className="font-medium text-[var(--text-primary)]">
                   {activeMeds || 'No active medications recorded'}
-                </span>
-              </div>
+                </strong>
+              </span>
               {patientDetails?.surgical_history?.amenorrhea_days != null && (
-                <div className="flex items-center gap-1.5 tabular-nums">
-                  <span className="text-[var(--text-secondary)]">Amenorrhea:</span>
-                  <span className="font-semibold text-[var(--text-primary)]">
+                <span className="tabular-nums">
+                  Amenorrhea:{' '}
+                  <strong className="font-medium text-[var(--text-primary)]">
                     {patientDetails.surgical_history.amenorrhea_days} days
-                  </span>
-                </div>
+                  </strong>
+                </span>
               )}
-              {patientDetails?.bmi != null && (
-                <div className="flex items-center gap-1.5 tabular-nums">
-                  <span className="text-[var(--text-secondary)]">BMI:</span>
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    {patientDetails.bmi} kg/m²
-                  </span>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowPersonalDetails((v) => !v)}
+                aria-expanded={showPersonalDetails}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
+              >
+                <span>{showPersonalDetails ? 'Hide personal details' : 'Personal details'}</span>
+                {showPersonalDetails ? (
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
 
-          {/* Right: Prominent Overall Symptom Score (/ 24) + Quiet Summary */}
-          <div className="lg:col-span-4 lg:border-l border-t lg:border-t-0 border-[var(--card-border)] pt-4 lg:pt-0 lg:pl-6 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          {/* Right: Compact Overall Symptom Score (/ 24) */}
+          <div className="lg:border-l border-t lg:border-t-0 border-[var(--card-border)] pt-3 lg:pt-0 lg:pl-5 flex items-center justify-between lg:justify-end gap-4 shrink-0">
+            <div className="space-y-0.5">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
                   Overall Symptom Score
@@ -529,70 +530,92 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   <Info className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                Last {burdenPeriodDays} Days
-              </span>
+              <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                Last {burdenPeriodDays} Days · {totalCheckins}/{burdenPeriodDays}d check-ins
+              </div>
             </div>
 
-            {showScoreInfo && (
-              <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 leading-relaxed">
-                Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, max 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded.
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-4xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] leading-none">
+            <div className="flex items-center gap-2.5 tabular-nums">
+              <div className="flex items-baseline gap-1">
+                <span className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">
                   {burdenScore !== null ? burdenScore.toFixed(1) : '—'}
                 </span>
-                <span className="text-sm font-medium text-[var(--text-muted)]">/ 24</span>
+                <span className="text-xs font-medium text-[var(--text-muted)]">/ 24</span>
               </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {burdenScore !== null && burdenTier ? (
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                      burdenTier === 'High'
-                        ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                        : burdenTier === 'Moderate'
-                        ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
-                        : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                    }`}
-                  >
-                    {burdenTier}
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-muted)]">
-                    Insufficient data
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)] tabular-nums">
-              <span>
-                {totalCheckins}/{burdenPeriodDays}d check-ins · {labCount} labs
-              </span>
-              {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
+              {burdenScore !== null && burdenTier ? (
                 <span
-                  className={`font-semibold ${
-                    burdenDirection === 'improving'
-                      ? 'text-[var(--sage-text)]'
-                      : burdenDirection === 'worsening'
-                      ? 'text-[var(--blush-text)]'
-                      : 'text-[var(--text-secondary)]'
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    burdenTier === 'High'
+                      ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                      : burdenTier === 'Moderate'
+                      ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                      : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
                   }`}
                 >
-                  {burdenDelta < 0
-                    ? `↓ ${Math.abs(burdenDelta)} pts vs prior`
-                    : burdenDelta > 0
-                    ? `↑ ${burdenDelta} pts vs prior`
-                    : 'Steady vs prior'}
+                  {burdenTier}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-muted)]">
+                  Insufficient data
                 </span>
               )}
             </div>
           </div>
         </div>
+
+        {showScoreInfo && (
+          <p className="mt-3 text-[11px] text-[var(--text-secondary)] bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-lg px-3 py-2 leading-relaxed">
+            Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, max 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded.
+          </p>
+        )}
+
+        {showPersonalDetails && (
+          <div className="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            {patientDetails?.linked_doctor_name && (
+              <span>
+                Clinician:{' '}
+                <strong className="font-medium text-[var(--text-primary)]">
+                  {sanitizeClinicalCopy(
+                    /^dr\.?\s/i.test(patientDetails.linked_doctor_name.trim())
+                      ? patientDetails.linked_doctor_name.trim()
+                      : `Dr. ${patientDetails.linked_doctor_name.trim()}`
+                  )}
+                </strong>
+              </span>
+            )}
+            {patientDetails?.bmi != null && (
+              <span>
+                BMI: <strong className="font-medium text-[var(--text-primary)]">{patientDetails.bmi} kg/m²</strong>
+              </span>
+            )}
+            <span>
+              Labs: <strong className="font-medium text-[var(--text-primary)]">{labCount}</strong>
+            </span>
+            <span>
+              Composite MRS:{' '}
+              <strong className="font-medium text-[var(--text-primary)]">
+                {compositeMrsScore != null ? `${compositeMrsScore} (${mrsLabel})` : 'Not scored'}
+              </strong>
+            </span>
+            {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
+              <span
+                className={`font-medium ${
+                  burdenDirection === 'improving'
+                    ? 'text-[var(--sage-text)]'
+                    : burdenDirection === 'worsening'
+                    ? 'text-[var(--blush-text)]'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {burdenDelta < 0
+                  ? `↓ ${Math.abs(burdenDelta)} pts vs prior`
+                  : burdenDelta > 0
+                  ? `↑ ${burdenDelta} pts vs prior`
+                  : 'Steady vs prior'}
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ========================================================================= */}
@@ -734,11 +757,10 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           role="tablist"
         >
           {[
-            { id: 'feed', label: 'Timeline', icon: FileText, count: timelineEvents.length },
+            { id: 'feed', label: 'Timeline', icon: FileText, count: timelineEvents.filter((e) => e.type !== 'alert').length },
             { id: 'charts', label: 'Trends', icon: Activity },
             { id: 'differentials', label: 'Screening', icon: ShieldAlert, count: diffData?.screenings?.length },
             { id: 'labs', label: 'Labs', icon: FlaskConical, count: labCount },
-            { id: 'hrt_advisor', label: 'HRT Advisor', icon: Heart },
             { id: 'notes', label: 'SOAP Notes', icon: PenTool, count: clinicalNotes.length },
             { id: 'messages', label: 'Messages', icon: MessageSquare },
           ].map((tab: any) => {
@@ -826,63 +848,99 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 1: SOCIAL HEALTH TIMELINE FEED (Stitch data-purpose="timeline-feed")   */}
+      {/* TAB 1: SOCIAL HEALTH TIMELINE FEED (Latest 2 Check-Ins by Default)        */}
       {/* ========================================================================= */}
-      {activeProfileTab === 'feed' && (
-        <div className="space-y-4">
-          {/* Restrained Timeline Filter Strip */}
-          <section className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1" data-purpose="filter-and-post-bar">
-            {[
-              { id: 'all', label: `All (${timelineEvents.filter(e => e.type !== 'alert').length})` },
-              { id: 'checkin', label: `Check-Ins (${timelineEvents.filter(e => e.type === 'checkin').length})` },
-              { id: 'bleeding', label: `Bleeding (${timelineEvents.filter(e => e.type === 'bleeding').length})` },
-              { id: 'lab', label: `Labs (${timelineEvents.filter(e => e.type === 'lab').length})` },
-              { id: 'notes', label: `Notes (${timelineEvents.filter(e => e.type === 'doctor_note').length})` },
-              { id: 'alert', label: `Alerts (${timelineEvents.filter(e => e.type === 'alert').length})` },
-            ].map((btn) => (
+      {activeProfileTab === 'feed' && (() => {
+        const nonAlertTimeline = timelineEvents.filter((e) => e.type !== 'alert');
+        const latestTwoCheckins = timelineEvents.filter((e) => e.type === 'checkin').slice(0, 2);
+        const visibleEvents = isFullTimelineExpanded
+          ? filteredFeed.slice(0, timelineLimit)
+          : latestTwoCheckins;
+        const hiddenTimelineCount = Math.max(0, nonAlertTimeline.length - latestTwoCheckins.length);
+
+        return (
+        <div className="space-y-3.5">
+          {/* Filter Strip only shown when Full Timeline is expanded */}
+          {isFullTimelineExpanded && (
+            <section className="flex flex-wrap items-center justify-between gap-2 pb-1" data-purpose="filter-and-post-bar">
+              <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
+                {[
+                  { id: 'all', label: `All (${nonAlertTimeline.length})` },
+                  { id: 'checkin', label: `Check-Ins (${timelineEvents.filter((e) => e.type === 'checkin').length})` },
+                  { id: 'bleeding', label: `Bleeding (${timelineEvents.filter((e) => e.type === 'bleeding').length})` },
+                  { id: 'lab', label: `Labs (${timelineEvents.filter((e) => e.type === 'lab').length})` },
+                  { id: 'notes', label: `Notes (${timelineEvents.filter((e) => e.type === 'doctor_note').length})` },
+                ].map((btn) => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => {
+                      setFeedFilter(btn.id);
+                      setTimelineLimit(TIMELINE_DEFAULT_LIMIT);
+                    }}
+                    className={`h-8 px-3 rounded-xl text-xs font-medium whitespace-nowrap tabular-nums motion-safe:transition-colors ${
+                      feedFilter === btn.id
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
+                        : 'bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
               <button
-                key={btn.id}
                 type="button"
                 onClick={() => {
-                  setFeedFilter(btn.id);
+                  setIsFullTimelineExpanded(false);
+                  setFeedFilter('all');
                   setTimelineLimit(TIMELINE_DEFAULT_LIMIT);
                 }}
-                className={`h-8 px-3 rounded-xl text-xs font-medium whitespace-nowrap tabular-nums motion-safe:transition-colors ${
-                  feedFilter === btn.id
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
-                    : 'bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
-                }`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                {btn.label}
+                <span>Show latest 2 check-ins</span>
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-            ))}
-          </section>
+            </section>
+          )}
 
           {/* Unified Hairline-Divided Clinical Timeline Ledger */}
           <section
-            className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] divide-y divide-[var(--card-border)] overflow-hidden"
-            style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+            className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] divide-y divide-[var(--card-border)] overflow-hidden"
+            style={{ boxShadow: '0 1px 2px rgba(60, 50, 30, 0.04)' }}
             data-purpose="timeline-populated-feed"
           >
-            {filteredFeed.length === 0 ? (
-              <div className="p-12 text-center flex flex-col items-center justify-center">
-                <FileText className="w-7 h-7 text-[var(--text-muted)] mb-2.5" aria-hidden="true" />
+            {visibleEvents.length === 0 ? (
+              <div className="p-10 text-center flex flex-col items-center justify-center">
+                <FileText className="w-6 h-6 text-[var(--text-muted)] mb-2" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
-                  No health activity events recorded in this category
+                  {isFullTimelineExpanded
+                    ? 'No health activity events recorded in this category'
+                    : 'No daily symptom check-ins recorded in this window'}
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] max-w-sm mb-4 leading-relaxed">
                   Patient check-ins, bleeding logs, and verified lab findings will appear chronologically here.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => handleWindowChange(90)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-soft)] hover:border-[var(--primary)] border border-[var(--card-border)]"
-                >
-                  Expand to 90-Day History
-                </button>
+                <div className="flex items-center gap-2">
+                  {!isFullTimelineExpanded && nonAlertTimeline.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsFullTimelineExpanded(true)}
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--primary)] bg-[var(--surface-soft)] border border-[var(--card-border)] hover:border-[var(--primary)]"
+                    >
+                      View full timeline ({nonAlertTimeline.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleWindowChange(90)}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-soft)] hover:border-[var(--primary)] border border-[var(--card-border)]"
+                  >
+                    Expand to 90-Day History
+                  </button>
+                </div>
               </div>
             ) : (
-              filteredFeed.slice(0, timelineLimit).map((event) => {
+              visibleEvents.map((event) => {
                 const isExpanded = Boolean(expandedTimelineIds[event.id]);
 
                 // 1. Clinical Alert Row
@@ -1159,7 +1217,23 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               })
             )}
 
-            {filteredFeed.length > timelineLimit && (
+            {!isFullTimelineExpanded && hiddenTimelineCount > 0 && (
+              <div className="px-4 sm:px-6 py-3 bg-[var(--surface-soft)]/40 flex items-center justify-between text-xs">
+                <span className={PROFILE_TYPE.meta}>
+                  Showing latest {visibleEvents.length} daily symptom check-in{visibleEvents.length === 1 ? '' : 's'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsFullTimelineExpanded(true)}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--primary)] hover:underline"
+                >
+                  <span>View full timeline ({nonAlertTimeline.length} records)</span>
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            {isFullTimelineExpanded && filteredFeed.length > timelineLimit && (
               <div className="px-4 sm:px-6 py-3 bg-[var(--surface-soft)]/50 flex items-center justify-between text-xs">
                 <span className={PROFILE_TYPE.meta}>
                   Showing {Math.min(timelineLimit, filteredFeed.length)} of {filteredFeed.length} events
@@ -1175,7 +1249,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             )}
           </section>
         </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 2: CLINICAL TRENDS STUDIO (Score History, Trajectory & Distribution)  */}
@@ -1443,7 +1518,12 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div className="min-w-0">
                         <span className={PROFILE_TYPE.rowTitle}>{cond.condition_name}</span>
-                        <span className={`${PROFILE_TYPE.meta} block mt-0.5`}>{cond.category}</span>
+                        <span className={`${PROFILE_TYPE.meta} block mt-0.5`}>
+                          {cond.category}
+                          {(cond.evaluated_at || cond.recorded_at || cond.date || diffData?.evaluated_at) && (
+                            <> · {String(cond.evaluated_at || cond.recorded_at || cond.date || diffData?.evaluated_at).slice(0, 10)}</>
+                          )}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
