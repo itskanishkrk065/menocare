@@ -15,6 +15,8 @@ import {
   Plus,
   ShieldAlert,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   TrendingUp,
   Clock,
   Heart,
@@ -68,6 +70,20 @@ function formatSymptomLabel(rawLabel?: string, rawCode?: string): string {
   return label;
 }
 
+function formatStageLabel(stage?: string | null): string {
+  if (!stage) return 'Unspecified stage';
+  return stage.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function sanitizeClinicalCopy(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\(\s*\d{1,3}(?:\.\d+)?%\s*confidence\s*\)\s*:?\s*/gi, '')
+    .replace(/\bDr\.\s+Dr\.\s+/gi, 'Dr. ')
+    .replace(/\.{2,}/g, '.')
+    .trim();
+}
+
 export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   patientId,
   patientsList,
@@ -101,8 +117,10 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [plan, setPlan] = useState('');
   const [isSavingNote, setIsSavingNote] = useState(false);
 
-  // Clinical Attention Alert Acknowledged State
+  // Clinical Attention Alert Acknowledged State & Progressive Disclosure
   const [acknowledgedAlerts, setAcknowledgedAlerts] = useState<Record<string, boolean>>({});
+  const [expandedFlagIds, setExpandedFlagIds] = useState<Record<string, boolean>>({});
+  const [expandedTimelineIds, setExpandedTimelineIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     // BUG-007 Fix: Reset all transient patient-specific states to prevent data leaks across patient switches
@@ -114,6 +132,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
     setPlan('');
     setFeedFilter('all');
     setAcknowledgedAlerts({});
+    setExpandedFlagIds({});
+    setExpandedTimelineIds({});
     loadAllPatientData(windowDays);
   }, [patientId]);
 
@@ -219,57 +239,78 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   }
 
   const patientName = patientDetails?.full_name || 'Patient';
-  const patientAge = patientDetails?.age || 48;
-  const strawStage = patientDetails?.straw_stage || 'Late Perimenopause (STRAW -1)';
-  const alertsList = patientDetails?.alerts || [];
-  const hasCritical = patientDetails?.has_high_priority_alerts;
-  const initials = patientName
-    .split(' ')
-    .map((n: string) => n[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase();
+  const patientAge = patientDetails?.age;
+  const strawStage = formatStageLabel(patientDetails?.straw_stage);
+  const alertsList: any[] = patientDetails?.alerts || [];
+  const hasCritical = Boolean(patientDetails?.has_high_priority_alerts);
 
-  const totalCheckins = chartsData?.total_recorded_days || timelineEvents.filter(e => e.type === 'checkin').length || 28;
-  const adherenceRate = chartsData?.adherence_rate_pct || 94;
-  const compositeMrsScore = patientDetails?.composite_mrs_score || 14;
+  const totalCheckins =
+    chartsData?.total_recorded_days ??
+    timelineEvents.filter((e) => e.type === 'checkin').length;
+  const adherenceRate =
+    chartsData?.adherence_rate_pct ??
+    Math.min(100, Math.round((totalCheckins / Math.max(1, windowDays)) * 100));
+  const compositeMrsScore = patientDetails?.composite_mrs_score;
+  const mrsLabel =
+    compositeMrsScore == null
+      ? 'Not scored'
+      : compositeMrsScore >= 17
+      ? 'Severe'
+      : compositeMrsScore >= 9
+      ? 'Moderate'
+      : 'Mild';
+  const labCount =
+    Object.keys(diffData?.verified_labs_used || {}).length || labReports.length;
+  const urgentAlertCount = alertsList.filter((a: any) =>
+    ['emergency', 'urgent', 'high'].includes(String(a.severity_level || '').toLowerCase())
+  ).length;
+  const sortedAlerts = [...alertsList].sort((a, b) => {
+    const rank = (s?: string) => {
+      const v = String(s || '').toLowerCase();
+      if (v === 'emergency') return 3;
+      if (v === 'urgent' || v === 'high') return 2;
+      return 1;
+    };
+    return rank(b.severity_level) - rank(a.severity_level);
+  });
+  const activeMeds = Array.isArray(patientDetails?.current_medications)
+    ? patientDetails.current_medications.filter(Boolean).join(', ')
+    : patientDetails?.current_medications || '';
 
   return (
-    <div className="space-y-6 font-sans text-[var(--text-primary)] pb-16">
+    <div className="space-y-5 font-sans text-[var(--text-primary)] pb-16">
       {/* ========================================================================= */}
-      {/* 1. TOP ACTION BAR (Stitch data-purpose="patient-top-actions")              */}
+      {/* 1. TOP ACTION BAR                                                         */}
       {/* ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-2" data-purpose="patient-top-actions">
-        {/* Breadcrumb Navigation & Quick Patient Switcher */}
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3" data-purpose="patient-top-actions">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
+            type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] group transition-colors"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] group motion-safe:transition-colors"
           >
-            <span className="w-7 h-7 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)] shadow-xs transition-colors">
-              <ArrowLeft className="w-3.5 h-3.5 transform group-hover:-translate-x-0.5 transition-transform" />
+            <span className="w-7 h-7 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] group-hover:bg-[var(--surface-soft)]">
+              <ArrowLeft className="w-3.5 h-3.5" />
             </span>
-            <span className="font-medium text-[13px] text-[var(--text-secondary)]">Patient Cohort Directory</span>
+            <span>Patient Cohort</span>
           </button>
           <span className="text-[var(--card-border)]">/</span>
           {patientsList && patientsList.length > 1 && onSelectPatient ? (
-            <div className="relative">
-              <select
-                value={patientId}
-                onChange={(e) => onSelectPatient(e.target.value)}
-                className="text-xs font-semibold text-[var(--text-primary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--primary)] cursor-pointer"
-                title="Switch active patient dossier"
-              >
-                {patientsList.map((p) => {
-                  const pid = p.patient_id || p.id;
-                  return (
-                    <option key={pid} value={pid}>
-                      {p.full_name} (#{pid.substring(0, 8).toUpperCase()})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
+            <select
+              value={patientId}
+              onChange={(e) => onSelectPatient(e.target.value)}
+              aria-label="Switch active patient dossier"
+              className="h-8 text-xs font-semibold text-[var(--text-primary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40 cursor-pointer"
+            >
+              {patientsList.map((p) => {
+                const pid = p.patient_id || p.id;
+                return (
+                  <option key={pid} value={pid}>
+                    {p.full_name} (#{pid.substring(0, 8).toUpperCase()})
+                  </option>
+                );
+              })}
+            </select>
           ) : (
             <span className="text-xs font-medium text-[var(--text-muted)]">
               {patientName} (#{patientId.substring(0, 8).toUpperCase()})
@@ -277,252 +318,328 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           )}
         </div>
 
-        {/* Action Buttons */}
         <div className="flex items-center flex-wrap gap-2">
           <button
+            type="button"
             onClick={() => setIsTelehealthLiveOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary)] text-white text-xs font-semibold shadow-xs transition-all active:scale-[0.98]"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-xs font-semibold motion-safe:transition-opacity"
           >
-            <Video className="w-3.5 h-3.5" />
-            Launch Telehealth Room
+            <Video className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Launch Telehealth</span>
           </button>
 
           <button
+            type="button"
             onClick={handleGenerateSummary}
             disabled={isGeneratingAi}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors disabled:opacity-50"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#53634D]" />
-            {isGeneratingAi ? 'Synthesizing...' : 'AI Clinical Summary'}
+            <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+            <span>{isGeneratingAi ? 'Synthesizing…' : 'AI Summary'}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleDownloadPdf}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold shadow-xs transition-all"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-            Certified Passport PDF
+            <Download className="w-3.5 h-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
+            <span>Passport PDF</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               setActiveProfileTab('notes');
               setIsAddingNote(true);
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[var(--text-primary)] hover:bg-[var(--text-primary)] text-[var(--surface-soft)] text-xs font-semibold shadow-xs transition-all"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl bg-[var(--surface-soft)] hover:border-[var(--primary)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold motion-safe:transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" />
-            Post Clinical Note
+            <Plus className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+            <span>Post Note</span>
           </button>
         </div>
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. HERO PATIENT PROFILE BANNER (Stitch data-purpose="patient-summary-hero")*/}
+      {/* 2. ASYMMETRIC EDITORIAL PATIENT IDENTITY HEADER                           */}
       {/* ========================================================================= */}
-      <section className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-6 sm:p-7 relative transition-all space-y-5" data-purpose="patient-summary-hero">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="flex items-start sm:items-center gap-4 sm:gap-5">
-            {/* Initials Avatar with Telemetry Active Indicator */}
-            <div className="relative shrink-0">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-soft-border)] flex items-center justify-center text-[var(--accent-dark)] text-xl sm:text-2xl font-serif font-bold tracking-tight shadow-sm">
-                {initials}
-              </div>
-              <span
-                className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white ring-1 ring-[var(--accent-soft-border)]"
-                title="Telemetry Live & Connected"
-              />
-            </div>
-
-            {/* Identity & Context Badges */}
+      <section
+        className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] p-5 sm:p-6"
+        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        data-purpose="patient-summary-hero"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          {/* Left: Patient Identity & Clinical Context */}
+          <div className="lg:col-span-7 space-y-3.5 min-w-0">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
+                <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] tracking-[-0.01em] leading-tight">
                   {patientName}
                 </h1>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-[var(--surface-soft)] text-[var(--text-secondary)] border border-[var(--card-border)]">
+                {hasCritical && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--blush-fill)] text-[var(--blush-text)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" aria-hidden="true" />
+                    Priority Review
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--text-secondary)]">
+                {patientAge != null && <span className="font-medium text-[var(--text-primary)]">{patientAge} yrs</span>}
+                {patientAge != null && <span className="text-[var(--card-border)]">·</span>}
+                <span className="font-medium text-[var(--primary)]">{strawStage}</span>
+                <span className="text-[var(--card-border)]">·</span>
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
                   MRN #{patientId.substring(0, 8).toUpperCase()}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--surface-hover)] text-[var(--text-secondary)] border border-[var(--card-border)]">
-                  Age {patientAge}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-soft-border)]">
-                  {strawStage}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-soft)] text-[var(--primary)] border border-[var(--accent-soft-border)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#4A7C59]" />
-                  Under Evaluation · Active HRT Titration
-                </span>
+                {patientDetails?.linked_doctor_name && (
+                  <>
+                    <span className="text-[var(--card-border)]">·</span>
+                    <span>
+                      {sanitizeClinicalCopy(
+                        /^dr\.?\s/i.test(patientDetails.linked_doctor_name.trim())
+                          ? patientDetails.linked_doctor_name.trim()
+                          : `Dr. ${patientDetails.linked_doctor_name.trim()}`
+                      )}
+                    </span>
+                  </>
+                )}
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-                <span>BMI: <strong className="text-[var(--text-primary)] font-medium">{patientDetails?.bmi || '24.2'} kg/m²</strong></span>
-                <span className="text-[var(--card-border)]">•</span>
-                <span>Attending Clinicians: <strong className="text-[var(--text-primary)] font-medium">{patientDetails?.linked_doctor_name || 'Dr. Elena Vance'}</strong></span>
-                <span className="text-[var(--card-border)]">•</span>
-                <span>Intake Sync: <span className="text-[var(--primary)] font-medium">Continuous Telemetry Live</span></span>
+            {/* Tactile Baseline & Protocol Strip */}
+            <div className="rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] px-3.5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5">
+                <Pill className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                <span className="text-[var(--text-secondary)]">Protocol:</span>
+                <span className="font-medium text-[var(--text-primary)]">
+                  {activeMeds || 'No active medications recorded'}
+                </span>
               </div>
+              {patientDetails?.surgical_history?.amenorrhea_days != null && (
+                <div className="flex items-center gap-1.5 tabular-nums">
+                  <span className="text-[var(--text-secondary)]">Amenorrhea:</span>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {patientDetails.surgical_history.amenorrhea_days} days
+                  </span>
+                </div>
+              )}
+              {patientDetails?.bmi != null && (
+                <div className="flex items-center gap-1.5 tabular-nums">
+                  <span className="text-[var(--text-secondary)]">BMI:</span>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {patientDetails.bmi} kg/m²
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 4 Telemetry Metrics Grid (Stitch Padded Box) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] shrink-0">
-            <div className="text-left sm:text-center px-3 py-1.5">
-              <span className="block text-[10px] tracking-wider font-semibold text-[var(--text-muted)] uppercase">30d Check-Ins</span>
-              <div className="flex items-baseline sm:justify-center gap-1 mt-0.5">
-                <span className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{totalCheckins}</span>
-                <span className="text-xs text-[var(--text-muted)]">/30d</span>
-              </div>
-              <span className="text-[10px] text-[#4A7C59] font-medium">{adherenceRate}% Adherence</span>
-            </div>
-
-            <div className="text-left sm:text-center px-3 py-1.5 sm:border-l border-[var(--card-border)]">
-              <span className="block text-[10px] tracking-wider font-semibold text-[var(--text-muted)] uppercase">VMS Flare Index</span>
-              <div className="flex items-baseline sm:justify-center gap-1 mt-0.5">
-                <span className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">3.8</span>
-                <span className="text-[11px] text-[var(--text-muted)]">/day</span>
-              </div>
-              <span className="text-[10px] text-[#4A7C59] font-medium">-28% vs baseline</span>
-            </div>
-
-            <div className="text-left sm:text-center px-3 py-1.5 border-t sm:border-t-0 sm:border-l border-[var(--card-border)]">
-              <span className="block text-[10px] tracking-wider font-semibold text-[var(--text-muted)] uppercase">Composite MRS</span>
-              <div className="flex items-baseline sm:justify-center gap-1 mt-0.5">
-                <span className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{compositeMrsScore}</span>
-                <span className="text-[11px] text-[var(--text-muted)]">/ 44</span>
-              </div>
-              <span className="text-[10px] text-[var(--text-muted)] font-medium">Moderate Impact</span>
-            </div>
-
-            <div className="text-left sm:text-center px-3 py-1.5 border-t sm:border-t-0 sm:border-l border-[var(--card-border)]">
-              <span className="block text-[10px] tracking-wider font-semibold text-[var(--text-muted)] uppercase">Last Telemetry</span>
-              <div className="flex items-baseline sm:justify-center gap-1 mt-0.5">
-                <span className="text-sm sm:text-base font-bold text-[var(--primary)]">Today</span>
-              </div>
-              <span className="text-[10px] text-[var(--text-muted)] font-medium">Continuous Sync</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Baseline & Alerts Strip */}
-        <div className="pt-3.5 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span className="text-[var(--text-muted)] font-medium">Endocrine Baseline:</span>
-            <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] font-medium text-[var(--text-primary)] border border-[var(--card-border)]">
-              Amenorrhea: <strong className="font-semibold text-[var(--text-primary)]">
-                {patientDetails?.surgical_history?.amenorrhea_days ? `${patientDetails.surgical_history.amenorrhea_days} days` : '68 days'}
-              </strong>
-            </span>
-            <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] font-medium text-[var(--text-primary)] border border-[var(--card-border)]">
-              Active Protocol: <strong className="font-semibold text-[var(--primary)]">
-                {Array.isArray(patientDetails?.current_medications)
-                  ? (patientDetails.current_medications.length > 0 ? patientDetails.current_medications.join(', ') : 'No active medications recorded')
-                  : (patientDetails?.current_medications || 'No active medications recorded')}
-              </strong>
-            </span>
-            {alertsList.map((a: any) => (
-              <span key={a.id} className="px-2.5 py-1 rounded-md font-semibold bg-[var(--surface-soft)] text-[#8C6D23] border border-sand">
-                {a.condition_name}
+          {/* Right: 2x2 Real Clinical Telemetry Well */}
+          <div className="lg:col-span-5 grid grid-cols-2 gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                {windowDays}d Check-Ins
               </span>
-            ))}
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-semibold text-[var(--text-primary)]">{totalCheckins}</span>
+                <span className="text-xs text-[var(--text-muted)]">/ {windowDays}d</span>
+              </div>
+              <span className="text-[11px] text-[var(--sage-text)] font-medium tabular-nums">
+                {adherenceRate}% adherence
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                Composite MRS
+              </span>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-semibold text-[var(--text-primary)]">
+                  {compositeMrsScore != null ? compositeMrsScore : '—'}
+                </span>
+                {compositeMrsScore != null && (
+                  <span className="text-xs text-[var(--text-muted)]">/ 44</span>
+                )}
+              </div>
+              <span className="text-[11px] text-[var(--text-muted)]">{mrsLabel}</span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                Active Alerts
+              </span>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-semibold text-[var(--text-primary)]">
+                  {alertsList.length}
+                </span>
+              </div>
+              <span
+                className={`text-[11px] font-medium tabular-nums ${
+                  urgentAlertCount > 0 ? 'text-[var(--blush-text)]' : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {urgentAlertCount > 0 ? `${urgentAlertCount} urgent` : 'No urgent flags'}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                Verified Labs
+              </span>
+              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-xl font-semibold text-[var(--text-primary)]">{labCount}</span>
+              </div>
+              <span className="text-[11px] text-[var(--text-muted)]">reports on file</span>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ========================================================================= */}
-      {/* 3. CLINICAL ATTENTION PANEL (Stitch data-purpose="clinical-attention-panel")*/}
+      {/* 3. COMPACT, EXPANDABLE CLINICAL PRIORITY STRIP (Real Alerts Only)         */}
       {/* ========================================================================= */}
-      {!acknowledgedAlerts['all'] && (
-        <section className="bg-[#FCFAF7] rounded-2xl border border-[var(--card-border)] p-5 space-y-4 shadow-xs" data-purpose="clinical-attention-panel">
-          <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-lg bg-[var(--surface-hover)] flex items-center justify-center text-[var(--text-secondary)]">
-                <AlertTriangle className="w-4 h-4 text-amber-800" />
-              </div>
-              <div>
-                <h2 className="font-serif text-sm sm:text-base font-semibold text-[var(--text-primary)]">Clinical Attention & Priority Flags</h2>
-                <span className="text-[11px] text-[var(--text-muted)]">Automated Diagnostic Surveillance & Guideline Adherence</span>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-              Tier-2 Action Required
-            </span>
+      <section
+        className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
+        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        data-purpose="clinical-attention-panel"
+      >
+        <div className="px-5 py-3 bg-[var(--surface-soft)] border-b border-[var(--card-border)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              Clinical Attention &amp; Priority Flags
+            </h2>
           </div>
+          <span className="text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+            {sortedAlerts.length === 0
+              ? 'All clear'
+              : `${sortedAlerts.length} active · ${urgentAlertCount} urgent`}
+          </span>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {/* Flag 1: Bleeding Pattern */}
-            <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Droplet className="w-3.5 h-3.5 text-[#B85D51]" />
-                  Atypical Bleeding Profile Observed
-                </span>
-                <span className="text-[10px] font-mono text-[var(--text-muted)]">Logged 8d ago</span>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Patient reported 2-day light spotting after 68-day amenorrhea interval. Pelvic discomfort reported at 2/10. No clots present.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => alert('Ultrasound order staged in EHR requisition queue.')}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors"
-                >
-                  Order Pelvic Ultrasound
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAcknowledgedAlerts((prev) => ({ ...prev, bleeding: true }))}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-soft-border)] hover:bg-[#DCE7DE] transition-colors"
-                >
-                  {acknowledgedAlerts['bleeding'] ? '✓ Acknowledged' : 'Acknowledge'}
-                </button>
-              </div>
-            </div>
-
-            {/* Flag 2: Sleep & VMS Awakening */}
-            <div className="p-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-teal" />
-                  Nocturnal Vasomotor & Sleep Awakening
-                </span>
-                <span className="text-[10px] font-mono text-[var(--text-muted)]">Past 14 Days</span>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Sleep awakenings correlate with 03:00–04:00 nocturnal window temperature surge. Progesterone dose evaluation recommended.
-              </p>
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveProfileTab('hrt_advisor')}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors"
-                >
-                  Review HRT Advisor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveProfileTab('charts')}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-soft-border)] hover:bg-[#DCE7DE] transition-colors"
-                >
-                  Correlate Telemetry
-                </button>
-              </div>
-            </div>
+        {sortedAlerts.length === 0 ? (
+          <div className="px-5 py-3.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+            <span>No unreviewed clinical priority flags for this patient.</span>
           </div>
-        </section>
-      )}
+        ) : (
+          <div className="divide-y divide-[var(--card-border)]">
+            {sortedAlerts.map((al: any) => {
+              const sev = String(al.severity_level || 'review').toLowerCase();
+              const isUrgent = sev === 'emergency' || sev === 'urgent' || sev === 'high';
+              const isExpanded = Boolean(expandedFlagIds[al.id]);
+              const isAck = Boolean(acknowledgedAlerts[al.id] || al.is_acknowledged_by_doctor);
+              const cleanEvidence = sanitizeClinicalCopy(al.evidence_summary || al.description);
+              const cleanWorkup = sanitizeClinicalCopy(al.recommended_action);
+
+              return (
+                <div
+                  key={al.id}
+                  className={`px-5 py-3.5 border-l-[3px] ${
+                    isUrgent ? 'border-l-[var(--blush-strong)]' : 'border-l-[var(--butter-strong)]'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isUrgent ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+                        {al.condition_name}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 ${
+                          isUrgent
+                            ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                            : 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                        }`}
+                      >
+                        {sev}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedFlagIds((prev) => ({ ...prev, [al.id]: !prev[al.id] }))
+                        }
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] inline-flex items-center gap-1"
+                      >
+                        <span>{isExpanded ? 'Hide' : 'Details'}</span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveProfileTab('differentials')}
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--surface-soft)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[var(--text-primary)]"
+                      >
+                        Screening
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAcknowledgedAlerts((prev) => ({ ...prev, [al.id]: true }))
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                          isAck
+                            ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                            : 'bg-[var(--primary)] text-[var(--text-on-accent)] hover:opacity-90'
+                        }`}
+                      >
+                        {isAck ? 'Acknowledged' : 'Acknowledge'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (cleanEvidence || cleanWorkup) && (
+                    <div className="mt-3 ml-4.5 p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2 text-xs">
+                      {cleanEvidence && (
+                        <p className="text-[var(--text-secondary)] leading-relaxed">{cleanEvidence}</p>
+                      )}
+                      {cleanWorkup && (
+                        <p className="text-[var(--text-primary)] leading-relaxed">
+                          <strong className="font-semibold text-[var(--primary)]">Recommended Workup: </strong>
+                          {cleanWorkup}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* ========================================================================= */}
-      {/* 4. SECONDARY SUB-NAVIGATION TABS (Stitch data-purpose="clinical-module-tabs") */}
+      {/* 4. REFINED PROFILE NAVIGATION (role="tablist")                            */}
       {/* ========================================================================= */}
-      <nav className="border-b border-[var(--card-border)] overflow-x-auto custom-scrollbar" data-purpose="clinical-module-tabs">
-        <div className="flex items-center gap-6 text-xs font-semibold whitespace-nowrap min-w-max pb-0.5">
+      <nav
+        className="border-b border-[var(--card-border)] overflow-x-auto custom-scrollbar"
+        aria-label="Patient clinical sections"
+        data-purpose="clinical-module-tabs"
+      >
+        <div
+          className="flex items-center gap-6 text-xs font-semibold whitespace-nowrap min-w-max"
+          role="tablist"
+        >
           {[
             { id: 'feed', label: 'Timeline', icon: FileText, count: timelineEvents.length },
             { id: 'charts', label: 'Trends', icon: Activity },
             { id: 'differentials', label: 'Screening', icon: ShieldAlert, count: diffData?.screenings?.length },
-            { id: 'labs', label: 'Labs', icon: FlaskConical, count: Object.keys(diffData?.verified_labs_used || {}).length || labReports.length },
+            { id: 'labs', label: 'Labs', icon: FlaskConical, count: labCount },
             { id: 'hrt_advisor', label: 'HRT Advisor', icon: Heart },
             { id: 'notes', label: 'SOAP Notes', icon: PenTool, count: clinicalNotes.length },
             { id: 'messages', label: 'Messages', icon: MessageSquare },
@@ -533,19 +650,23 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveProfileTab(tab.id)}
-                className={`inline-flex items-center gap-2 py-3 border-b-2 transition-all ${
+                className={`inline-flex items-center gap-2 py-3 border-b-2 motion-safe:transition-colors ${
                   isActive
-                    ? 'border-[var(--primary)] text-[var(--text-primary)] font-bold'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--card-border)]'
+                    ? 'border-[var(--primary)] text-[var(--text-primary)]'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--card-border)]'
                 }`}
               >
-                <Icon className={`w-4 h-4 stroke-[1.8] ${isActive ? 'text-[var(--primary)]' : ''}`} />
+                <Icon className={`w-4 h-4 stroke-[1.8] ${isActive ? 'text-[var(--primary)]' : ''}`} aria-hidden="true" />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive ? 'bg-[var(--accent-soft)] text-[var(--primary)]' : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
+                      isActive
+                        ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)]'
                     }`}
                   >
                     {tab.count}
@@ -652,322 +773,333 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </button>
           </section>
 
-          {/* Timeline Feed Stream */}
-          <section className="space-y-4" data-purpose="timeline-populated-feed">
+          {/* Differentiated Chronological Clinical Timeline */}
+          <section className="relative pl-5 ml-2 border-l border-[var(--card-border)] space-y-3.5" data-purpose="timeline-populated-feed">
             {filteredFeed.length === 0 ? (
-              <div className="bg-[var(--card-bg)] rounded-2xl p-12 sm:p-16 text-center flex flex-col items-center justify-center border border-[var(--card-border)] shadow-sm">
-                <div className="w-14 h-14 rounded-full bg-[var(--surface-soft)] flex items-center justify-center text-[var(--text-muted)] mb-3 border border-[var(--card-border)]">
-                  <FileText className="w-6 h-6 opacity-60" />
-                </div>
-                <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)] mb-1">
-                  No health activity events recorded in this category.
+              <div className="bg-[var(--card-bg)] rounded-[22px] p-12 text-center flex flex-col items-center justify-center border border-[var(--card-border)]">
+                <FileText className="w-7 h-7 text-[var(--text-muted)] mb-2.5" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
+                  No health activity events recorded in this category
                 </h3>
-                <p className="text-xs text-[var(--text-muted)] max-w-sm mb-4 leading-relaxed">
-                  Patient check-in entries, bleeding calendars, and local laboratory findings will chronologically appear here once synced.
+                <p className="text-xs text-[var(--text-secondary)] max-w-sm mb-4 leading-relaxed">
+                  Patient check-ins, bleeding logs, and verified lab findings will appear chronologically here.
                 </p>
                 <button
                   type="button"
                   onClick={() => handleWindowChange(90)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] transition-colors"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-soft)] hover:border-[var(--primary)] border border-[var(--card-border)]"
                 >
                   Expand to 90-Day History
                 </button>
               </div>
             ) : (
               filteredFeed.map((event) => {
-                // 1. Clinical Alert Card
+                const isExpanded = Boolean(expandedTimelineIds[event.id]);
+
+                // 1. Clinical Alert (Distinct 3px semantic left rule + expandable workup)
                 if (event.type === 'alert') {
-                  const isEmerg = event.severity_level === 'emergency' || event.severity_level === 'urgent';
+                  const sev = String(event.severity_level || 'review').toLowerCase();
+                  const isEmerg = sev === 'emergency' || sev === 'urgent' || sev === 'high';
+                  const cleanDesc = sanitizeClinicalCopy(event.description);
+                  const cleanWorkup = sanitizeClinicalCopy(event.recommended_action);
+
                   return (
-                    <div
+                    <article
                       key={event.id}
-                      className={`bg-[var(--card-bg)] rounded-2xl border p-5 sm:p-6 shadow-sm space-y-2.5 transition-all hover:border-[var(--card-border)] ${
-                        isEmerg ? 'border-[#FFB4AB] bg-[#FFF4F2]/30' : 'border-[var(--card-border)]'
+                      className={`relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] border-l-[3px] p-4 sm:p-5 space-y-2.5 ${
+                        isEmerg ? 'border-l-[var(--blush-strong)]' : 'border-l-[var(--butter-strong)]'
                       }`}
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                              isEmerg ? 'bg-[#FFDAD6] text-[#BA1A1A]' : 'bg-amber-50 text-amber-800'
+                      <span
+                        className={`absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full border-2 border-[var(--card-bg)] ${
+                          isEmerg ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                            {event.title}
+                          </h3>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                              isEmerg
+                                ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                                : 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
                             }`}
                           >
-                            <AlertTriangle className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-serif text-base sm:text-lg font-semibold text-[var(--text-primary)]">{event.title}</h3>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                                  isEmerg ? 'bg-[#FFDAD6] text-[#BA1A1A]' : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                {event.severity_level || 'review'}
-                              </span>
-                            </div>
-                            <span className="text-[11px] text-[var(--text-muted)]">Clinical Observation</span>
-                          </div>
+                            {sev}
+                          </span>
                         </div>
-                        <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-soft)] px-2.5 py-1 rounded-md border border-[var(--card-border)]">
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums shrink-0">
                           {event.date}
                         </span>
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed pt-1">{event.description}</p>
-                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--card-border)] text-xs">
-                        <span className="text-[var(--primary)] font-medium">
-                          <strong>Recommended Workup:</strong> {event.recommended_action}
-                        </span>
+
+                      {cleanDesc && (
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                          {cleanDesc}
+                        </p>
+                      )}
+
+                      {isExpanded && cleanWorkup && (
+                        <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-xs text-[var(--text-primary)] leading-relaxed">
+                          <strong className="font-semibold text-[var(--primary)]">Recommended Workup: </strong>
+                          {cleanWorkup}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        {cleanWorkup ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedTimelineIds((prev) => ({ ...prev, [event.id]: !prev[event.id] }))
+                            }
+                            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
+                          >
+                            <span>{isExpanded ? 'Hide workup' : 'Recommended workup'}</span>
+                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+
                         <button
                           type="button"
-                          onClick={() => alert(`Reviewing protocol for ${event.title}`)}
-                          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors"
+                          onClick={() => setActiveProfileTab('differentials')}
+                          className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
                         >
-                          Review Protocol
+                          <span>Review Protocol</span>
+                          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       </div>
-                    </div>
+                    </article>
                   );
                 }
 
-                // 2. Bleeding Card
+                // 2. Bleeding Log (Compact clinical strip)
                 if (event.type === 'bleeding') {
                   return (
-                    <div
+                    <article
                       key={event.id}
-                      className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
+                      className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-[var(--surface-soft)] text-[#B85D51] flex items-center justify-center font-bold text-xs shrink-0 border border-[var(--peach-accent)]">
-                            <Droplet className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-serif text-base sm:text-lg font-semibold text-[var(--text-primary)]">{event.title}</h3>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--surface-hover)] text-[var(--text-secondary)]">
-                                Patient Log
-                              </span>
-                            </div>
-                            <span className="text-[11px] text-[var(--text-muted)]">Logged via MenoCare Patient Companion</span>
-                          </div>
+                      <span
+                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--blush-strong)] border-2 border-[var(--card-bg)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Droplet className="w-4 h-4 text-[var(--blush-text)]" aria-hidden="true" />
+                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{event.title}</h3>
                         </div>
-                        <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-soft)] px-2.5 py-1 rounded-md border border-[var(--card-border)]">
-                          {event.date}
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                          Flow: <strong className="text-[var(--text-primary)]">{event.status || 'Spotting'}</strong>
                         </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                          Duration: <strong className="text-[var(--text-primary)]">{event.duration_days}d</strong>
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                          Pelvic Pain: <strong className="text-[var(--text-primary)]">{event.pelvic_pain_intensity || 0}/4</strong>
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                          Clots: <strong className="text-[var(--text-primary)]">{event.has_clots ? 'Yes' : 'None'}</strong>
+                        </span>
+                        {event.basal_body_temp && (
+                          <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                            BBT: <strong className="text-[var(--text-primary)]">{event.basal_body_temp}°C</strong>
+                          </span>
+                        )}
                       </div>
-
-                      <div className="py-3.5 space-y-2 text-xs text-[var(--text-secondary)]">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                            Flow Character: <strong className="text-[var(--text-primary)]">{event.status || 'Spotting'}</strong>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                            Duration: <strong className="text-[var(--text-primary)]">{event.duration_days} day(s)</strong>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                            Pelvic Discomfort: <strong className="text-[var(--text-primary)]">{event.pelvic_pain_intensity || 0} / 4</strong>
-                          </span>
-                          <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                            Clots: <strong className="text-[var(--primary)]">{event.has_clots ? 'Yes' : 'None'}</strong>
-                          </span>
-                          {event.basal_body_temp && (
-                            <span className="px-2.5 py-1 rounded-md bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                              Basal Temp: <strong className="text-[var(--text-primary)]">{event.basal_body_temp}°C</strong>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--card-border)]">
-                        <button
-                          type="button"
-                          onClick={() => setActiveProfileTab('charts')}
-                          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors"
-                        >
-                          Review Menstrual Log
-                        </button>
-                      </div>
-                    </div>
+                    </article>
                   );
                 }
 
-                // 3. Lab Milestone Card
+                // 3. Lab Milestone (Highlighted analyte wells)
                 if (event.type === 'lab') {
                   return (
-                    <div
+                    <article
                       key={event.id}
-                      className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)]"
+                      className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
                     >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-xs shrink-0">
-                            <FlaskConical className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-serif text-base sm:text-lg font-semibold text-[var(--text-primary)]">{event.title}</h3>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)]">
-                                EHR Verified Lab
-                              </span>
-                            </div>
-                            <span className="text-[11px] text-[var(--text-muted)]">Local Diagnostic Report Extraction</span>
-                          </div>
+                      <span
+                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--card-bg)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <FlaskConical className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{event.title}</h3>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sage-fill)] text-[var(--sage-text)]">
+                            Verified Lab
+                          </span>
                         </div>
-                        <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-soft)] px-2.5 py-1 rounded-md border border-[var(--card-border)]">
-                          {event.date}
-                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveProfileTab('labs')}
+                            className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                          >
+                            Lab Vault →
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 py-3.5">
-                        {event.analytes?.map((ana: any, idx: number) => (
-                          <div key={idx} className="p-2.5 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                            <span className="text-[10px] text-[var(--text-muted)] block">{ana.name}</span>
-                            <div className="flex items-baseline gap-1 mt-0.5">
-                              <span className="text-sm font-bold text-[var(--text-primary)]">{ana.value}</span>
-                              <span className="text-[10px] text-[var(--text-muted)]">{ana.unit}</span>
+                      {event.analytes?.length > 0 && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {event.analytes.map((ana: any, idx: number) => (
+                            <div key={idx} className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+                              <span className="text-[11px] text-[var(--text-secondary)] block truncate">{ana.name}</span>
+                              <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+                                <span className="text-sm font-semibold text-[var(--text-primary)]">{ana.value}</span>
+                                <span className="text-[10px] text-[var(--text-muted)]">{ana.unit}</span>
+                              </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--card-border)]">
-                        <button
-                          type="button"
-                          onClick={() => setActiveProfileTab('labs')}
-                          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--surface-soft)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] transition-colors"
-                        >
-                          Open Lab Report Vault
-                        </button>
-                      </div>
-                    </div>
+                          ))}
+                        </div>
+                      )}
+                    </article>
                   );
                 }
 
-                // 4. Doctor SOAP Note Card
+                // 4. Doctor SOAP Note (Authored clinical documentation well)
                 if (event.type === 'doctor_note') {
                   return (
-                    <div
+                    <article
                       key={event.id}
-                      className="bg-[var(--surface-soft)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 space-y-2.5"
+                      className="relative bg-[var(--surface-soft)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
                     >
-                      <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
-                        <div className="flex items-center space-x-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-xs shrink-0">
-                            <PenTool className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <h4 className="font-serif text-base font-semibold text-[var(--text-primary)]">{event.title}</h4>
-                            <span className="text-[11px] text-[var(--text-muted)] font-mono">{event.date}</span>
-                          </div>
+                      <span
+                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--card-bg)]"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <PenTool className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+                          <h4 className="font-serif text-base font-normal text-[var(--text-primary)]">{event.title}</h4>
                         </div>
-                        <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded-full border border-[var(--accent-soft-border)]">
-                          Attending Clinician Note
-                        </span>
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[var(--text-secondary)] pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-[var(--text-secondary)]">
                         {event.subjective && (
-                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+                          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Subjective (S)</b>
                             <p>{event.subjective}</p>
                           </div>
                         )}
                         {event.objective && (
-                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+                          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Objective (O)</b>
                             <p>{event.objective}</p>
                           </div>
                         )}
                         {event.assessment && (
-                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+                          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Assessment (A)</b>
                             <p>{event.assessment}</p>
                           </div>
                         )}
                         {event.plan && (
-                          <div className="p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
+                          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-[var(--card-border)]">
                             <b className="text-[var(--text-primary)] block mb-0.5">Plan (P)</b>
                             <p>{event.plan}</p>
                           </div>
                         )}
                       </div>
-                    </div>
+                    </article>
                   );
                 }
 
-                // 5. Daily Check-In Post (Default)
+                // 5. Daily Check-In (Compact expandable summary row)
+                const symptomsList: any[] = event.symptoms || [];
+                const visibleSymptoms = isExpanded ? symptomsList : symptomsList.slice(0, 4);
+                const hiddenCount = Math.max(0, symptomsList.length - 4);
+                const hasNotes = Boolean(event.patient_notes?.length);
+
                 return (
-                  <div
+                  <article
                     key={event.id}
-                    className="bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-sm p-5 sm:p-6 transition-all hover:border-[var(--card-border)] space-y-3"
+                    className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] px-4 py-3.5 space-y-2.5"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--card-border)]">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center font-bold text-xs shrink-0">
-                          ✓
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-serif text-base sm:text-lg font-semibold text-[var(--text-primary)]">{event.title}</h3>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)]">
-                              Daily Check-In
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-[var(--text-muted)]">Logged via MenoCare Companion</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
+                    <span
+                      className="absolute -left-[25px] top-5 w-2 h-2 rounded-full bg-[var(--card-border)] border border-[var(--text-muted)]"
+                      aria-hidden="true"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                          {event.title}
+                        </span>
                         <span
-                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums ${
                             event.max_severity >= 3
-                              ? 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB]'
+                              ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
                               : event.max_severity >= 2
-                              ? 'bg-amber-100 text-amber-800 border-amber-200'
-                              : 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-soft-border)]'
+                              ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                              : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
                           }`}
                         >
-                          Peak Intensity: {event.max_severity}/4
+                          Peak {event.max_severity}/4
                         </span>
-                        <span className="text-xs font-medium text-[var(--text-muted)] bg-[var(--surface-soft)] px-2.5 py-1 rounded-md border border-[var(--card-border)]">
-                          {event.date}
-                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
+                        {(hiddenCount > 0 || hasNotes) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedTimelineIds((prev) => ({ ...prev, [event.id]: !prev[event.id] }))
+                            }
+                            className="text-xs font-medium text-[var(--primary)] hover:underline inline-flex items-center gap-0.5"
+                          >
+                            <span>{isExpanded ? 'Less' : `+${hiddenCount || 1} details`}</span>
+                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    {/* Reported Symptoms Badges */}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {event.symptoms?.map((s: any) => (
-                        <span
-                          key={s.code}
-                          className={`text-[11px] px-2.5 py-1 rounded-lg font-medium border ${
-                            s.intensity >= 3
-                              ? 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB] font-bold'
-                              : s.intensity >= 2
-                              ? 'bg-amber-50 text-amber-900 border-amber-200 font-semibold'
-                              : s.intensity >= 1
-                              ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-soft-border)]'
-                              : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--card-border)]'
-                          }`}
-                        >
-                          {formatSymptomLabel(s.label, s.code)}: <b>{s.intensity}</b>
-                        </span>
-                      ))}
-                    </div>
+                    {visibleSymptoms.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {visibleSymptoms.map((s: any) => (
+                          <span
+                            key={s.code}
+                            className={`text-[11px] px-2 py-0.5 rounded-lg font-medium border ${
+                              s.intensity >= 3
+                                ? 'bg-[var(--blush-fill)] text-[var(--blush-text)] border-[var(--card-border)] font-semibold'
+                                : s.intensity >= 2
+                                ? 'bg-[var(--butter-fill)] text-[var(--butter-text)] border-[var(--card-border)]'
+                                : s.intensity >= 1
+                                ? 'bg-[var(--sage-fill)] text-[var(--sage-text)] border-[var(--card-border)]'
+                                : 'bg-[var(--surface-soft)] text-[var(--text-muted)] border-[var(--card-border)]'
+                            }`}
+                          >
+                            {formatSymptomLabel(s.label, s.code)}: <strong className="tabular-nums">{s.intensity}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
-                    {/* Patient Voice Note / Journal Entry */}
-                    {event.patient_notes?.length > 0 && (
-                      <div className="bg-[var(--surface-soft)] p-3.5 rounded-xl border border-[var(--card-border)] text-xs text-[var(--text-primary)] italic space-y-1">
-                        <div className="flex items-center space-x-1.5 text-[var(--text-muted)] font-semibold not-italic text-[10px]">
-                          <MessageSquare className="w-3.5 h-3.5 text-[var(--primary)]" />
-                          <span>Patient Micro-Journal Entry:</span>
+                    {isExpanded && hasNotes && (
+                      <div className="bg-[var(--surface-soft)] p-3 rounded-xl border border-[var(--card-border)] text-xs text-[var(--text-primary)] italic space-y-1">
+                        <div className="flex items-center gap-1.5 text-[var(--text-muted)] font-semibold not-italic text-[11px]">
+                          <MessageSquare className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                          <span>Patient Note</span>
                         </div>
                         {event.patient_notes.map((note: string, idx: number) => (
                           <p key={idx}>&ldquo;{note}&rdquo;</p>
                         ))}
                       </div>
                     )}
-                  </div>
+                  </article>
                 );
               })
             )}
