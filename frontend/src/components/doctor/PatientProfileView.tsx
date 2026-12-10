@@ -24,8 +24,22 @@ import {
   X,
   Stethoscope,
   Pill,
+  Info,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Line,
+} from 'recharts';
 import { api } from '../../api/client';
+import type { PatientOverviewResponse, ReportingPeriodDays } from '../../types/patientOverview';
 import { SymptomTrendsChart } from '../patient/SymptomTrendsChart';
 import { HrtProtocolAdvisor } from './HrtProtocolAdvisor';
 import { TelehealthConsultationRoom } from './TelehealthConsultationRoom';
@@ -97,6 +111,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [isTelehealthLiveOpen, setIsTelehealthLiveOpen] = useState(false);
 
   const [patientDetails, setPatientDetails] = useState<any | null>(null);
+  const [patientOverview, setPatientOverview] = useState<PatientOverviewResponse | null>(null);
   const [chartsData, setChartsData] = useState<any | null>(null);
   const [diffData, setDiffData] = useState<any | null>(null);
   const [timelineEvents, setTimelineEvents] = useState<any[]>([]);
@@ -104,6 +119,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [labReports, setLabReports] = useState<any[]>([]);
   const [aiReport, setAiReport] = useState<any | null>(null);
   const [windowDays, setWindowDays] = useState<number>(30);
+  const [showScoreInfo, setShowScoreInfo] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [feedFilter, setFeedFilter] = useState<string>('all');
@@ -139,9 +155,12 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
   const loadAllPatientData = async (days: number) => {
     setIsLoading(true);
+    const overviewDays: ReportingPeriodDays =
+      days === 7 || days === 30 || days === 60 || days === 90 ? days : 90;
     try {
-      const [patientsList, charts, diff, timeline, notes, labs] = await Promise.all([
+      const [patientsList, overview, charts, diff, timeline, notes, labs] = await Promise.all([
         api.listAuthorizedPatients().catch(() => []),
+        api.getPatientOverview(overviewDays, { patientId }).catch(() => null),
         api.getCharts(days, patientId).catch(() => null),
         api.getDifferential(patientId).catch(() => null),
         api.getPatientTimeline(patientId).catch(() => []),
@@ -151,6 +170,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
       const matched = patientsList.find((p: any) => (p.patient_id || p.id) === patientId);
       setPatientDetails(matched || null);
+      setPatientOverview(overview);
       setChartsData(charts);
       setDiffData(diff);
       setTimelineEvents(timeline);
@@ -165,9 +185,15 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
 
   const handleWindowChange = async (days: number) => {
     setWindowDays(days);
+    const overviewDays: ReportingPeriodDays =
+      days === 7 || days === 30 || days === 60 || days === 90 ? days : 90;
     try {
-      const charts = await api.getCharts(days, patientId);
-      setChartsData(charts);
+      const [overview, charts] = await Promise.all([
+        api.getPatientOverview(overviewDays, { patientId }).catch(() => null),
+        api.getCharts(days, patientId).catch(() => null),
+      ]);
+      if (overview) setPatientOverview(overview);
+      if (charts) setChartsData(charts);
     } catch (err) {
       console.error(err);
     }
@@ -245,9 +271,19 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const hasCritical = Boolean(patientDetails?.has_high_priority_alerts);
 
   const totalCheckins =
+    patientOverview?.period?.logged_days ??
     chartsData?.total_recorded_days ??
     timelineEvents.filter((e) => e.type === 'checkin').length;
+  const completeDays = patientOverview?.period?.complete_days ?? 0;
+  const burdenPeriodDays = patientOverview?.period?.days ?? windowDays;
+  const burdenScore = patientOverview?.overall_summary?.avg_daily_burden ?? null;
+  const burdenTier = patientOverview?.overall_summary?.burden_tier ?? null;
+  const burdenDelta = patientOverview?.overall_summary?.burden_delta ?? null;
+  const burdenDirection = patientOverview?.overall_summary?.direction ?? 'insufficient_data';
+  const burdenSeries = patientOverview?.burden_series ?? [];
+  const symptomDistribution = (patientOverview?.symptom_ranking ?? []).slice(0, 8);
   const adherenceRate =
+    patientOverview?.period?.adherence_pct ??
     chartsData?.adherence_rate_pct ??
     Math.min(100, Math.round((totalCheckins / Math.max(1, windowDays)) * 100));
   const compositeMrsScore = patientDetails?.composite_mrs_score;
@@ -436,62 +472,127 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </div>
           </div>
 
-          {/* Right: 2x2 Real Clinical Telemetry Well */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-2.5">
-            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                {windowDays}d Check-Ins
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl font-semibold text-[var(--text-primary)]">{totalCheckins}</span>
-                <span className="text-xs text-[var(--text-muted)]">/ {windowDays}d</span>
-              </div>
-              <span className="text-[11px] text-[var(--sage-text)] font-medium tabular-nums">
-                {adherenceRate}% adherence
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                Composite MRS
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl font-semibold text-[var(--text-primary)]">
-                  {compositeMrsScore != null ? compositeMrsScore : '—'}
-                </span>
-                {compositeMrsScore != null && (
-                  <span className="text-xs text-[var(--text-muted)]">/ 44</span>
-                )}
-              </div>
-              <span className="text-[11px] text-[var(--text-muted)]">{mrsLabel}</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                Active Alerts
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl font-semibold text-[var(--text-primary)]">
-                  {alertsList.length}
+          {/* Right: Prominent Overall Symptom Score (/ 24) + Real Telemetry */}
+          <div className="lg:col-span-5 space-y-2.5">
+            {/* Overall Symptom Score (out of 24) Focal Readout */}
+            <div className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Overall Symptom Score
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowScoreInfo((v) => !v)}
+                    aria-label="Explain overall symptom score"
+                    aria-expanded={showScoreInfo}
+                    title="Average daily sum of 6 canonical core symptoms (0–4 each, max 24) across complete check-ins."
+                    className="text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
+                  >
+                    <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  Last {burdenPeriodDays} Days
                 </span>
               </div>
-              <span
-                className={`text-[11px] font-medium tabular-nums ${
-                  urgentAlertCount > 0 ? 'text-[var(--blush-text)]' : 'text-[var(--text-muted)]'
-                }`}
-              >
-                {urgentAlertCount > 0 ? `${urgentAlertCount} urgent` : 'No urgent flags'}
-              </span>
+
+              {showScoreInfo && (
+                <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 leading-relaxed">
+                  Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, maximum 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded rather than treated as symptom-free.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-3xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">
+                    {burdenScore !== null ? burdenScore.toFixed(1) : '—'}
+                  </span>
+                  <span className="text-sm font-medium text-[var(--text-muted)]">/ 24</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {burdenScore !== null && burdenTier ? (
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        burdenTier === 'High'
+                          ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                          : burdenTier === 'Moderate'
+                          ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                          : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                      }`}
+                    >
+                      {burdenTier}
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-muted)]">
+                      Insufficient data
+                    </span>
+                  )}
+
+                  {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
+                        burdenDirection === 'improving'
+                          ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                          : burdenDirection === 'worsening'
+                          ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                          : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {burdenDelta < 0
+                        ? `↓ ${Math.abs(burdenDelta)} vs prior`
+                        : burdenDelta > 0
+                        ? `↑ ${burdenDelta} vs prior`
+                        : 'Steady vs prior'}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-              <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                Verified Labs
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                <span className="text-xl font-semibold text-[var(--text-primary)]">{labCount}</span>
+            {/* 3-Cell Clinical Telemetry Strip */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                  Check-Ins
+                </span>
+                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-base font-semibold text-[var(--text-primary)]">{totalCheckins}</span>
+                  <span className="text-[11px] text-[var(--text-muted)]">/ {burdenPeriodDays}d</span>
+                </div>
+                <span className="text-[10px] text-[var(--sage-text)] font-medium tabular-nums">
+                  {Math.round(adherenceRate)}% logged
+                </span>
               </div>
-              <span className="text-[11px] text-[var(--text-muted)]">reports on file</span>
+
+              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                  Alerts
+                </span>
+                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-base font-semibold text-[var(--text-primary)]">
+                    {alertsList.length}
+                  </span>
+                </div>
+                <span
+                  className={`text-[10px] font-medium tabular-nums ${
+                    urgentAlertCount > 0 ? 'text-[var(--blush-text)]' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {urgentAlertCount > 0 ? `${urgentAlertCount} urgent` : 'No urgent'}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
+                  Verified Labs
+                </span>
+                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-base font-semibold text-[var(--text-primary)]">{labCount}</span>
+                </div>
+                <span className="text-[10px] text-[var(--text-muted)]">on file</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1108,38 +1209,235 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: INTERACTIVE CHARTS STUDIO (Biometrics & Trends)                     */}
+      {/* TAB 2: CLINICAL TRENDS STUDIO (Score History, Trajectory & Distribution)  */}
       {/* ========================================================================= */}
       {activeProfileTab === 'charts' && (
-        <SymptomTrendsChart
-          chartsData={chartsData}
-          windowDays={windowDays}
-          onWindowChange={handleWindowChange}
-        />
+        <div className="space-y-5">
+          {/* 1. Overall Symptom Score (/ 24) Time-Series */}
+          <section
+            className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-4"
+            style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                  Daily Symptom Score History (/ 24)
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Complete 6-domain daily check-in totals across the last {burdenPeriodDays} days
+                  {completeDays > 0 ? ` (${completeDays} complete check-ins)` : ''}.
+                </p>
+              </div>
+              <div className="flex items-center space-x-1 bg-[var(--surface-soft)] p-0.5 rounded-xl border border-[var(--card-border)] self-start">
+                {[7, 30, 60, 90].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleWindowChange(d)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums ${
+                      burdenPeriodDays === d
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {d}d
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="h-60 sm:h-64 w-full">
+              {burdenSeries.every((pt) => pt.burden === null) ? (
+                <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
+                  Insufficient complete 6-domain check-ins in the last {burdenPeriodDays} days to plot a 24-point score history.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={burdenSeries} margin={{ top: 12, right: 16, left: 0, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
+                      tickLine={false}
+                      axisLine={{ stroke: 'var(--chart-grid)' }}
+                      minTickGap={44}
+                      interval="preserveStartEnd"
+                      tickFormatter={(v: string) => {
+                        const p = String(v).split('-');
+                        return p.length === 3 ? `${p[1]}/${p[2]}` : v;
+                      }}
+                    />
+                    <YAxis
+                      domain={[0, 24]}
+                      ticks={[0, 6, 12, 18, 24]}
+                      tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
+                      tickLine={false}
+                      axisLine={false}
+                      width={36}
+                    />
+                    <Tooltip
+                      labelFormatter={(label: string) => `Date: ${label}`}
+                      formatter={(val: any, name: string) => {
+                        if (val === null || val === undefined) return ['Not recorded', name];
+                        return [`${Number(val).toFixed(1)} / 24`, name];
+                      }}
+                      contentStyle={{
+                        backgroundColor: 'var(--chart-tooltip-bg)',
+                        color: 'var(--chart-tooltip-text)',
+                        borderColor: 'var(--chart-grid)',
+                        borderRadius: '10px',
+                        fontSize: '11px',
+                      }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="burden"
+                      name="Daily score"
+                      stroke="var(--chart-1)"
+                      fill="var(--chart-1)"
+                      fillOpacity={0.14}
+                      strokeWidth={2}
+                      connectNulls={false}
+                      isAnimationActive={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="sma_7"
+                      name="7-day average"
+                      stroke="var(--chart-2)"
+                      strokeWidth={1.75}
+                      strokeDasharray="4 3"
+                      dot={false}
+                      connectNulls={false}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]" />
+                <span>Daily score (/ 24)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
+                <span>7-day moving average</span>
+              </span>
+            </div>
+          </section>
+
+          {/* 2. Individual Symptom Trajectory + 3. Symptom Distribution */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <div className="xl:col-span-7">
+              <SymptomTrendsChart
+                overview={patientOverview || undefined}
+                chartsData={chartsData}
+                windowDays={burdenPeriodDays}
+                onWindowChange={handleWindowChange}
+              />
+            </div>
+
+            <section
+              className="xl:col-span-5 bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] flex flex-col justify-between gap-4"
+              style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+            >
+              <div>
+                <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                  Symptom Severity Distribution
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Mean intensity (0–4) across assessed days in this window.
+                </p>
+              </div>
+
+              <div className="h-60 sm:h-64 w-full">
+                {symptomDistribution.length === 0 ? (
+                  <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
+                    No symptom distribution data recorded for this window.
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={symptomDistribution}
+                      layout="vertical"
+                      margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        domain={[0, 4]}
+                        ticks={[0, 1, 2, 3, 4]}
+                        tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={122}
+                        tick={{ fontSize: 11, fill: 'var(--text-primary)' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        formatter={(val: any) => [`${Number(val).toFixed(2)} / 4`, 'Mean intensity']}
+                        contentStyle={{
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          color: 'var(--chart-tooltip-text)',
+                          borderColor: 'var(--chart-grid)',
+                          borderRadius: '10px',
+                          fontSize: '11px',
+                        }}
+                      />
+                      <Bar
+                        dataKey="avg_intensity_across_assessed"
+                        fill="var(--primary)"
+                        radius={[0, 6, 6, 0]}
+                        barSize={16}
+                        isAnimationActive={false}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 3: DIAGNOSTIC DIFFERENTIAL MATRIX (Health Patterns)                    */}
+      {/* TAB 3: DIAGNOSTIC DIFFERENTIAL MATRIX (Screening Accuracy & Basis)        */}
       {/* ========================================================================= */}
       {activeProfileTab === 'differentials' && (
-        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
+        <div
+          className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--card-border)] pb-4">
             <div>
-              <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
-                Health Patterns & Diagnostic Differential Matrix
+              <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                Longitudinal Clinical Screening Patterns
               </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Screens for overlapping pathologies (Thyroid, PCOS, Fibroids) evaluated from longitudinal symptom telemetry and verified lab tests.
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Pattern screening from symptom telemetry and verified labs — pending clinical workup before diagnosis.
               </p>
             </div>
-            <span className="text-xs text-[var(--text-primary)] font-semibold bg-[var(--surface-soft)] px-3 py-1 rounded-xl border border-[var(--card-border)]">
-              Staging: {diffData?.straw_stage ? diffData.straw_stage.replace('_', ' ').toUpperCase() : 'PENDING EVALUATION'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-3 py-1 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                Basis: <strong className="text-[var(--text-primary)]">{totalCheckins}d logged</strong> ·{' '}
+                <strong className="text-[var(--text-primary)]">{labCount} verified labs</strong>
+              </span>
+              <span className="px-3 py-1 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] font-semibold text-[var(--text-primary)]">
+                {formatStageLabel(diffData?.straw_stage)}
+              </span>
+            </div>
           </div>
 
           {!diffData || !diffData.screenings || diffData.screenings.length === 0 ? (
-            <div className="p-12 text-center text-xs text-[var(--text-muted)] bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)]">
-              No condition patterns crossed the clinical confidence threshold (all scores &lt; 40%).
+            <div className="p-10 text-center text-xs text-[var(--text-secondary)] bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)]">
+              No screening patterns crossed the 40% match threshold based on current observations and verified labs.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1150,33 +1448,38 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                 return (
                   <div
                     key={cond.condition_code}
-                    className={`p-4 rounded-xl border space-y-2.5 transition-all ${
+                    className={`p-4 sm:p-5 rounded-2xl border border-[var(--card-border)] border-l-[3px] bg-[var(--surface-soft)] space-y-3 ${
                       isCritical
-                        ? 'bg-[#FFF4F2] border-[#FFB4AB]'
+                        ? 'border-l-[var(--blush-strong)]'
                         : isHigh
-                        ? 'bg-amber-50/50 border-amber-200'
-                        : 'bg-[var(--surface-soft)] border-[var(--card-border)]'
+                        ? 'border-l-[var(--butter-strong)]'
+                        : 'border-l-[var(--sage-strong)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[var(--text-primary)] font-serif">{cond.condition_name}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-sm font-semibold text-[var(--text-primary)] block">
+                          {cond.condition_name}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">{cond.category}</span>
+                      </div>
                       <span
-                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase border ${
+                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-semibold uppercase shrink-0 ${
                           isCritical
-                            ? 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFB4AB]'
+                            ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
                             : isHigh
-                            ? 'bg-amber-100 text-amber-800 border-amber-200'
-                            : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
+                            ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                            : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
                         }`}
                       >
-                        {isCritical ? 'Urgent Review' : isHigh ? 'Review Recommended' : 'Monitor'}
+                        {isCritical ? 'Urgent Workup' : isHigh ? 'Review Suggested' : 'Monitor'}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-[var(--text-muted)]">{cond.category}</p>
-
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">Supporting Clinical Criteria:</span>
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                        Matched Screening Criteria:
+                      </span>
                       <ul className="text-xs text-[var(--text-secondary)] list-disc list-inside space-y-0.5">
                         {cond.matching_criteria_met.map((crit: string, idx: number) => (
                           <li key={idx}>{crit}</li>
@@ -1184,8 +1487,9 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       </ul>
                     </div>
 
-                    <p className="text-xs font-medium text-[var(--primary)] pt-2 border-t border-[var(--card-border)]">
-                      <b>Recommended Workup:</b> {cond.recommended_workup}
+                    <p className="text-xs text-[var(--text-primary)] pt-2.5 border-t border-[var(--card-border)] leading-relaxed">
+                      <strong className="font-semibold text-[var(--primary)]">Recommended Workup: </strong>
+                      {sanitizeClinicalCopy(cond.recommended_workup)}
                     </p>
                   </div>
                 );

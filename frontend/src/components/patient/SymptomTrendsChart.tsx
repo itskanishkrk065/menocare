@@ -136,7 +136,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
 
   if (!overview && (!chartsData || !chartsData.time_series_data)) {
     return (
-      <div className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] text-center text-xs text-charcoal-muted">
+      <div className="bg-[var(--card-bg)] rounded-[22px] p-5 border border-[var(--card-border)] text-center text-xs text-[var(--text-secondary)]">
         No symptom data recorded yet.
       </div>
     );
@@ -154,27 +154,29 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
     ? `${activeItem.name} is new this period.`
     : `${activeItem.assessed_days} day(s) recorded.`;
 
+  const windowOptions = overview ? [7, 30, 60, 90] : [30, 90, 180];
+
   return (
-    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-3 h-full">
+    <div className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-4 h-full" style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="font-serif text-base font-semibold text-charcoal">
-            Symptom trend
+          <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+            Individual Symptom Trajectory
           </h3>
           {shortInterpretation && (
-            <p className="text-xs text-charcoal-muted">{shortInterpretation}</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">{shortInterpretation}</p>
           )}
         </div>
 
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-[var(--surface-secondary)] p-0.5 rounded-lg border border-[var(--card-border)] self-start">
-            {[30, 90, 180].map((d) => (
+          <div className="flex items-center space-x-1 bg-[var(--surface-soft)] p-0.5 rounded-xl border border-[var(--card-border)] self-start">
+            {windowOptions.map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => onWindowChange(d)}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
-                  windowDays === d ? 'bg-[var(--primary)] text-white' : 'text-charcoal-muted'
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums ${
+                  days === d ? 'bg-[var(--primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {d}d
@@ -195,10 +197,10 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => handleSelect(s.code)}
-              className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors ${
+              className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border motion-safe:transition-colors ${
                 isSelected
-                  ? 'bg-[var(--primary)] text-white border-sage-dark font-semibold'
-                  : 'bg-[var(--surface-secondary)] text-charcoal-muted border-[var(--card-border)] hover:text-charcoal'
+                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                  : 'bg-[var(--surface-soft)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
               }`}
             >
               {s.name}
@@ -208,18 +210,18 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       </div>
 
       {/* Chart Canvas */}
-      <div className="h-52 sm:h-56 w-full">
+      <div className="h-60 sm:h-64 w-full">
         {!hasAnyRecorded ? (
-          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-charcoal-muted">
+          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
             No observations recorded for {activeItem?.name || 'this symptom'} in the last {days} days.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={series} margin={{ top: 10, right: 14, left: 4, bottom: 0 }}>
+            <ComposedChart data={series} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+                tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
                 tickLine={false}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
                 minTickGap={48}
@@ -229,10 +231,10 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               <YAxis
                 domain={[0, 4]}
                 ticks={SEVERITY_TICKS}
-                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+                tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
                 tickLine={false}
                 axisLine={false}
-                width={68}
+                width={74}
                 tickFormatter={(v: number) => SEVERITY_LABELS[v] ?? String(v)}
               />
               <Tooltip
@@ -288,7 +290,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       </div>
 
       {/* Compact Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-[11px] text-charcoal-muted">
+      <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)] pt-1">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[var(--chart-1)]" />
           <span>Daily symptom level</span>

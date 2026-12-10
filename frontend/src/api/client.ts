@@ -307,12 +307,13 @@ export const api = {
   // Analytics
   getPatientOverview: (
     days: ReportingPeriodDays = 30,
-    options?: { signal?: AbortSignal; tz?: string; clientDate?: string }
+    options?: { signal?: AbortSignal; tz?: string; clientDate?: string; patientId?: string }
   ): Promise<PatientOverviewResponse> => {
     const params = new URLSearchParams({ days: String(days) });
     const tz = options?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz) params.set('tz', tz);
     if (options?.clientDate) params.set('client_date', options.clientDate);
+    if (options?.patientId) params.set('patient_id', options.patientId);
     return apiRequest<PatientOverviewResponse>(`/analytics/patient-overview?${params.toString()}`, {
       signal: options?.signal,
     });
