@@ -207,17 +207,17 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const medsList = formatMedsList(patient.current_medications);
 
     return (
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--card-border)] pb-4">
+      <div className="space-y-5">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--card-border)]/80 pb-4">
           <div className="min-w-0 space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] block">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)] block">
               Clinical Dossier
             </span>
-            <h2 className="font-serif text-xl font-normal text-[var(--text-primary)] leading-snug">
+            <h2 className="font-serif text-[22px] font-normal text-[var(--text-primary)] leading-tight tracking-[-0.01em]">
               {patient.full_name}
             </h2>
             {patient.email && (
-              <p className="text-xs text-[var(--text-secondary)] truncate">{patient.email}</p>
+              <p className="text-[12px] text-[var(--text-secondary)] truncate">{patient.email}</p>
             )}
           </div>
           {isMobileSheet && (
@@ -225,33 +225,33 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               type="button"
               onClick={() => setMobileSheetOpen(false)}
               aria-label="Close clinical dossier"
-              className="w-8 h-8 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-[10px] bg-[var(--surface-soft)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        {/* Demographics Wells */}
-        <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-            <span className="text-[11px] text-[var(--text-secondary)] block">STRAW+10 Stage</span>
-            <span className="font-semibold text-[var(--text-primary)] mt-0.5 block">
+        {/* Demographics */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-[14px] bg-[var(--surface-soft)]">
+            <span className="text-[11px] text-[var(--text-muted)] block">STRAW+10 Stage</span>
+            <span className="text-[13px] font-semibold text-[var(--text-primary)] mt-1 block">
               {formatStageLabel(patient.straw_stage)}
             </span>
           </div>
-          <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-            <span className="text-[11px] text-[var(--text-secondary)] block">Age</span>
-            <span className="font-semibold text-[var(--text-primary)] mt-0.5 block tabular-nums">
+          <div className="p-3.5 rounded-[14px] bg-[var(--surface-soft)]">
+            <span className="text-[11px] text-[var(--text-muted)] block">Age</span>
+            <span className="text-[13px] font-semibold text-[var(--text-primary)] mt-1 block tabular-nums">
               {patient.age ? `${patient.age} years` : '—'}
             </span>
           </div>
         </div>
 
-        {/* Review Status & Real Pending Observations */}
-        <div className="p-3.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-[var(--text-primary)]">Review Status</span>
+        {/* Clinical Review Status & Active Flags */}
+        <div className="p-4 rounded-[16px] bg-[var(--surface-soft)] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-semibold text-[var(--text-primary)]">Review Status</span>
             {alertCount > 0 ? (
               <span
                 className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
@@ -272,11 +272,11 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           </div>
 
           {activePatientAlerts.length > 0 ? (
-            <ul className="space-y-1.5 pt-1 border-t border-[var(--card-border)]">
+            <ul className="space-y-2 pt-2 border-t border-[var(--card-border)]/80">
               {activePatientAlerts.map((al) => (
                 <li
                   key={al.id}
-                  className="text-xs text-[var(--text-secondary)] flex items-baseline justify-between gap-2"
+                  className="text-[12.5px] text-[var(--text-secondary)] flex items-baseline justify-between gap-3"
                 >
                   <span className="truncate text-[var(--text-primary)] font-medium">
                     {al.condition_name}
@@ -288,7 +288,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-[12.5px] text-[var(--text-secondary)]">
               {alertCount > 0
                 ? `${alertCount} clinical observation${alertCount > 1 ? 's' : ''} awaiting review.`
                 : 'No unreviewed observations currently pending.'}
@@ -297,19 +297,19 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         </div>
 
         {/* Active Medications */}
-        <div className="space-y-1.5">
-          <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+        <div className="space-y-2">
+          <span className="text-[14px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
             <Pill className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
             <span>Active Medications</span>
           </span>
           {medsList.length === 0 ? (
-            <p className="text-xs text-[var(--text-secondary)]">None recorded</p>
+            <p className="text-[12.5px] text-[var(--text-secondary)]">None recorded</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {medsList.map((med) => (
                 <span
                   key={med}
-                  className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="px-3 py-1 rounded-[10px] bg-[var(--surface-soft)] text-[12px] font-medium text-[var(--text-primary)]"
                 >
                   {med}
                 </span>
@@ -318,16 +318,16 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           )}
         </div>
 
-        {/* Clinical Visit Activity (only when real appointments exist for this patient) */}
+        {/* Clinical Visit Activity */}
         {activePatientVisits.length > 0 && (
-          <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+          <div className="space-y-2">
+            <span className="text-[14px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
               <span>Consultations</span>
             </span>
-            <div className="divide-y divide-[var(--card-border)] rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] px-3">
+            <div className="divide-y divide-[var(--card-border)]/70 rounded-[14px] bg-[var(--surface-soft)] px-3.5">
               {activePatientVisits.map((ap) => (
-                <div key={ap.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                <div key={ap.id} className="py-2.5 flex items-center justify-between gap-2 text-[12.5px]">
                   <span className="text-[var(--text-primary)] truncate">
                     {ap.reason || 'Clinical consultation'}
                   </span>
@@ -341,11 +341,11 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
         )}
 
         {/* Primary & Secondary Actions */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-[var(--card-border)]">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-[var(--card-border)]/80">
           <button
             type="button"
             onClick={() => onSelectPatient(pid)}
-            className="flex-1 h-10 px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 motion-safe:transition-opacity"
+            className="flex-1 h-10 px-4 rounded-[12px] bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 motion-safe:transition-opacity"
           >
             <span>Open Full Chart</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -353,7 +353,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenScheduleModal(pid)}
-            className="h-10 px-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] hover:border-[var(--primary)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 motion-safe:transition-colors"
+            className="h-10 px-4 rounded-[12px] bg-[var(--surface-soft)] hover:bg-[var(--sage-fill)]/60 text-[12.5px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 motion-safe:transition-colors"
           >
             <Calendar className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
             <span>Schedule</span>
@@ -367,79 +367,61 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const pid = patient.patient_id || patient.id;
     const alertCount = patient.unacknowledged_alerts_count ?? 0;
     const isUrgent = Boolean(patient.has_high_priority_alerts);
-    const meds = formatMedsText(patient.current_medications);
     const isSelected = selectedDossierId === pid;
 
     return (
-      <button
-        key={pid}
-        type="button"
-        onClick={() => handleRowSelect(pid)}
-        onDoubleClick={() => onSelectPatient(pid)}
-        aria-current={isSelected ? 'true' : undefined}
-        className={`w-full text-left px-4 sm:px-5 motion-safe:transition-colors border-l-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]/50 ${
-          variant === 'attention' ? 'py-3.5' : 'py-3'
-        } ${
-          isSelected
-            ? 'bg-[var(--surface-soft)] border-l-[var(--primary)]'
-            : isUrgent
-            ? 'border-l-[var(--blush-strong)]/60 hover:bg-[var(--surface-soft)]/70'
-            : variant === 'attention'
-            ? 'border-l-[var(--butter-strong)]/60 hover:bg-[var(--surface-soft)]/70'
-            : 'border-l-transparent hover:bg-[var(--surface-soft)]/70'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <span
-                className={`font-semibold text-[var(--text-primary)] truncate ${
-                  variant === 'attention' ? 'text-[14px]' : 'text-[13px]'
-                }`}
-              >
+      <div key={pid} className="px-2 py-1">
+        <button
+          type="button"
+          onClick={() => handleRowSelect(pid)}
+          onDoubleClick={() => onSelectPatient(pid)}
+          aria-current={isSelected ? 'true' : undefined}
+          className={`w-full text-left px-3.5 py-2.5 rounded-[12px] motion-safe:transition-colors border-l-[3px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 ${
+            isSelected
+              ? 'bg-[var(--sage-fill)]/55 border-l-[var(--primary)]'
+              : isUrgent
+              ? 'border-l-[var(--blush-strong)]/60 hover:bg-[var(--surface-soft)]'
+              : variant === 'attention'
+              ? 'border-l-[var(--butter-strong)]/60 hover:bg-[var(--surface-soft)]'
+              : 'border-l-transparent hover:bg-[var(--surface-soft)]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-[13.5px] font-medium text-[var(--text-primary)] truncate leading-snug">
                 {patient.full_name}
-              </span>
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                {formatStageLabel(patient.straw_stage)}
-                {patient.age ? ` · ${patient.age}y` : ''}
-              </span>
+              </div>
+              {patient.email && (
+                <div className="text-[11.5px] text-[var(--text-muted)] truncate leading-snug">
+                  {patient.email}
+                </div>
+              )}
             </div>
 
-            {variant === 'attention' ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--text-muted)]">
-                {patient.email && <span className="truncate">{patient.email}</span>}
-                {meds && <span className="truncate text-[var(--text-secondary)]">Rx: {meds}</span>}
-              </div>
-            ) : (
-              meds && (
-                <div className="text-[11px] text-[var(--text-muted)] truncate">
-                  Rx: {meds}
-                </div>
-              )
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {alertCount > 0 ? (
-              <span
-                className={`text-[11px] font-semibold tabular-nums ${
-                  isUrgent ? 'text-[var(--blush-text)]' : 'text-[var(--butter-text)]'
+            <div className="flex items-center gap-2 shrink-0">
+              {alertCount > 0 ? (
+                <span
+                  className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full ${
+                    isUrgent
+                      ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                      : 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                  }`}
+                >
+                  {alertCount} pending
+                </span>
+              ) : (
+                <span className="text-[11px] font-medium text-[var(--sage-text)]">Monitored</span>
+              )}
+              <ChevronRight
+                className={`w-4 h-4 shrink-0 motion-safe:transition-transform ${
+                  isSelected ? 'text-[var(--primary)] translate-x-0.5' : 'text-[var(--text-muted)]'
                 }`}
-              >
-                {alertCount} pending
-              </span>
-            ) : (
-              <span className="text-[11px] font-medium text-[var(--sage-text)]">Monitored</span>
-            )}
-            <ChevronRight
-              className={`w-4 h-4 shrink-0 motion-safe:transition-transform ${
-                isSelected ? 'text-[var(--primary)] translate-x-0.5' : 'text-[var(--text-muted)]'
-              }`}
-              aria-hidden="true"
-            />
+                aria-hidden="true"
+              />
+            </div>
           </div>
-        </div>
-      </button>
+        </button>
+      </div>
     );
   };
 
@@ -447,8 +429,8 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     <div className="space-y-5 w-full">
       {/* Atlas Header & Cohort Composition Bar */}
       <header
-        className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-4"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        className="bg-[var(--card-bg)] rounded-[24px] p-5 sm:p-6 border border-[var(--card-border)] space-y-4"
+        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-2 flex-1 min-w-0">
@@ -478,10 +460,10 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
             )}
 
             <div className="flex flex-wrap items-baseline gap-3">
-              <h1 className="font-serif text-xl sm:text-2xl font-normal tracking-[-0.01em] text-[var(--text-primary)]">
+              <h1 className="font-serif text-[25px] sm:text-[27px] font-normal tracking-[-0.015em] text-[var(--text-primary)] leading-tight">
                 Patient Cohort Atlas
               </h1>
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              <span className="text-[12px] text-[var(--text-secondary)] tabular-nums">
                 {patients.length} patients · {attentionCount} needing review · {stableCount} monitored
               </span>
             </div>
@@ -538,8 +520,8 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                 setVisibleLimit(PAGE_SIZE);
               }}
               aria-label="Search patients"
-              placeholder="Search name, stage, or medication…"
-              className="w-full h-10 pl-10 pr-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40"
+              placeholder="Search name, email, stage, or Rx…"
+              className="w-full h-9 pl-10 pr-3 rounded-[12px] bg-[var(--surface-secondary)] border border-[var(--card-border)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/40"
             />
           </div>
         </div>
@@ -567,10 +549,10 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                     setPriorityFilter(tab.id as any);
                     setVisibleLimit(PAGE_SIZE);
                   }}
-                  className={`h-9 px-3.5 rounded-xl font-semibold motion-safe:transition-colors tabular-nums border ${
+                  className={`h-9 px-3.5 rounded-[11px] font-medium motion-safe:transition-colors tabular-nums ${
                     active
-                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
-                      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {tab.label}
@@ -633,18 +615,18 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
             {attentionGroup.length > 0 && (
               <section
                 aria-label="Requires clinical review"
-                className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
-                style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+                className="bg-[var(--card-bg)] rounded-[20px] border border-[var(--card-border)] overflow-hidden"
+                style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
               >
-                <div className="px-4 sm:px-5 py-3 bg-[var(--surface-soft)] border-b border-[var(--card-border)] flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                <div className="px-5 py-3 bg-[var(--surface-soft)]/70 border-b border-[var(--card-border)] flex items-center justify-between">
+                  <span className="text-[14px] font-semibold text-[var(--text-primary)]">
                     Requires Clinical Review
                   </span>
                   <span className="text-[11px] font-semibold text-[var(--blush-text)] tabular-nums">
                     {attentionGroup.length}
                   </span>
                 </div>
-                <div className="divide-y divide-[var(--card-border)]">
+                <div className="divide-y divide-[var(--card-border)]/60 py-1">
                   {attentionGroup.map((p) => renderPatientItem(p, 'attention'))}
                 </div>
               </section>
@@ -653,18 +635,18 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
             {monitoredGroup.length > 0 && (
               <section
                 aria-label="Monitored and stable cohort"
-                className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] overflow-hidden"
-                style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+                className="bg-[var(--card-bg)] rounded-[20px] border border-[var(--card-border)] overflow-hidden"
+                style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.04)' }}
               >
-                <div className="px-4 sm:px-5 py-3 bg-[var(--surface-soft)] border-b border-[var(--card-border)] flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                <div className="px-5 py-3 bg-[var(--surface-soft)]/70 border-b border-[var(--card-border)] flex items-center justify-between">
+                  <span className="text-[14px] font-semibold text-[var(--text-primary)]">
                     Monitored &amp; Stable Cohort
                   </span>
                   <span className="text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
                     {monitoredGroup.length}
                   </span>
                 </div>
-                <div className="divide-y divide-[var(--card-border)]">
+                <div className="divide-y divide-[var(--card-border)]/60 py-1">
                   {monitoredGroup.map((p) => renderPatientItem(p, 'monitored'))}
                 </div>
               </section>
