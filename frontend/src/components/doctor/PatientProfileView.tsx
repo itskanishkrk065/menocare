@@ -98,6 +98,18 @@ function sanitizeClinicalCopy(raw?: string | null): string {
     .trim();
 }
 
+function getLocalTodayISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function formatEpochShortDate(ts: number): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${months[d.getMonth()]} ${d.getDate()}`;
+}
+
 export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   patientId,
   patientsList,
@@ -157,11 +169,12 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
     setIsLoading(true);
     const overviewDays: ReportingPeriodDays =
       days === 7 || days === 30 || days === 60 || days === 90 ? days : 90;
+    const todayISO = getLocalTodayISO();
     try {
       const [patientsList, overview, charts, diff, timeline, notes, labs] = await Promise.all([
         api.listAuthorizedPatients().catch(() => []),
-        api.getPatientOverview(overviewDays, { patientId }).catch(() => null),
-        api.getCharts(days, patientId).catch(() => null),
+        api.getPatientOverview(overviewDays, { patientId, clientDate: todayISO }).catch(() => null),
+        api.getCharts(days, patientId, { clientDate: todayISO }).catch(() => null),
         api.getDifferential(patientId).catch(() => null),
         api.getPatientTimeline(patientId).catch(() => []),
         api.listPatientNotes(patientId).catch(() => []),
@@ -187,10 +200,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
     setWindowDays(days);
     const overviewDays: ReportingPeriodDays =
       days === 7 || days === 30 || days === 60 || days === 90 ? days : 90;
+    const todayISO = getLocalTodayISO();
     try {
       const [overview, charts] = await Promise.all([
-        api.getPatientOverview(overviewDays, { patientId }).catch(() => null),
-        api.getCharts(days, patientId).catch(() => null),
+        api.getPatientOverview(overviewDays, { patientId, clientDate: todayISO }).catch(() => null),
+        api.getCharts(days, patientId, { clientDate: todayISO }).catch(() => null),
       ]);
       if (overview) setPatientOverview(overview);
       if (charts) setChartsData(charts);
@@ -281,6 +295,15 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const burdenDelta = patientOverview?.overall_summary?.burden_delta ?? null;
   const burdenDirection = patientOverview?.overall_summary?.direction ?? 'insufficient_data';
   const burdenSeries = patientOverview?.burden_series ?? [];
+  const localTodayISO = getLocalTodayISO();
+  const burdenChartSeries = burdenSeries
+    .filter((pt) => pt.date && pt.date <= localTodayISO && pt.burden !== null && pt.burden !== undefined)
+    .map((pt) => ({
+      ...pt,
+      ts: new Date(`${pt.date}T00:00:00`).getTime(),
+    }))
+    .filter((pt) => !Number.isNaN(pt.ts))
+    .sort((a, b) => a.ts - b.ts);
   const symptomDistribution = (patientOverview?.symptom_ranking ?? []).slice(0, 8);
   const adherenceRate =
     patientOverview?.period?.adherence_pct ??
@@ -398,16 +421,16 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. ASYMMETRIC EDITORIAL PATIENT IDENTITY HEADER                           */}
+      {/* 2. MINIMALIST CLINICAL PATIENT SUMMARY HEADER (No Nested Cards)           */}
       {/* ========================================================================= */}
       <section
         className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] p-5 sm:p-6"
         style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
         data-purpose="patient-summary-hero"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-          {/* Left: Patient Identity & Clinical Context */}
-          <div className="lg:col-span-7 space-y-3.5 min-w-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* Left: Patient Identity & Inline Baseline */}
+          <div className="lg:col-span-8 space-y-4 min-w-0">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-serif text-2xl sm:text-3xl font-normal text-[var(--text-primary)] tracking-[-0.01em] leading-tight">
@@ -444,8 +467,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               </div>
             </div>
 
-            {/* Tactile Baseline & Protocol Strip */}
-            <div className="rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] px-3.5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+            {/* Clean Hairline Baseline Strip (No Nested Card) */}
+            <div className="pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
               <div className="flex items-center gap-1.5">
                 <Pill className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
                 <span className="text-[var(--text-secondary)]">Protocol:</span>
@@ -472,127 +495,85 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </div>
           </div>
 
-          {/* Right: Prominent Overall Symptom Score (/ 24) + Real Telemetry */}
-          <div className="lg:col-span-5 space-y-2.5">
-            {/* Overall Symptom Score (out of 24) Focal Readout */}
-            <div className="p-4 rounded-2xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    Overall Symptom Score
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowScoreInfo((v) => !v)}
-                    aria-label="Explain overall symptom score"
-                    aria-expanded={showScoreInfo}
-                    title="Average daily sum of 6 canonical core symptoms (0–4 each, max 24) across complete check-ins."
-                    className="text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
-                  >
-                    <Info className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                  Last {burdenPeriodDays} Days
+          {/* Right: Prominent Overall Symptom Score (/ 24) + Quiet Summary */}
+          <div className="lg:col-span-4 lg:border-l border-t lg:border-t-0 border-[var(--card-border)] pt-4 lg:pt-0 lg:pl-6 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  Overall Symptom Score
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setShowScoreInfo((v) => !v)}
+                  aria-label="Explain overall symptom score"
+                  aria-expanded={showScoreInfo}
+                  title="Average daily sum of 6 canonical core symptoms (0–4 each, max 24) across complete check-ins."
+                  className="text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
+                >
+                  <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                Last {burdenPeriodDays} Days
+              </span>
+            </div>
+
+            {showScoreInfo && (
+              <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 leading-relaxed">
+                Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, max 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 tabular-nums">
+                <span className="text-4xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] leading-none">
+                  {burdenScore !== null ? burdenScore.toFixed(1) : '—'}
+                </span>
+                <span className="text-sm font-medium text-[var(--text-muted)]">/ 24</span>
               </div>
 
-              {showScoreInfo && (
-                <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--card-bg)] border border-[var(--card-border)] rounded-lg px-2.5 py-1.5 leading-relaxed">
-                  Mean daily sum of 6 canonical core menopause symptom domains (each scored 0–4, maximum 24) across {completeDays} complete check-in{completeDays === 1 ? '' : 's'}. Unrecorded days are excluded rather than treated as symptom-free.
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-1.5 tabular-nums">
-                  <span className="text-3xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] leading-none">
-                    {burdenScore !== null ? burdenScore.toFixed(1) : '—'}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {burdenScore !== null && burdenTier ? (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      burdenTier === 'High'
+                        ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+                        : burdenTier === 'Moderate'
+                        ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
+                        : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
+                    }`}
+                  >
+                    {burdenTier}
                   </span>
-                  <span className="text-sm font-medium text-[var(--text-muted)]">/ 24</span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {burdenScore !== null && burdenTier ? (
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                        burdenTier === 'High'
-                          ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                          : burdenTier === 'Moderate'
-                          ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
-                          : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                      }`}
-                    >
-                      {burdenTier}
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-muted)]">
-                      Insufficient data
-                    </span>
-                  )}
-
-                  {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums ${
-                        burdenDirection === 'improving'
-                          ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                          : burdenDirection === 'worsening'
-                          ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                          : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {burdenDelta < 0
-                        ? `↓ ${Math.abs(burdenDelta)} vs prior`
-                        : burdenDelta > 0
-                        ? `↑ ${burdenDelta} vs prior`
-                        : 'Steady vs prior'}
-                    </span>
-                  )}
-                </div>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-muted)]">
+                    Insufficient data
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* 3-Cell Clinical Telemetry Strip */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                  Check-Ins
-                </span>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-base font-semibold text-[var(--text-primary)]">{totalCheckins}</span>
-                  <span className="text-[11px] text-[var(--text-muted)]">/ {burdenPeriodDays}d</span>
-                </div>
-                <span className="text-[10px] text-[var(--sage-text)] font-medium tabular-nums">
-                  {Math.round(adherenceRate)}% logged
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                  Alerts
-                </span>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-base font-semibold text-[var(--text-primary)]">
-                    {alertsList.length}
-                  </span>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--card-border)] tabular-nums">
+              <span>
+                {totalCheckins}/{burdenPeriodDays}d check-ins · {labCount} labs
+              </span>
+              {burdenDirection !== 'insufficient_data' && burdenDelta !== null && (
                 <span
-                  className={`text-[10px] font-medium tabular-nums ${
-                    urgentAlertCount > 0 ? 'text-[var(--blush-text)]' : 'text-[var(--text-muted)]'
+                  className={`font-semibold ${
+                    burdenDirection === 'improving'
+                      ? 'text-[var(--sage-text)]'
+                      : burdenDirection === 'worsening'
+                      ? 'text-[var(--blush-text)]'
+                      : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {urgentAlertCount > 0 ? `${urgentAlertCount} urgent` : 'No urgent'}
+                  {burdenDelta < 0
+                    ? `↓ ${Math.abs(burdenDelta)} pts vs prior`
+                    : burdenDelta > 0
+                    ? `↑ ${burdenDelta} pts vs prior`
+                    : 'Steady vs prior'}
                 </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)]">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] block">
-                  Verified Labs
-                </span>
-                <div className="mt-0.5 flex items-baseline gap-1 tabular-nums">
-                  <span className="text-base font-semibold text-[var(--text-primary)]">{labCount}</span>
-                </div>
-                <span className="text-[10px] text-[var(--text-muted)]">on file</span>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -764,13 +745,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
-                      isActive
-                        ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                        : 'bg-[var(--surface-soft)] text-[var(--text-muted)]'
+                    className={`text-[11px] font-medium tabular-nums ${
+                      isActive ? 'text-[var(--primary)]' : 'text-[var(--text-muted)]'
                     }`}
                   >
-                    {tab.count}
+                    ({tab.count})
                   </span>
                 )}
               </button>
@@ -1247,25 +1226,33 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </div>
 
             <div className="h-60 sm:h-64 w-full">
-              {burdenSeries.every((pt) => pt.burden === null) ? (
-                <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
-                  Insufficient complete 6-domain check-ins in the last {burdenPeriodDays} days to plot a 24-point score history.
+              {burdenChartSeries.length < 2 ? (
+                <div className="h-full flex flex-col items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)] space-y-1">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {burdenChartSeries.length === 0
+                      ? `No complete 6-domain check-ins recorded in the last ${burdenPeriodDays} days.`
+                      : `1 complete check-in recorded (${formatEpochShortDate(burdenChartSeries[0].ts)}: ${Number(burdenChartSeries[0].burden).toFixed(1)} / 24).`}
+                  </span>
+                  <span>
+                    {burdenChartSeries.length === 1
+                      ? 'At least 2 complete check-ins are needed to plot a symptom score trajectory.'
+                      : 'Complete all 6 core symptom domains in a check-in to compute the 24-point score.'}
+                  </span>
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={burdenSeries} margin={{ top: 12, right: 16, left: 0, bottom: 4 }}>
+                  <AreaChart data={burdenChartSeries} margin={{ top: 12, right: 16, left: 0, bottom: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
                     <XAxis
-                      dataKey="date"
+                      dataKey="ts"
+                      type="number"
+                      scale="time"
+                      domain={['dataMin', 'dataMax']}
                       tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
                       tickLine={false}
                       axisLine={{ stroke: 'var(--chart-grid)' }}
                       minTickGap={44}
-                      interval="preserveStartEnd"
-                      tickFormatter={(v: string) => {
-                        const p = String(v).split('-');
-                        return p.length === 3 ? `${p[1]}/${p[2]}` : v;
-                      }}
+                      tickFormatter={formatEpochShortDate}
                     />
                     <YAxis
                       domain={[0, 24]}
@@ -1276,7 +1263,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       width={36}
                     />
                     <Tooltip
-                      labelFormatter={(label: string) => `Date: ${label}`}
+                      labelFormatter={(label: any) => `Date: ${formatEpochShortDate(Number(label))}`}
                       formatter={(val: any, name: string) => {
                         if (val === null || val === undefined) return ['Not recorded', name];
                         return [`${Number(val).toFixed(1)} / 24`, name];
@@ -1297,18 +1284,17 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       fill="var(--chart-1)"
                       fillOpacity={0.14}
                       strokeWidth={2}
-                      connectNulls={false}
                       isAnimationActive={false}
                     />
                     <Line
                       type="monotone"
                       dataKey="sma_7"
-                      name="7-day average"
+                      name="7-day rolling avg (recorded days)"
                       stroke="var(--chart-2)"
                       strokeWidth={1.75}
                       strokeDasharray="4 3"
                       dot={false}
-                      connectNulls={false}
+                      connectNulls
                       isAnimationActive={false}
                     />
                   </AreaChart>
@@ -1316,15 +1302,22 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]" />
-                <span>Daily score (/ 24)</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
-                <span>7-day moving average</span>
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]" />
+                  <span>Daily score (/ 24)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
+                  <span>7-day rolling avg (recorded days)</span>
+                </span>
+              </div>
+              {burdenChartSeries.length > 0 && (
+                <span className="text-[var(--text-muted)] tabular-nums">
+                  {burdenChartSeries.length} recorded · up to {formatEpochShortDate(burdenChartSeries[burdenChartSeries.length - 1].ts)}
+                </span>
+              )}
             </div>
           </section>
 

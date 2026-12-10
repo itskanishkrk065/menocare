@@ -158,6 +158,8 @@ async def get_patient_overview(
 @router.get("/charts")
 async def get_time_series_charts(
     days: int = Query(default=30, ge=7, le=365),
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
     patient_id: Optional[str] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -165,12 +167,26 @@ async def get_time_series_charts(
     """Computes SMA-7 and SMA-30 time-series data for interactive frontend graphs."""
     patient = await _resolve_patient_target(patient_id, current_user, db)
 
-    start_date = date.today() - timedelta(days=days - 1)
+    if client_date is not None:
+        local_today = client_date
+    elif tz:
+        try:
+            local_today = datetime.now(ZoneInfo(tz)).date()
+        except Exception:
+            local_today = date.today()
+    else:
+        local_today = date.today()
 
-    # Fetch assessments in date range
+    start_date = local_today - timedelta(days=days - 1)
+
+    # Fetch assessments in date range up to local_today
     res = await db.execute(
         select(Assessment)
-        .where(Assessment.patient_id == patient.id, Assessment.assessment_date >= start_date)
+        .where(
+            Assessment.patient_id == patient.id,
+            Assessment.assessment_date >= start_date,
+            Assessment.assessment_date <= local_today,
+        )
         .order_by(Assessment.assessment_date.asc())
         .options(selectinload(Assessment.responses))
     )

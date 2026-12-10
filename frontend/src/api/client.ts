@@ -318,8 +318,18 @@ export const api = {
       signal: options?.signal,
     });
   },
-  getCharts: (days: number = 30, patientId?: string) =>
-    apiRequest<any>(`/analytics/charts?days=${days}${patientId ? `&patient_id=${patientId}` : ''}`),
+  getCharts: (
+    days: number = 30,
+    patientId?: string,
+    options?: { tz?: string; clientDate?: string }
+  ) => {
+    const params = new URLSearchParams({ days: String(days) });
+    if (patientId) params.set('patient_id', patientId);
+    const tz = options?.tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) params.set('tz', tz);
+    if (options?.clientDate) params.set('client_date', options.clientDate);
+    return apiRequest<any>(`/analytics/charts?${params.toString()}`);
+  },
   getDifferential: (patientId?: string) =>
     apiRequest<any>(`/analytics/differential${patientId ? `?patient_id=${patientId}` : ''}`),
 
