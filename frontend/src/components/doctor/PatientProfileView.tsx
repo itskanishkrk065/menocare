@@ -258,7 +258,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   };
 
   const filteredFeed = timelineEvents.filter((ev) => {
-    if (feedFilter === 'all') return true;
+    if (feedFilter === 'all') return ev.type !== 'alert';
     if (feedFilter === 'checkin') return ev.type === 'checkin';
     if (feedFilter === 'bleeding') return ev.type === 'bleeding';
     if (feedFilter === 'alert') return ev.type === 'alert';
@@ -813,50 +813,40 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 1: SOCIAL HEALTH TIMELINE FEED (Stitch data-purpose="timeline-feed")   */}
       {/* ========================================================================= */}
       {activeProfileTab === 'feed' && (
-        <div className="space-y-5">
-          {/* Feed Filter Bar + Post Note Action */}
-          <section className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" data-purpose="filter-and-post-bar">
-            <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1 sm:pb-0">
-              {[
-                { id: 'all', label: `All Updates (${timelineEvents.length})` },
-                { id: 'checkin', label: `Daily Check-Ins (${timelineEvents.filter(e => e.type === 'checkin').length})` },
-                { id: 'bleeding', label: `Bleeding Updates (${timelineEvents.filter(e => e.type === 'bleeding').length})` },
-                { id: 'alert', label: `Clinical Alerts (${timelineEvents.filter(e => e.type === 'alert').length})` },
-                { id: 'lab', label: `Lab Milestones (${timelineEvents.filter(e => e.type === 'lab').length})` },
-                { id: 'notes', label: `Physician Notes (${timelineEvents.filter(e => e.type === 'doctor_note').length})` },
-              ].map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => setFeedFilter(btn.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                    feedFilter === btn.id
-                      ? 'bg-[var(--text-primary)] text-white shadow-xs'
-                      : 'bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveProfileTab('notes');
-                setIsAddingNote(true);
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary)] px-3.5 py-1.5 rounded-lg shadow-xs transition-all self-start sm:self-auto shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Post Clinical Note</span>
-            </button>
+        <div className="space-y-4">
+          {/* Restrained Timeline Filter Strip */}
+          <section className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1" data-purpose="filter-and-post-bar">
+            {[
+              { id: 'all', label: `All (${timelineEvents.filter(e => e.type !== 'alert').length})` },
+              { id: 'checkin', label: `Check-Ins (${timelineEvents.filter(e => e.type === 'checkin').length})` },
+              { id: 'bleeding', label: `Bleeding (${timelineEvents.filter(e => e.type === 'bleeding').length})` },
+              { id: 'lab', label: `Labs (${timelineEvents.filter(e => e.type === 'lab').length})` },
+              { id: 'notes', label: `Notes (${timelineEvents.filter(e => e.type === 'doctor_note').length})` },
+              { id: 'alert', label: `Alerts (${timelineEvents.filter(e => e.type === 'alert').length})` },
+            ].map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setFeedFilter(btn.id)}
+                className={`h-8 px-3 rounded-xl text-xs font-medium whitespace-nowrap tabular-nums motion-safe:transition-colors ${
+                  feedFilter === btn.id
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
+                    : 'bg-[var(--card-bg)] hover:bg-[var(--surface-soft)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
+                }`}
+              >
+                {btn.label}
+              </button>
+            ))}
           </section>
 
-          {/* Differentiated Chronological Clinical Timeline */}
-          <section className="relative pl-5 ml-2 border-l border-[var(--card-border)] space-y-3.5" data-purpose="timeline-populated-feed">
+          {/* Unified Hairline-Divided Clinical Timeline Ledger */}
+          <section
+            className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] divide-y divide-[var(--card-border)] overflow-hidden"
+            style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+            data-purpose="timeline-populated-feed"
+          >
             {filteredFeed.length === 0 ? (
-              <div className="bg-[var(--card-bg)] rounded-[22px] p-12 text-center flex flex-col items-center justify-center border border-[var(--card-border)]">
+              <div className="p-12 text-center flex flex-col items-center justify-center">
                 <FileText className="w-7 h-7 text-[var(--text-muted)] mb-2.5" aria-hidden="true" />
                 <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
                   No health activity events recorded in this category
@@ -876,7 +866,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               filteredFeed.map((event) => {
                 const isExpanded = Boolean(expandedTimelineIds[event.id]);
 
-                // 1. Clinical Alert (Distinct 3px semantic left rule + expandable workup)
+                // 1. Clinical Alert Row
                 if (event.type === 'alert') {
                   const sev = String(event.severity_level || 'review').toLowerCase();
                   const isEmerg = sev === 'emergency' || sev === 'urgent' || sev === 'high';
@@ -886,21 +876,15 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   return (
                     <article
                       key={event.id}
-                      className={`relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] border-l-[3px] p-4 sm:p-5 space-y-2.5 ${
+                      className={`p-4 sm:px-6 sm:py-4 border-l-[3px] space-y-2 ${
                         isEmerg ? 'border-l-[var(--blush-strong)]' : 'border-l-[var(--butter-strong)]'
                       }`}
                     >
-                      <span
-                        className={`absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full border-2 border-[var(--card-bg)] ${
-                          isEmerg ? 'bg-[var(--blush-strong)]' : 'bg-[var(--butter-strong)]'
-                        }`}
-                        aria-hidden="true"
-                      />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
                             {event.title}
-                          </h3>
+                          </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                               isEmerg
@@ -929,7 +913,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center justify-between gap-3 pt-0.5">
                         {cleanWorkup ? (
                           <button
                             type="button"
@@ -958,40 +942,33 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   );
                 }
 
-                // 2. Bleeding Log (Compact clinical strip)
+                // 2. Bleeding Log Row
                 if (event.type === 'bleeding') {
                   return (
-                    <article
-                      key={event.id}
-                      className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
-                    >
-                      <span
-                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--blush-strong)] border-2 border-[var(--card-bg)]"
-                        aria-hidden="true"
-                      />
+                    <article key={event.id} className="p-4 sm:px-6 sm:py-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Droplet className="w-4 h-4 text-[var(--blush-text)]" aria-hidden="true" />
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{event.title}</h3>
+                          <Droplet className="w-3.5 h-3.5 text-[var(--blush-text)]" aria-hidden="true" />
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)]">{event.title}</span>
                         </div>
                         <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                        <span>
                           Flow: <strong className="text-[var(--text-primary)]">{event.status || 'Spotting'}</strong>
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                        <span className="tabular-nums">
                           Duration: <strong className="text-[var(--text-primary)]">{event.duration_days}d</strong>
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                        <span className="tabular-nums">
                           Pelvic Pain: <strong className="text-[var(--text-primary)]">{event.pelvic_pain_intensity || 0}/4</strong>
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)]">
+                        <span>
                           Clots: <strong className="text-[var(--text-primary)]">{event.has_clots ? 'Yes' : 'None'}</strong>
                         </span>
                         {event.basal_body_temp && (
-                          <span className="px-2.5 py-1 rounded-lg bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-secondary)] tabular-nums">
+                          <span className="tabular-nums">
                             BBT: <strong className="text-[var(--text-primary)]">{event.basal_body_temp}°C</strong>
                           </span>
                         )}
@@ -1000,24 +977,15 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   );
                 }
 
-                // 3. Lab Milestone (Highlighted analyte wells)
+                // 3. Lab Milestone Row
                 if (event.type === 'lab') {
                   return (
-                    <article
-                      key={event.id}
-                      className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
-                    >
-                      <span
-                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--card-bg)]"
-                        aria-hidden="true"
-                      />
+                    <article key={event.id} className="p-4 sm:px-6 sm:py-4 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <FlaskConical className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{event.title}</h3>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--sage-fill)] text-[var(--sage-text)]">
-                            Verified Lab
-                          </span>
+                          <FlaskConical className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)]">{event.title}</span>
+                          <span className="text-[11px] font-medium text-[var(--sage-text)]">Verified Lab</span>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
@@ -1048,20 +1016,13 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   );
                 }
 
-                // 4. Doctor SOAP Note (Authored clinical documentation well)
+                // 4. Doctor SOAP Note Row
                 if (event.type === 'doctor_note') {
                   return (
-                    <article
-                      key={event.id}
-                      className="relative bg-[var(--surface-soft)] rounded-2xl border border-[var(--card-border)] p-4 sm:p-5 space-y-3"
-                    >
-                      <span
-                        className="absolute -left-[25px] top-6 w-2.5 h-2.5 rounded-full bg-[var(--primary)] border-2 border-[var(--card-bg)]"
-                        aria-hidden="true"
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2.5">
+                    <article key={event.id} className="p-4 sm:px-6 sm:py-5 bg-[var(--surface-soft)]/50 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <PenTool className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+                          <PenTool className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
                           <h4 className="font-serif text-base font-normal text-[var(--text-primary)]">{event.title}</h4>
                         </div>
                         <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
@@ -1097,21 +1058,14 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   );
                 }
 
-                // 5. Daily Check-In (Compact expandable summary row)
+                // 5. Daily Check-In Row (Compact expandable summary)
                 const symptomsList: any[] = event.symptoms || [];
                 const visibleSymptoms = isExpanded ? symptomsList : symptomsList.slice(0, 4);
                 const hiddenCount = Math.max(0, symptomsList.length - 4);
                 const hasNotes = Boolean(event.patient_notes?.length);
 
                 return (
-                  <article
-                    key={event.id}
-                    className="relative bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] px-4 py-3.5 space-y-2.5"
-                  >
-                    <span
-                      className="absolute -left-[25px] top-5 w-2 h-2 rounded-full bg-[var(--card-border)] border border-[var(--text-muted)]"
-                      aria-hidden="true"
-                    />
+                  <article key={event.id} className="px-4 sm:px-6 py-3.5 space-y-2 hover:bg-[var(--surface-soft)]/40 motion-safe:transition-colors">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[13px] font-semibold text-[var(--text-primary)]">
@@ -1496,24 +1450,27 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 4: BIOCHEMICAL LAB VAULT (Blood Tests & Labs)                          */}
       {/* ========================================================================= */}
       {activeProfileTab === 'labs' && (
-        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
+        <div
+          className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--card-border)] pb-3.5">
             <div>
-              <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
-                Verified Laboratory Analytes & Blood Panels
+              <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                Verified Laboratory Analytes
               </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Extracted and verified lab values from patient scanned reports (100% Local Privacy-Safe OCR)
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Patient-verified lab values extracted from uploaded diagnostic reports.
               </p>
             </div>
-            <span className="text-xs font-semibold text-[var(--primary)] bg-[var(--accent-soft)] px-3 py-1 rounded-xl border border-[var(--accent-soft-border)]">
-              Verified Lab Analytes
+            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              {labCount} on file
             </span>
           </div>
 
           {Object.keys(diffData?.verified_labs_used || {}).length === 0 && labReports.length === 0 ? (
-            <div className="p-12 text-center text-xs text-[var(--text-muted)] bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)]">
-              No local laboratory reports uploaded or verified for this patient yet.
+            <div className="p-10 text-center text-xs text-[var(--text-secondary)] bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)]">
+              No laboratory reports uploaded or verified for this patient yet.
             </div>
           ) : (
             <div className="space-y-5">
@@ -1521,8 +1478,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {Object.entries(diffData?.verified_labs_used || {}).map(([name, val]: [string, any]) => (
                   <div key={name} className="p-3.5 bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)]">
-                    <span className="text-xs font-medium text-[var(--text-muted)] block">{name}</span>
-                    <p className="text-base font-bold text-[var(--text-primary)] mt-0.5 font-serif">{val}</p>
+                    <span className="text-xs font-medium text-[var(--text-secondary)] block">{name}</span>
+                    <p className="text-lg font-semibold text-[var(--text-primary)] mt-0.5 tabular-nums">{val}</p>
                   </div>
                 ))}
               </div>
@@ -1565,21 +1522,24 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       {/* TAB 6: DOCTOR SOAP NOTES & CARE PLAN                                      */}
       {/* ========================================================================= */}
       {activeProfileTab === 'notes' && (
-        <div className="bg-[var(--card-bg)] rounded-2xl p-6 sm:p-7 border border-[var(--card-border)] shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3.5">
+        <div
+          className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-5"
+          style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--card-border)] pb-3.5">
             <div>
-              <h3 className="text-base font-bold text-[var(--text-primary)] font-serif">
-                Clinician Longitudinal SOAP Notes & Care Plan
+              <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                Clinician SOAP Notes &amp; Care Plan
               </h3>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Structured documentation of subjective complaints, physical exams, and management plans committed to EHR.
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                Structured subjective, objective, assessment, and plan documentation.
               </p>
             </div>
 
             <button
               type="button"
               onClick={() => setIsAddingNote(!isAddingNote)}
-              className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-[var(--primary)] hover:bg-[var(--primary)] text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+              className="h-9 inline-flex items-center space-x-1.5 px-3.5 bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] rounded-xl text-xs font-semibold motion-safe:transition-opacity self-start sm:self-auto"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isAddingNote ? 'Cancel Note' : 'Draft New SOAP Note'}</span>
