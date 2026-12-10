@@ -656,7 +656,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                   <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-                      <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)] leading-snug">
+                      <h2 className="font-sans text-[16px] sm:text-[17px] font-semibold text-[var(--text-primary)] leading-snug">
                         Clinical Attention &amp; Priority Flags
                       </h2>
                     </div>
@@ -779,7 +779,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                 >
                   <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-                    <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)] leading-snug">
+                    <h2 className="font-sans text-[16px] sm:text-[17px] font-semibold text-[var(--text-primary)] leading-snug">
                       Latest Symptom Updates
                     </h2>
                   </div>
@@ -899,7 +899,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-charcoal font-serif">Clinical Summary & Doctor's Notes</h3>
+                <h3 className="text-[15px] font-semibold text-charcoal font-sans">Clinical Summary & Doctor's Notes</h3>
                 <p className="text-xs text-charcoal-muted">
                   {aiReport.is_fallback_template
                     ? 'Structured Clinical Synthesis'
@@ -1194,7 +1194,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <PenTool className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                          <h4 className="font-serif text-base font-normal text-[var(--text-primary)]">{event.title}</h4>
+                          <h4 className="font-sans text-[14px] font-semibold text-[var(--text-primary)]">{event.title}</h4>
                         </div>
                         <span className="text-xs text-[var(--text-muted)] tabular-nums">{event.date}</span>
                       </div>
@@ -1874,7 +1874,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               clinicalNotes.map((note) => (
                 <div key={note.id} className="p-4 bg-[var(--surface-soft)] rounded-xl border border-[var(--card-border)] text-xs space-y-2.5">
                   <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
-                    <span className="font-bold text-[var(--text-primary)] font-serif">{note.doctor_name || 'Attending Clinician'}</span>
+                    <span className="font-semibold text-[var(--text-primary)] font-sans">{note.doctor_name || 'Attending Clinician'}</span>
                     <span className="text-[var(--text-muted)] font-mono text-[11px]">{note.created_at}</span>
                   </div>
                   {note.content ? (
@@ -2017,7 +2017,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
           >
             <div className="px-5 py-4 flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-[18px] font-normal text-[var(--text-primary)]">
+                <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)]">
                   Personal Information
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">

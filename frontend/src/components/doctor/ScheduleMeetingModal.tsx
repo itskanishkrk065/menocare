@@ -67,7 +67,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               <Video className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-serif font-semibold text-charcoal">Schedule Clinical Consultation</h3>
+              <h3 className="text-[16px] font-sans font-semibold text-charcoal">Schedule Clinical Consultation</h3>
               <p className="text-xs text-charcoal-muted">Schedule or launch a virtual session with your patient</p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
         {success ? (
           <div className="py-12 text-center space-y-2">
             <CheckCircle2 className="w-12 h-12 text-[var(--primary)] mx-auto" />
-            <h4 className="text-base font-serif font-semibold text-charcoal">Consultation Scheduled</h4>
+            <h4 className="text-[16px] font-sans font-semibold text-charcoal">Consultation Scheduled</h4>
             <p className="text-xs text-charcoal-muted">Virtual room is ready and patient record updated.</p>
           </div>
         ) : (

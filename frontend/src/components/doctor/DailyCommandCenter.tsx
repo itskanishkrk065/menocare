@@ -411,7 +411,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                       patientNameMap[selectedAlert.patient_id] ||
                       'Patient'}
                   </span>
-                  <h3 className="font-serif text-xl font-semibold text-charcoal mt-0.5">
+                  <h3 className="font-sans text-[18px] font-semibold text-[var(--text-primary)] mt-0.5">
                     {selectedAlert.condition_name}
                   </h3>
                   {selectedAlert.created_at && (

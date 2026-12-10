@@ -158,7 +158,7 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({ patients = [], o
                 <div className="flex items-start justify-between gap-3 border-b border-[var(--card-border)] pb-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-serif text-base font-semibold text-charcoal truncate">
+                      <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)] truncate">
                         {patientName}
                       </h3>
                       <span

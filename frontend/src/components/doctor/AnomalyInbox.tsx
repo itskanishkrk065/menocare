@@ -26,7 +26,7 @@ export const AnomalyInbox: React.FC<AnomalyInboxProps> = ({ alerts, onSelectPati
           <div className="w-8 h-8 rounded-xl bg-[var(--peach-fill)] text-peach flex items-center justify-center">
             <ShieldAlert className="w-4 h-4" />
           </div>
-          <h3 className="font-serif text-base font-semibold text-charcoal">Clinical Observations</h3>
+          <h3 className="font-sans text-[15px] font-semibold text-charcoal">Clinical Observations</h3>
         </div>
 
         <span className="text-xs font-medium px-2.5 py-1 bg-[var(--surface-secondary)] text-charcoal-muted rounded-full">

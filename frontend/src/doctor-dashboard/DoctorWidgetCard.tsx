@@ -48,7 +48,7 @@ export const DoctorWidgetCard: React.FC<DoctorWidgetCardProps> = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-serif text-base font-semibold text-charcoal truncate">
+          <h2 className="font-sans text-[15px] font-semibold text-[var(--text-primary)] truncate">
             {meta.title}
           </h2>
           {subtitle && (

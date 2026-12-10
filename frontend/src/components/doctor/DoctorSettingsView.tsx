@@ -252,7 +252,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
                   <Stethoscope className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-serif text-lg font-medium text-[var(--text-primary)]">
+                  <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)]">
                     Clinician &amp; Practice Details
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -437,7 +437,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
           <div className="bg-[var(--card-bg)] rounded-2xl p-6 border border-[var(--card-border)] space-y-4">
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-[var(--primary)]" />
-              <h2 className="font-serif text-lg font-semibold text-charcoal">
+              <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)]">
                 Account &amp; Pairing Code
               </h2>
             </div>
@@ -489,7 +489,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
                   <Layout className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-serif text-lg font-medium text-[var(--text-primary)]">
+                  <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)]">
                     Workspace Navigation
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
@@ -560,7 +560,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
             style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
           >
             <div>
-              <h3 className="font-serif text-lg font-medium text-[var(--text-primary)] mb-3">Theme Mode</h3>
+              <h3 className="font-sans text-[16px] font-semibold text-[var(--text-primary)] mb-3">Theme Mode</h3>
             <div className="flex flex-wrap gap-2">
               {(['light', 'dark', 'system'] as AppearanceMode[]).map((mode) => (
                 <button
@@ -580,7 +580,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
           </div>
 
           <div>
-            <h3 className="font-serif text-lg font-semibold text-charcoal mb-3">Colour Palette</h3>
+            <h3 className="font-sans text-[16px] font-semibold text-[var(--text-primary)] mb-3">Colour Palette</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {OFFICIAL_PALETTES.map((p) => {
                 const active = palette === p.id;
@@ -670,7 +670,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
               <span className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--accent-border)] shrink-0">
                 <Bell className="w-4 h-4" aria-hidden="true" />
               </span>
-              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+              <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)]">
                 Clinical Notification Preferences
               </h2>
             </div>

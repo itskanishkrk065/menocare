@@ -213,7 +213,7 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
             <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)] block">
               Clinical Dossier
             </span>
-            <h2 className="font-serif text-[22px] font-normal text-[var(--text-primary)] leading-tight tracking-[-0.01em]">
+            <h2 className="font-sans text-[18px] font-medium text-[var(--text-primary)] leading-tight tracking-[-0.01em]">
               {patient.full_name}
             </h2>
             {patient.email && (

@@ -79,7 +79,7 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
             <span className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
               <Stethoscope className="w-5 h-5" />
             </span>
-            <h3 className="text-base font-serif font-semibold text-charcoal">
+            <h3 className="text-[15px] font-sans font-semibold text-charcoal">
               Hormone Therapy Clinical Guide (NAMS / BMS Guidelines)
             </h3>
           </div>

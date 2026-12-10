@@ -302,13 +302,13 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="bg-[var(--sage-fill)] px-3.5 py-2 rounded-xl border border-[#C7DFCD] text-center">
             <div className="text-[11px] font-medium text-[var(--sage-text)]">Upcoming</div>
-            <div className="font-serif text-base font-semibold text-[var(--sage-text)] tabular-nums">
+            <div className="font-sans text-base font-semibold text-[var(--sage-text)] tabular-nums">
               {categorized.upcoming.length}
             </div>
           </div>
           <div className="bg-[var(--peach-fill)] px-3.5 py-2 rounded-xl border border-[var(--peach-accent)] text-center">
             <div className="text-[11px] font-medium text-[var(--text-secondary)]">Past · Action</div>
-            <div className="font-serif text-base font-semibold text-[var(--text-primary)] tabular-nums">
+            <div className="font-sans text-base font-semibold text-[var(--text-primary)] tabular-nums">
               {categorized.pastDue.length}
             </div>
           </div>
@@ -405,7 +405,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
-              <span className="min-w-[148px] text-center font-serif text-base font-medium text-[var(--text-primary)] tabular-nums">
+              <span className="min-w-[148px] text-center font-sans text-[14px] font-semibold text-[var(--text-primary)] tabular-nums">
                 {formatPeriodLabel(viewMode, cursorISO)}
               </span>
               <button
@@ -455,7 +455,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
             <div className="rounded-2xl p-12 text-center bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-3">
               <Calendar className="w-8 h-8 text-[var(--primary)]/60 mx-auto" aria-hidden="true" />
               <div className="space-y-1">
-                <p className="font-serif text-base font-medium text-[var(--text-primary)]">
+                <p className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
                   {showFocusedTodayList
                     ? 'No appointments scheduled for today'
                     : 'No consultations match this filter'}
@@ -488,7 +488,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
                       <button
                         type="button"
                         onClick={() => appt.patient_id && onSelectPatient?.(appt.patient_id)}
-                        className="font-serif font-medium text-base text-[var(--text-primary)] hover:text-[var(--primary)] text-left"
+                        className="font-sans font-semibold text-[14px] text-[var(--text-primary)] hover:text-[var(--primary)] text-left"
                       >
                         {appt.patient_name || 'Patient'}
                       </button>
@@ -646,7 +646,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
             <div className="p-4 sm:p-5 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="font-serif text-base font-medium text-[var(--text-primary)] tabular-nums">
+                  <h2 className="font-sans text-[16px] font-semibold text-[var(--text-primary)] tabular-nums">
                     {formatPeriodLabel('day', selectedDayISO)}
                   </h2>
                   {selectedDayISO === todayIso && (
@@ -780,7 +780,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
         <div className="rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
             <div className="flex items-center gap-2.5">
-              <h2 className="font-serif text-lg font-medium text-[var(--text-primary)] tabular-nums">
+              <h2 className="font-sans text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
                 {formatPeriodLabel('day', cursorISO)}
               </h2>
               {cursorISO === todayIso && (
@@ -798,7 +798,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
             <div className="py-10 text-center space-y-3">
               <Clock className="w-8 h-8 text-[var(--primary)]/50 mx-auto" aria-hidden="true" />
               <div>
-                <p className="font-serif text-base font-medium text-[var(--text-primary)]">
+                <p className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
                   No appointments on {formatPeriodLabel('day', cursorISO)}
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
@@ -827,7 +827,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
                         <button
                           type="button"
                           onClick={() => appt.patient_id && onSelectPatient?.(appt.patient_id)}
-                          className="font-serif text-base font-medium text-[var(--text-primary)] hover:text-[var(--primary)]"
+                          className="font-sans text-[14px] font-semibold text-[var(--text-primary)] hover:text-[var(--primary)]"
                         >
                           {appt.patient_name || 'Patient'}
                         </button>
@@ -893,7 +893,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
                   <span className="text-xs font-medium text-[var(--primary)] tabular-nums">
                     {getApptDateKey(inspectedAppt)}
                   </span>
-                  <h3 className="font-serif text-xl font-normal text-[var(--text-primary)] mt-0.5">
+                  <h3 className="font-sans text-[18px] font-semibold text-[var(--text-primary)] mt-0.5">
                     {inspectedAppt.patient_name || 'Patient'}
                   </h3>
                 </div>

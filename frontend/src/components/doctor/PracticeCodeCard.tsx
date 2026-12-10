@@ -27,7 +27,7 @@ export const PracticeCodeCard: React.FC<PracticeCodeCardProps> = ({ practiceCode
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="font-serif text-lg font-semibold text-charcoal">
+              <h2 className="font-sans text-[16px] font-semibold text-charcoal">
                 Clinic Pairing Code
               </h2>
               <span className="text-xs bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] px-2.5 py-0.5 rounded-full font-medium">

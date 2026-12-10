@@ -42,7 +42,7 @@ export const DoctorWidgetLibraryDrawer: React.FC<DoctorWidgetLibraryDrawerProps>
         <div className="space-y-5">
           <div className="flex items-start justify-between gap-3 border-b border-[var(--card-border)] pb-4">
             <div>
-              <h2 className="font-serif text-xl font-semibold text-charcoal">
+              <h2 className="font-sans text-[18px] font-semibold text-[var(--text-primary)]">
                 Clinical Widget Library
               </h2>
               <p className="text-xs text-charcoal-muted mt-0.5">
