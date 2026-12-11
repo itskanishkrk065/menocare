@@ -1,5 +1,8 @@
 """Database engine and async session configuration."""
 
+import logging
+import os
+import socket
 from typing import AsyncGenerator
 from urllib.parse import urlparse, urlunparse
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
@@ -7,10 +10,26 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import text
 from backend.app.core.config import settings
 
+logger = logging.getLogger(__name__)
+
 
 class Base(DeclarativeBase):
     """Base model class with automatic naming conventions."""
     pass
+
+
+def _is_pg_host_resolvable(db_url: str) -> bool:
+    """Returns True if the PostgreSQL hostname resolves via DNS."""
+    try:
+        parsed = urlparse(db_url)
+        host = parsed.hostname
+        port = parsed.port or 5432
+        if not host:
+            return False
+        socket.getaddrinfo(host, port)
+        return True
+    except OSError:
+        return False
 
 
 def prepare_engine_args(raw_url: str):
@@ -22,6 +41,13 @@ def prepare_engine_args(raw_url: str):
         db_url = "postgresql+asyncpg://" + db_url[len("postgres://"):]
     elif db_url.startswith("postgresql://"):
         db_url = "postgresql+asyncpg://" + db_url[len("postgresql://"):]
+
+    if "asyncpg" in db_url and not os.getenv("VERCEL") and not _is_pg_host_resolvable(db_url):
+        logger.warning(
+            "PostgreSQL host could not be resolved (offline or DNS unavailable); "
+            "falling back to local SQLite './menopause.db'."
+        )
+        db_url = "sqlite+aiosqlite:///./menopause.db"
 
     if "sqlite" in db_url:
         connect_args["check_same_thread"] = False
