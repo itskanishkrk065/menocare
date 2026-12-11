@@ -53,6 +53,26 @@
     --ab-radar: #5B6F54;
     --ab-rev-a: #5B6F54;
     --ab-rev-b: #7A9B96;
+
+    /* Shared MenoCare Design System Tokens */
+    --mc-canvas: #F5F3ED;
+    --mc-surface: #FFFFFF;
+    --mc-surface-secondary: #EEF1EB;
+    --mc-surface-sage: #E3EAE1;
+    --mc-eucalyptus: #C8D8CB;
+    --mc-forest: #24584B;
+    --mc-forest-hover: #1D473D;
+    --mc-text: #292D2A;
+    --mc-text-muted: #747B75;
+    --mc-border: #E7E9E3;
+    --mc-coral: #E7B6A9;
+    --mc-amber: #E8D49A;
+    --mc-radius-panel: 22px;
+    --mc-radius-widget: 18px;
+    --mc-radius-inner: 12px;
+    --mc-radius-control: 10px;
+    --mc-shadow-card: 0 2px 10px -2px rgba(41, 45, 42, 0.04), 0 1px 3px rgba(41, 45, 42, 0.03);
+    --mc-shadow-hover: 0 6px 18px -4px rgba(41, 45, 42, 0.07), 0 2px 6px rgba(41, 45, 42, 0.04);
   }
 
   /* Phase 5: Dark Mode (warm charcoal, accessible contrast) */
@@ -99,6 +119,22 @@
     --color-foreground: #F1EFE9;
     --color-muted-foreground: #B8B7AF;
     --color-muted: #2B302D;
+
+    /* Shared MenoCare Design System Tokens (Dark) */
+    --mc-canvas: #1A1D1B;
+    --mc-surface: #232725;
+    --mc-surface-secondary: #2A2F2C;
+    --mc-surface-sage: #243429;
+    --mc-eucalyptus: #344A3B;
+    --mc-forest: #78A684;
+    --mc-forest-hover: #8BB897;
+    --mc-text: #F1EFE9;
+    --mc-text-muted: #B8B7AF;
+    --mc-border: #383F3B;
+    --mc-coral: #E09A89;
+    --mc-amber: #E0B85C;
+    --mc-shadow-card: 0 2px 10px -2px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.18);
+    --mc-shadow-hover: 0 6px 18px -4px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.22);
   }
 
   /* Ensure legacy Tailwind & literal utility classes adapt cleanly to ALL palettes & Light/Dark */

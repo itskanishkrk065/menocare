@@ -11,6 +11,7 @@ import {
   type DoctorWidgetGroup,
 } from './doctorWidgetRegistry';
 import { DoctorWidgetRenderer, type DoctorDrillDown } from './DoctorWidgets';
+import { DoctorWidgetSurface, DoctorWidgetHeader } from './DoctorWidgetPrimitives';
 
 export interface DoctorRuntimeExtras {
   widgetsData: any;
@@ -129,18 +130,8 @@ function buildDoctorRegistry(): Record<string, DashboardRegistryEntry> {
           );
         }
         return (
-          <div
-            className="bg-[var(--card-bg)] rounded-[22px] border border-[var(--card-border)] p-5 sm:p-6 h-full flex flex-col gap-4"
-            style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
-          >
-            <div>
-              <h3 className="font-sans text-[15px] leading-snug font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                {meta.title}
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                {meta.denominator}
-              </p>
-            </div>
+          <DoctorWidgetSurface ariaLabel={meta.title}>
+            <DoctorWidgetHeader title={meta.title} subtitle={meta.denominator} />
             <div className="flex-1 min-h-0">
               <DoctorWidgetRenderer
                 widgetId={meta.id}
@@ -157,7 +148,7 @@ function buildDoctorRegistry(): Record<string, DashboardRegistryEntry> {
                 onInspectAlert={doc.onInspectAlert}
               />
             </div>
-          </div>
+          </DoctorWidgetSurface>
         );
       },
     };
@@ -176,7 +167,7 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'M',
       size_preset: 'M',
       width_units: 5,
-      height_units: 14,
+      height_units: 12,
       x: 0,
       y: 0,
       view: 'summary',
@@ -189,7 +180,7 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'M',
       size_preset: 'M',
       width_units: 7,
-      height_units: 7,
+      height_units: 6,
       x: 41.7,
       y: 0,
       view: 'summary',
@@ -202,9 +193,9 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'S',
       size_preset: 'S',
       width_units: 4,
-      height_units: 7,
+      height_units: 6,
       x: 41.7,
-      y: 152,
+      y: 130,
       view: 'summary',
       orientation: 'horizontal',
       config: {},
@@ -215,9 +206,9 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'S',
       size_preset: 'S',
       width_units: 3,
-      height_units: 7,
+      height_units: 6,
       x: 75,
-      y: 152,
+      y: 130,
       view: 'summary',
       orientation: 'horizontal',
       config: {},
@@ -228,9 +219,9 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'M',
       size_preset: 'M',
       width_units: 7,
-      height_units: 22,
+      height_units: 20,
       x: 0,
-      y: 304,
+      y: 264,
       view: 'summary',
       orientation: 'horizontal',
       config: {},
@@ -241,9 +232,9 @@ export function getDefaultDoctorDashboardLayout(): DashboardLayout {
       size: 'M',
       size_preset: 'M',
       width_units: 5,
-      height_units: 22,
+      height_units: 20,
       x: 58.3,
-      y: 304,
+      y: 264,
       view: 'chart',
       orientation: 'horizontal',
       config: {},

@@ -149,12 +149,12 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={tab.label}
                     title={isCompact ? tab.label : undefined}
-                    className={`min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border-l-4 ${
+                    className={`min-h-[42px] flex items-center gap-2.5 px-3 py-2 rounded-[11px] text-[12.5px] font-medium transition-colors ${
                       isCompact ? 'justify-center px-2' : ''
                     } ${
                       isActive
-                        ? 'bg-[var(--sage-fill)] text-[var(--sage-text)] border-l-[var(--primary)] border border-[var(--primary)]/35'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--page-bg)] border-l-transparent border border-transparent'
+                        ? 'bg-[var(--mc-surface-sage)] text-[var(--sage-text)] font-semibold'
+                        : 'text-[var(--mc-text-muted)] hover:text-[var(--mc-text)] hover:bg-[var(--mc-surface-secondary)]'
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />

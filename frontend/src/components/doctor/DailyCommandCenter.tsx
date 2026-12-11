@@ -299,17 +299,16 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Editorial Greeting Card */}
+      {/* Workspace Header */}
       <header
-        className="rounded-2xl p-5 border border-[var(--card-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="rounded-[22px] px-5 py-4 sm:px-6 sm:py-5 border border-[var(--mc-border)] bg-[var(--mc-surface)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         style={{
-          background: 'var(--greeting-bg)',
-          boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
+          boxShadow: 'var(--mc-shadow-card)',
         }}
       >
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <span className="font-medium text-[var(--primary)]">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--mc-text-muted)]">
+            <span className="font-medium text-[var(--mc-forest)]">
               {clinicName || 'MenoCare Clinical Practice'}
             </span>
             {practiceCode && (
@@ -318,28 +317,28 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[var(--primary)] text-[11px] font-mono text-[var(--text-primary)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[8px] bg-[var(--mc-surface-secondary)] hover:bg-[var(--mc-surface-sage)] text-[11px] font-mono text-[var(--mc-text)] transition-colors"
                   title="Copy Patient Pairing Code"
                 >
                   <span>Code: {practiceCode}</span>
                   {copiedCode ? (
-                    <Check className="w-3 h-3 text-[var(--primary)]" />
+                    <Check className="w-3 h-3 text-[var(--mc-forest)]" />
                   ) : (
-                    <Copy className="w-3 h-3 text-[var(--text-secondary)]" />
+                    <Copy className="w-3 h-3 text-[var(--mc-text-muted)]" />
                   )}
                 </button>
               </>
             )}
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-normal tracking-[-0.02em] text-[var(--text-primary)] text-balance">
-            Good morning, {greetingName}
+          <h1 className="font-serif text-[25px] sm:text-[28px] font-normal tracking-[-0.015em] text-[var(--mc-text)] text-balance leading-tight">
+            {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'}, {greetingName}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {/* Reporting Window Selector */}
           <div
-            className="inline-flex items-center bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl p-1"
+            className="inline-flex items-center bg-[var(--mc-surface-secondary)] rounded-[11px] p-1"
             role="group"
             aria-label="Widget reporting window"
           >
@@ -348,10 +347,10 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
                 key={d}
                 type="button"
                 onClick={() => setWindowDays(d)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors tabular-nums ${
+                className={`px-2.5 py-1 rounded-[8px] text-[12px] font-medium transition-colors tabular-nums ${
                   windowDays === d
-                    ? 'bg-[var(--primary)] text-white'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--mc-forest)] text-white'
+                    : 'text-[var(--mc-text-muted)] hover:text-[var(--mc-text)]'
                 }`}
               >
                 {d}d
@@ -362,7 +361,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           <button
             type="button"
             onClick={() => triggerSchedule()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition-colors"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-[11px] text-[12.5px] font-semibold bg-[var(--mc-forest)] hover:bg-[var(--mc-forest-hover)] text-white transition-colors"
           >
             <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Book Consultation</span>

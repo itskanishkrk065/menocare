@@ -29,6 +29,11 @@ import {
 } from 'lucide-react';
 import { OVERVIEW_COLORS } from '../theme/overviewTokens';
 import type { DashboardComponentSize } from '../dashboard/types';
+import {
+  DoctorWidgetSurface,
+  DoctorWidgetHeader,
+  DoctorWidgetActionLink,
+} from './DoctorWidgetPrimitives';
 
 export interface DoctorDrillDown {
   tab: 'patients' | 'consultations' | 'diagnostics' | 'messages' | 'overview';
@@ -252,33 +257,25 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     const newMonth = qm.new_patients_this_month ?? 0;
     const stages = (data?.stage_distribution || []).slice(0, 3);
     return (
-      <button
-        type="button"
+      <DoctorWidgetSurface
+        interactive
         onClick={() => onDrillDown({ tab: 'patients' })}
-        className="w-full h-full text-left rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] bg-[var(--card-bg)] hover:border-[var(--primary)]/60 transition-all flex flex-col justify-between gap-3"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        ariaLabel="Total Patients"
       >
-        <div className="flex items-start justify-between gap-3 w-full">
-          <div className="min-w-0">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)] block leading-snug">
-              Total Patients
-            </span>
-            <span className="text-xs text-[var(--text-secondary)] block mt-0.5">
-              Active linked cohort
-            </span>
-          </div>
-          <span className="w-8 h-8 rounded-lg bg-[var(--sage-fill)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4" aria-hidden="true" />
-          </span>
-        </div>
+        <DoctorWidgetHeader
+          title="Total Patients"
+          subtitle="Active linked cohort"
+          icon={<Users className="w-4 h-4" />}
+          iconTone="sage"
+        />
 
         <div className="flex flex-wrap items-end justify-between gap-3 w-full">
           <div className="flex items-baseline gap-3">
-            <span className="font-sans text-[40px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums leading-none">
+            <span className="font-sans text-[38px] font-semibold tracking-[-0.03em] text-[var(--mc-text)] tabular-nums leading-none">
               {val}
             </span>
             {effectiveSize !== 'S' && (
-              <span className="text-xs font-medium text-[var(--sage-text)] bg-[var(--sage-fill)] px-2.5 py-0.5 rounded-full tabular-nums">
+              <span className="text-[11.5px] font-medium text-[var(--sage-text)] bg-[var(--mc-surface-sage)] px-2.5 py-0.5 rounded-full tabular-nums">
                 {newMonth} new this month
               </span>
             )}
@@ -289,33 +286,30 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
               {stages.map((st: any) => (
                 <span
                   key={st.key || st.label}
-                  className="px-2.5 py-1 rounded-full bg-[var(--surface-soft)] border border-[var(--card-border)] text-[11px] font-medium text-[var(--text-secondary)] tabular-nums"
+                  className="px-2.5 py-1 rounded-[10px] bg-[var(--mc-surface-secondary)] text-[11px] font-medium text-[var(--mc-text-muted)] tabular-nums"
                 >
-                  {st.label}: <strong className="text-[var(--text-primary)]">{st.count}</strong>
+                  {st.label}: <strong className="text-[var(--mc-text)]">{st.count}</strong>
                 </span>
               ))}
             </div>
           )}
 
-          <span className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1 shrink-0">
-            <span>Directory</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </span>
+          <DoctorWidgetActionLink label="Directory" />
         </div>
 
         {effectiveSize === 'L' && !isWideKpi && stages.length > 0 && (
-          <div className="pt-2.5 border-t border-[var(--card-border)] flex flex-wrap gap-2 w-full">
+          <div className="pt-2.5 border-t border-[var(--mc-border)] flex flex-wrap gap-2 w-full">
             {stages.map((st: any) => (
               <span
                 key={st.key || st.label}
-                className="px-2.5 py-0.5 rounded-full bg-[var(--surface-soft)] text-[11px] font-medium text-[var(--text-secondary)] tabular-nums"
+                className="px-2.5 py-0.5 rounded-[10px] bg-[var(--mc-surface-secondary)] text-[11px] font-medium text-[var(--mc-text-muted)] tabular-nums"
               >
                 {st.label}: {st.count}
               </span>
             ))}
           </div>
         )}
-      </button>
+      </DoctorWidgetSurface>
     );
   }
 
@@ -326,78 +320,57 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     const hasAttention = val > 0;
     const attentionBreakdown = (data?.patients_requiring_attention || []) as { priority: string; count: number }[];
     return (
-      <button
-        type="button"
+      <DoctorWidgetSurface
+        interactive
         onClick={() => onDrillDown({ tab: 'patients', priority: 'attention' })}
-        className="w-full h-full text-left rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] bg-[var(--card-bg)] hover:border-[var(--primary)]/60 transition-all flex flex-col justify-between gap-4"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        ariaLabel="Patients Needing Attention"
       >
-        <div className="flex items-start justify-between gap-3 w-full">
-          <div className="min-w-0">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)] flex items-center gap-1.5 leading-snug">
-              {hasAttention && (
-                <span className="w-2 h-2 rounded-full bg-[var(--blush-strong)] shrink-0" aria-hidden="true" />
-              )}
-              <span>Patients Needing Attention</span>
-            </span>
-            <span className="text-xs text-[var(--text-secondary)] block mt-0.5 tabular-nums">
-              {pendingObs} unreviewed observations
-            </span>
-          </div>
-          <span
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              hasAttention
-                ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                : 'bg-[var(--surface-soft)] text-[var(--primary)]'
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-          </span>
-        </div>
+        <DoctorWidgetHeader
+          title="Patients Needing Attention"
+          subtitle={`${pendingObs} unreviewed observations`}
+          leadingDot={hasAttention ? 'var(--blush-strong)' : undefined}
+          icon={<ShieldAlert className="w-4 h-4" />}
+          iconTone={hasAttention ? 'alert' : 'neutral'}
+        />
 
         <div className="flex items-baseline justify-between gap-3 w-full">
           <span
-            className={`font-sans font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums leading-none ${
-              isTallKpi ? 'text-[52px]' : 'text-[40px]'
+            className={`font-sans font-semibold tracking-[-0.03em] text-[var(--mc-text)] tabular-nums leading-none ${
+              isTallKpi ? 'text-[44px]' : 'text-[38px]'
             }`}
           >
             {val}
           </span>
           {effectiveSize !== 'S' && !isTallKpi && (
             <span
-              className={`text-xs font-medium px-2.5 py-0.5 rounded-full tabular-nums ${
+              className={`text-[11.5px] font-medium px-2.5 py-0.5 rounded-full tabular-nums ${
                 emergency > 0
                   ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
-                  : 'bg-[var(--surface-soft)] text-[var(--text-secondary)]'
+                  : 'bg-[var(--mc-surface-secondary)] text-[var(--mc-text-muted)]'
               }`}
             >
               {emergency} emergency priority
             </span>
           )}
-          {!isTallKpi && (
-            <span className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1 shrink-0">
-              <span>Triage</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </span>
-          )}
+          {!isTallKpi && <DoctorWidgetActionLink label="Triage" />}
         </div>
 
         {(isTallKpi || effectiveSize === 'L') && (
           <div className="space-y-3 w-full">
             {attentionBreakdown.length > 0 && (
-              <div className="rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] p-3 space-y-2">
+              <div className="rounded-[12px] bg-[var(--mc-surface-secondary)] p-3.5 space-y-2.5">
                 {attentionBreakdown.map((p) => {
                   const isEm = String(p.priority).toLowerCase() === 'emergency';
                   const pct = val > 0 ? Math.round((p.count / val) * 100) : 0;
                   return (
                     <div key={p.priority} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs tabular-nums">
-                        <span className="font-medium text-[var(--text-primary)]">{p.priority}</span>
-                        <span className="text-[var(--text-secondary)]">
-                          <strong className="font-semibold text-[var(--text-primary)]">{p.count}</strong> · {pct}%
+                      <div className="flex items-center justify-between text-[12px] tabular-nums">
+                        <span className="font-medium text-[var(--mc-text)]">{p.priority}</span>
+                        <span className="text-[var(--mc-text-muted)]">
+                          <strong className="font-semibold text-[var(--mc-text)]">{p.count}</strong> · {pct}%
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-[var(--card-bg)] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-[var(--mc-surface)] overflow-hidden">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -412,7 +385,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
               </div>
             )}
             {isTallKpi && (
-              <div className="w-full py-2.5 px-4 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] flex items-center justify-between text-xs font-semibold">
+              <div className="w-full py-2.5 px-4 rounded-[12px] bg-[var(--mc-forest)] text-white flex items-center justify-between text-[12px] font-semibold">
                 <span className="tabular-nums opacity-90 font-medium">
                   {emergency} emergency · {pendingObs} pending
                 </span>
@@ -424,7 +397,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
             )}
           </div>
         )}
-      </button>
+      </DoctorWidgetSurface>
     );
   }
 
@@ -436,48 +409,43 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
       return d && d < todayISO && a.status !== 'cancelled' && a.status !== 'completed';
     }).length;
     return (
-      <button
-        type="button"
+      <DoctorWidgetSurface
+        interactive
         onClick={() => onDrillDown({ tab: 'consultations', consultFilter: 'upcoming' })}
-        className="w-full h-full text-left rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] bg-[var(--card-bg)] hover:border-[var(--primary)]/60 transition-all flex flex-col justify-between gap-3"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        ariaLabel="Upcoming Appointments"
       >
-        <div className="flex items-start justify-between gap-3 w-full">
-          <div className="min-w-0">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)] block leading-snug">
-              Upcoming Appointments
-            </span>
-            <span className="text-xs text-[var(--text-secondary)] block mt-0.5 tabular-nums">
-              {todayCnt} scheduled today
-            </span>
-          </div>
-          <span className="w-8 h-8 rounded-lg bg-[var(--surface-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <CalendarCheck className="w-4 h-4" aria-hidden="true" />
-          </span>
-        </div>
+        <DoctorWidgetHeader
+          title="Upcoming Appointments"
+          subtitle={`${todayCnt} scheduled today`}
+          icon={<CalendarCheck className="w-4 h-4" />}
+        />
 
         <div className="flex items-end justify-between gap-3 w-full">
-          <span className="font-sans text-[40px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums leading-none">
-            {val}
-          </span>
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-sans text-[38px] font-semibold tracking-[-0.03em] text-[var(--mc-text)] tabular-nums leading-none">
+              {val}
+            </span>
+            {val === 0 && (
+              <span className="text-[11.5px] text-[var(--mc-text-muted)]">
+                No upcoming visits
+              </span>
+            )}
+          </div>
           {effectiveSize !== 'S' && pastAction > 0 && (
-            <span className="text-xs font-medium text-[var(--butter-text)] bg-[var(--butter-fill)] px-2.5 py-0.5 rounded-full tabular-nums">
+            <span className="text-[11.5px] font-medium text-[var(--butter-text)] bg-[var(--butter-fill)] px-2.5 py-0.5 rounded-full tabular-nums">
               {pastAction} past action needed
             </span>
           )}
-          <span className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1 shrink-0">
-            <span>Calendar</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </span>
+          <DoctorWidgetActionLink label="Calendar" />
         </div>
 
         {effectiveSize === 'L' && (
-          <div className="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between text-xs text-[var(--text-secondary)] w-full">
+          <div className="pt-2.5 border-t border-[var(--mc-border)] flex items-center justify-between text-[12px] text-[var(--mc-text-muted)] w-full">
             <span>Telehealth &amp; in-clinic schedule</span>
             <span className="tabular-nums">{pastAction} awaiting completion</span>
           </div>
         )}
-      </button>
+      </DoctorWidgetSurface>
     );
   }
 
@@ -486,57 +454,43 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
     const overdue = qm.overdue_followups ?? 0;
     const hasOverdue = overdue > 0;
     return (
-      <button
-        type="button"
+      <DoctorWidgetSurface
+        interactive
         onClick={() => onDrillDown({ tab: 'consultations' })}
-        className="w-full h-full text-left rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] bg-[var(--card-bg)] hover:border-[var(--primary)]/60 transition-all flex flex-col justify-between gap-3"
-        style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+        ariaLabel="Pending Follow-ups"
       >
-        <div className="flex items-start justify-between gap-3 w-full">
-          <div className="min-w-0">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)] block leading-snug">
-              Pending Follow-ups
-            </span>
-            <span
-              className={`text-xs block mt-0.5 tabular-nums ${
-                hasOverdue ? 'text-[var(--blush-text)] font-medium' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {overdue} overdue
-            </span>
-          </div>
-          <span
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              hasOverdue
-                ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
-                : 'bg-[var(--surface-soft)] text-[var(--primary)]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4" aria-hidden="true" />
-          </span>
-        </div>
+        <DoctorWidgetHeader
+          title="Pending Follow-ups"
+          subtitle={`${overdue} overdue`}
+          icon={<ClipboardList className="w-4 h-4" />}
+          iconTone={hasOverdue ? 'warning' : 'neutral'}
+        />
 
         <div className="flex items-end justify-between gap-3 w-full">
-          <span className="font-sans text-[40px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums leading-none">
-            {val}
-          </span>
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-sans text-[38px] font-semibold tracking-[-0.03em] text-[var(--mc-text)] tabular-nums leading-none">
+              {val}
+            </span>
+            {val === 0 && !hasOverdue && (
+              <span className="text-[11.5px] text-[var(--mc-text-muted)]">
+                All caught up
+              </span>
+            )}
+          </div>
           {effectiveSize !== 'S' && (
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
+            <span className="text-[11.5px] font-medium text-[var(--mc-text-muted)]">
               Due today: 0
             </span>
           )}
-          <span className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1 shrink-0">
-            <span>Review</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </span>
+          <DoctorWidgetActionLink label="Review" />
         </div>
 
         {effectiveSize === 'L' && (
-          <div className="pt-2.5 border-t border-[var(--card-border)] text-xs text-[var(--text-secondary)] w-full">
+          <div className="pt-2.5 border-t border-[var(--mc-border)] text-[12px] text-[var(--mc-text-muted)] w-full">
             No dedicated follow-up due-date records in backend schema.
           </div>
         )}
-      </button>
+      </DoctorWidgetSurface>
     );
   }
 

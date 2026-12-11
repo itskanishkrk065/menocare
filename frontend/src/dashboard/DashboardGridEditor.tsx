@@ -935,9 +935,10 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             <button
               type="button"
               onClick={handleStartEdit}
-              className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5"
+              className="h-9 px-3.5 rounded-[11px] bg-[var(--mc-surface)] border border-[var(--mc-border)] text-[12px] font-semibold text-[var(--mc-text)] hover:bg-[var(--mc-surface-secondary)] inline-flex items-center gap-1.5 transition-colors"
+              style={{ boxShadow: 'var(--mc-shadow-card)' }}
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <LayoutGrid className="w-3.5 h-3.5 text-[var(--mc-forest)]" aria-hidden="true" />
               <span>{DASHBOARD_STRINGS.editor.editButton}</span>
             </button>
           </div>
