@@ -601,7 +601,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             data-purpose="clinical-module-tabs"
           >
             <div
-              className="flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap min-w-max"
+              className="flex items-center gap-1 text-[12.5px] font-medium whitespace-nowrap min-w-max"
               role="tablist"
             >
               {[
@@ -626,7 +626,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       if (tab.id === 'feed') setIsFullTimelineExpanded(true);
                       setActiveProfileTab(tab.id);
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full motion-safe:transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-full motion-safe:transition-colors ${
                       isActive
                         ? 'bg-[var(--sage-fill)] text-[var(--text-primary)] font-semibold'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)]'
