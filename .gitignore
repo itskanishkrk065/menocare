@@ -27,12 +27,14 @@ build/
 .env
 !.env.example
 
-# Local SQLite databases & logs (Production is on Neon PostgreSQL)
+# Local SQLite databases, uploads & logs (Production is on Neon PostgreSQL)
 *.db
 *.db-journal
 *.log
 backend.log
 test_menopause.db
+backend/uploads/
+backend/backend/
 
 # macOS
 .DS_Store

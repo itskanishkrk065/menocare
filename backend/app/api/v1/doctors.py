@@ -1,6 +1,6 @@
 """Doctor dashboard and clinical patient management endpoints."""
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 import random
 import string
 from typing import Optional, List, Dict, Any
@@ -16,10 +16,65 @@ from backend.app.models import (
     LabAnalyte, Assessment, Response, BleedingRecord, PatientMedication,
     MedicationLog, PatientDoctorMessage
 )
+from backend.app.clinical.instruments import calculate_mrs_score
+from backend.app.analytics.overview_summary import CODE_ALIASES, NON_SYMPTOM_CORE_CODES
 from backend.app.schemas import DoctorProfileResponse, PracticeCodeResponse
 from backend.app.api.deps import get_current_user, get_current_doctor
 
 router = APIRouter()
+
+
+async def _verify_active_patient_link(
+    db: AsyncSession, doctor_id: str, patient_id: str
+) -> None:
+    link_res = await db.execute(
+        select(PatientDoctorAccess).where(
+            PatientDoctorAccess.doctor_id == doctor_id,
+            PatientDoctorAccess.patient_id == patient_id,
+            PatientDoctorAccess.status == "active",
+        )
+    )
+    if not link_res.scalars().first():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to access this patient's records.",
+        )
+
+
+def _extract_history_mrs(surgical_history: Any) -> tuple[Optional[date], Optional[int]]:
+    if not isinstance(surgical_history, dict):
+        return None, None
+    score: Optional[int] = None
+    if surgical_history.get("latest_mrs_total") is not None:
+        try:
+            score = int(surgical_history["latest_mrs_total"])
+        except (TypeError, ValueError):
+            score = None
+    elif (
+        isinstance(surgical_history.get("baseline_mrs"), dict)
+        and surgical_history["baseline_mrs"].get("total_score") is not None
+    ):
+        try:
+            score = int(surgical_history["baseline_mrs"]["total_score"])
+        except (TypeError, ValueError):
+            score = None
+    mrs_date: Optional[date] = None
+    raw_date = surgical_history.get("latest_mrs_date")
+    if isinstance(raw_date, str):
+        try:
+            mrs_date = date.fromisoformat(raw_date[:10])
+        except ValueError:
+            mrs_date = None
+    return mrs_date, score
+
+
+def _to_iso_sort_key(value: Any) -> str:
+    if isinstance(value, datetime):
+        dt = value.astimezone(timezone.utc) if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    if isinstance(value, date):
+        return f"{value.isoformat()}T00:00:00.000000Z"
+    return ""
 
 
 class DoctorCreateAppointment(BaseModel):
@@ -96,7 +151,11 @@ async def update_doctor_profile(
         )
 
     current_user.full_name = cleaned_name
-    doctor.specialty = payload.specialty.strip() if payload.specialty else None
+    cleaned_specialty = payload.specialty.strip() if payload.specialty else ""
+    if cleaned_specialty:
+        doctor.specialty = cleaned_specialty
+    elif not doctor.specialty:
+        doctor.specialty = "Menopause & Women's Health"
     doctor.license_number = payload.license_number.strip() if payload.license_number else None
     doctor.clinic_name = payload.clinic_name.strip() if payload.clinic_name else None
     doctor.clinic_phone = payload.clinic_phone.strip() if payload.clinic_phone else None
@@ -172,6 +231,60 @@ async def list_authorized_patients(
         )
     )
     links = links_res.scalars().all()
+    active_patient_ids = [link.patient.id for link in links if link.patient and link.patient.user]
+
+    mrs_by_patient: Dict[str, tuple[Optional[date], int]] = {}
+    active_meds_by_patient: Dict[str, List[PatientMedication]] = {pid: [] for pid in active_patient_ids}
+    inactive_meds_by_patient: Dict[str, set[str]] = {pid: set() for pid in active_patient_ids}
+    if active_patient_ids:
+        meds_res = await db.execute(
+            select(PatientMedication)
+            .where(PatientMedication.patient_id.in_(active_patient_ids))
+            .order_by(PatientMedication.created_at.asc())
+        )
+        for m in meds_res.scalars().all():
+            if m.is_active:
+                active_meds_by_patient.setdefault(m.patient_id, []).append(m)
+            else:
+                m_name = (m.name or "").strip()
+                m_dosage = (m.dosage or "").strip()
+                if m_name:
+                    inactive_meds_by_patient.setdefault(m.patient_id, set()).add(m_name.lower())
+                    if m_dosage:
+                        inactive_meds_by_patient[m.patient_id].add(f"{m_name} ({m_dosage})".lower())
+
+        mrs_res = await db.execute(
+            select(
+                Assessment.patient_id,
+                Assessment.id,
+                Assessment.assessment_date,
+                Response.question_code,
+                Response.intensity,
+            )
+            .join(Response, Response.assessment_id == Assessment.id)
+            .where(
+                Assessment.patient_id.in_(active_patient_ids),
+                Response.question_code.like("MRS_%"),
+            )
+            .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
+        )
+        latest_aid_by_patient: Dict[str, str] = {}
+        latest_date_by_patient: Dict[str, Optional[date]] = {}
+        mrs_responses_by_patient: Dict[str, Dict[str, int]] = {}
+        for p_id, a_id, a_date, q_code, intensity in mrs_res.all():
+            if p_id not in latest_aid_by_patient:
+                latest_aid_by_patient[p_id] = a_id
+                latest_date_by_patient[p_id] = a_date
+                mrs_responses_by_patient[p_id] = {}
+            if latest_aid_by_patient[p_id] == a_id and intensity is not None:
+                mrs_responses_by_patient[p_id][q_code] = int(intensity)
+
+        for p_id, resp_map in mrs_responses_by_patient.items():
+            if resp_map:
+                mrs_by_patient[p_id] = (
+                    latest_date_by_patient.get(p_id),
+                    calculate_mrs_score(resp_map)["total_score"],
+                )
 
     patient_list = []
     for link in links:
@@ -196,6 +309,46 @@ async def list_authorized_patients(
             for a in patient.alerts
         ]
 
+        hist_date, hist_mrs = _extract_history_mrs(patient.surgical_history)
+        assess_entry = mrs_by_patient.get(patient.id)
+        assess_date, assess_mrs = assess_entry if assess_entry else (None, None)
+        if assess_mrs is not None and hist_mrs is not None:
+            if hist_date is not None and (assess_date is None or hist_date >= assess_date):
+                composite_mrs_score: Optional[int] = hist_mrs
+            else:
+                composite_mrs_score = assess_mrs
+        else:
+            composite_mrs_score = hist_mrs if hist_mrs is not None else assess_mrs
+
+        merged_meds: List[str] = []
+        seen_med_keys: set[str] = set()
+        active_bare_names: set[str] = set()
+        for m in active_meds_by_patient.get(patient.id, []):
+            m_name = (m.name or "").strip()
+            m_dosage = (m.dosage or "").strip()
+            if not m_name:
+                continue
+            label = f"{m_name} ({m_dosage})" if m_dosage else m_name
+            key = label.lower()
+            if key not in seen_med_keys:
+                seen_med_keys.add(key)
+                active_bare_names.add(m_name.lower())
+                merged_meds.append(label)
+
+        inactive_keys = inactive_meds_by_patient.get(patient.id, set())
+        raw_profile_meds = patient.current_medications or []
+        if isinstance(raw_profile_meds, str):
+            raw_profile_meds = [s.strip() for s in raw_profile_meds.split(",") if s.strip()]
+        for item in raw_profile_meds:
+            text = str(item or "").strip()
+            if not text:
+                continue
+            tkey = text.lower()
+            if tkey in seen_med_keys or tkey in active_bare_names or tkey in inactive_keys:
+                continue
+            seen_med_keys.add(tkey)
+            merged_meds.append(text)
+
         patient_list.append({
             "patient_id": patient.id,
             "full_name": patient.user.full_name,
@@ -204,11 +357,13 @@ async def list_authorized_patients(
             "age": (date.today().year - patient.birth_year) if patient.birth_year else 48,
             "straw_stage": patient.straw_stage.replace("_", " ").title(),
             "linked_at": link.linked_at.strftime("%Y-%m-%d") if link.linked_at else None,
+            "linked_doctor_name": current_user.full_name,
+            "composite_mrs_score": composite_mrs_score,
             "unacknowledged_alerts_count": len(unack_alerts),
             "has_high_priority_alerts": has_red_flags,
             "alerts": alerts_summary,
             "surgical_history": patient.surgical_history,
-            "current_medications": patient.current_medications,
+            "current_medications": merged_meds,
         })
 
     return patient_list
@@ -243,25 +398,35 @@ async def get_doctor_overview(
     alerts = alerts_res.scalars().all()
     critical_alerts = [a for a in alerts if a.severity_level in ["urgent", "emergency"]]
 
-    # 3. Scheduled appointments for today & upcoming
+    # 3. Scheduled appointments for today & upcoming (active linked patients only)
     today = date.today()
+    active_patients_subq = select(PatientDoctorAccess.patient_id).where(
+        PatientDoctorAccess.doctor_id == doctor.id,
+        PatientDoctorAccess.status == "active",
+    )
     appts_res = await db.execute(
         select(AppointmentRequest)
-        .where(AppointmentRequest.doctor_id == doctor.id)
+        .where(
+            AppointmentRequest.doctor_id == doctor.id,
+            AppointmentRequest.patient_id.in_(active_patients_subq),
+        )
         .order_by(AppointmentRequest.requested_date.asc())
         .options(selectinload(AppointmentRequest.patient).selectinload(PatientProfile.user))
     )
     all_appts = appts_res.scalars().all()
     today_appts = [a for a in all_appts if a.requested_date == today and a.status != "cancelled"]
 
-    # 4. STRAW stage breakdown
+    # 4. STRAW stage breakdown (active linked patients only)
     stage_res = await db.execute(
         select(PatientProfile.straw_stage, func.count(PatientProfile.id))
         .join(PatientDoctorAccess, PatientDoctorAccess.patient_id == PatientProfile.id)
-        .where(PatientDoctorAccess.doctor_id == doctor.id)
+        .where(
+            PatientDoctorAccess.doctor_id == doctor.id,
+            PatientDoctorAccess.status == "active",
+        )
         .group_by(PatientProfile.straw_stage)
     )
-    stages = {row[0].replace("_", " ").title(): row[1] for row in stage_res.all()}
+    stages = {(row[0] or "unclassified").replace("_", " ").title(): row[1] for row in stage_res.all()}
 
     return {
         "doctor_name": current_user.full_name,
@@ -289,19 +454,53 @@ async def get_doctor_overview(
 SYMPTOM_META = {
     "VM_HF": ("Hot Flashes", "Vasomotor"),
     "VM_NS": ("Night Sweats", "Vasomotor"),
-    "SL_SQ": ("Sleep Quality", "Sleep"),
+    "SL_SQ": ("Sleep Disruption", "Sleep"),
     "SL_IN": ("Insomnia", "Sleep"),
     "SL_NW": ("Night Waking", "Sleep"),
     "PH_FT": ("Fatigue", "Somatic"),
     "SO_FT": ("Fatigue", "Somatic"),
     "SO_JA": ("Joint Pain", "Somatic"),
-    "PS_MD": ("Low Mood", "Mood"),
+    "PS_MD": ("Mood Swings", "Mood"),
     "PS_AX": ("Anxiety", "Mood"),
     "MD_AN": ("Anxiety", "Mood"),
     "MD_MS": ("Mood Swings", "Mood"),
     "CG_BF": ("Brain Fog", "Cognitive"),
     "UG_VD": ("Vaginal Dryness", "Urogenital"),
+    # All 18 Rotating Adaptive Symptoms
+    "ROT_COG_FOG": ("Brain Fog", "Cognitive"),
+    "ROT_COG_MEM": ("Memory Lapses", "Cognitive"),
+    "ROT_PS_IRR": ("Irritability", "Mood"),
+    "ROT_PS_CONF": ("Emotional Overwhelm", "Mood"),
+    "ROT_SL_EMA": ("Early Awakening", "Sleep"),
+    "ROT_VAS_DIZ": ("Dizziness & Lightheadedness", "Vasomotor"),
+    "ROT_MSK_JNT": ("Joint Discomfort", "Somatic"),
+    "ROT_MSK_BCK": ("Back & Pelvic Ache", "Somatic"),
+    "ROT_URO_DRY": ("Vaginal Dryness", "Urogenital"),
+    "ROT_URO_URG": ("Urinary Urgency", "Urogenital"),
+    "ROT_URO_PAIN": ("Pelvic or Urogenital Discomfort", "Urogenital"),
+    "ROT_CAR_PAL": ("Heart Palpitations", "Somatic"),
+    "ROT_SKN_DRY": ("Skin Changes", "Somatic"),
+    "ROT_GAS_BLT": ("Abdominal Bloating", "Somatic"),
+    "ROT_SEX_LIB": ("Libido & Intimacy Changes", "Urogenital"),
+    "ROT_NEU_HA": ("Headaches & Migraines", "Somatic"),
+    "ROT_THY_CHL": ("Cold Sensitivity", "Somatic"),
+    "ROT_MET_APP": ("Appetite & Cravings", "Somatic"),
 }
+
+
+def _canonicalize_symptom_code(raw_code: Optional[str]) -> Optional[str]:
+    """Maps legacy and adaptive CORE_ codes to canonical codes; skips non-symptom metadata codes."""
+    if not raw_code:
+        return None
+    code = str(raw_code).strip()
+    if (
+        code in NON_SYMPTOM_CORE_CODES
+        or code == "CORE_BL_STAT"
+        or code.startswith("ADAPT_")
+        or code.upper().startswith("MRS_")
+    ):
+        return None
+    return CODE_ALIASES.get(code, code)
 
 
 @router.get("/analytics")
@@ -372,6 +571,9 @@ async def get_doctor_analytics(
             )
         )
         for assess_id, q_code, intensity in resp_res.all():
+            canon_code = _canonicalize_symptom_code(q_code)
+            if not canon_code:
+                continue
             p_id, a_date = assess_map[assess_id]
             d_entry = daily_buckets.setdefault(
                 a_date,
@@ -388,7 +590,7 @@ async def get_doctor_analytics(
             d_entry["all"].append(float(intensity))
 
             label, domain = SYMPTOM_META.get(
-                q_code, (q_code.replace("_", " ").title(), "Other")
+                canon_code, (canon_code.replace("_", " ").title(), "Other")
             )
             if domain == "Vasomotor":
                 d_entry["vasomotor"].append(float(intensity))
@@ -400,9 +602,9 @@ async def get_doctor_analytics(
                 d_entry["somatic"].append(float(intensity))
 
             s_entry = symptom_buckets.setdefault(
-                q_code,
+                canon_code,
                 {
-                    "code": q_code,
+                    "code": canon_code,
                     "label": label,
                     "domain": domain,
                     "values": [],
@@ -523,12 +725,20 @@ async def update_appointment_status(
 
     appt.status = payload.status
     if payload.meeting_link is not None:
-        appt.meeting_link = payload.meeting_link
+        cleaned_link = payload.meeting_link.strip()
+        appt.meeting_link = cleaned_link or None
+    if appt.status == "confirmed" and not appt.meeting_link:
+        appt.meeting_link = f"https://meet.jit.si/MenoCare-{appt.patient_id[:8]}-{appt.id[:6]}"
     if payload.doctor_notes is not None:
         appt.doctor_notes = payload.doctor_notes
 
     await db.commit()
-    return {"message": "Appointment updated", "id": appt.id, "status": appt.status}
+    return {
+        "message": "Appointment updated",
+        "id": appt.id,
+        "status": appt.status,
+        "meeting_link": appt.meeting_link,
+    }
 
 
 @router.get("/patients/{patient_id}/notes")
@@ -538,6 +748,8 @@ async def list_patient_notes(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves SOAP clinical consultation notes written by doctors for this patient."""
+    await _verify_active_patient_link(db, doctor.id, patient_id)
+
     res = await db.execute(
         select(DoctorClinicalNote)
         .where(
@@ -569,6 +781,8 @@ async def add_patient_clinical_note(
     db: AsyncSession = Depends(get_db),
 ):
     """Records a new clinical SOAP consultation note into patient's longitudinal record."""
+    await _verify_active_patient_link(db, doctor.id, patient_id)
+
     note = DoctorClinicalNote(
         patient_id=patient_id,
         doctor_id=doctor.id,
@@ -617,27 +831,27 @@ async def get_patient_timeline_feed(
     )
     assessments = ass_res.scalars().all()
 
-    symptom_labels = {
-        "VM_HF": "Hot Flashes",
-        "VM_NS": "Night Sweats",
-        "SL_SQ": "Sleep Disruption",
-        "PS_MD": "Mood Swings",
-        "PS_AX": "Anxiety",
-        "PH_FT": "Fatigue",
-    }
-
     for a in assessments:
-        symptoms = []
-        user_notes = []
+        symptoms_by_code: Dict[str, Dict[str, Any]] = {}
+        user_notes: List[str] = []
         for r in a.responses:
-            lbl = symptom_labels.get(r.question_code, r.question_code)
-            symptoms.append({
-                "code": r.question_code,
+            if r.notes and r.notes.strip() and not str(r.question_code or "").upper().startswith("MRS_"):
+                note_text = r.notes.strip()
+                if note_text not in user_notes:
+                    user_notes.append(note_text)
+            canon_code = _canonicalize_symptom_code(r.question_code)
+            if not canon_code or r.intensity is None:
+                continue
+            lbl, _ = SYMPTOM_META.get(canon_code, (canon_code.replace("_", " ").title(), "Other"))
+            symptoms_by_code[canon_code] = {
+                "code": canon_code,
                 "label": lbl,
                 "intensity": r.intensity,
-            })
-            if r.notes and r.notes.strip():
-                user_notes.append(r.notes.strip())
+            }
+
+        symptoms = list(symptoms_by_code.values())
+        if not symptoms and not user_notes:
+            continue
 
         events.append({
             "id": f"checkin-{a.id}",
@@ -766,7 +980,7 @@ async def get_clinic_activity_ticker(
     if not patient_ids:
         return []
 
-    ticker: List[Dict[str, Any]] = []
+    ticker: List[tuple[str, Dict[str, Any]]] = []
 
     # Alerts across clinic
     alerts_res = await db.execute(
@@ -776,16 +990,21 @@ async def get_clinic_activity_ticker(
         .limit(10)
     )
     for a in alerts_res.scalars().all():
-        ticker.append({
-            "id": f"al-{a.id}",
-            "patient_id": a.patient_id,
-            "patient_name": patient_map.get(a.patient_id, "Patient"),
-            "event_type": "alert",
-            "severity": a.severity_level,
-            "title": a.condition_name,
-            "message": f"{a.confidence_score}% confidence: {a.description[:120]}...",
-            "timestamp": a.created_at.strftime("%H:%M • %b %d") if a.created_at else "Today",
-        })
+        sort_iso = _to_iso_sort_key(a.created_at)
+        ticker.append((
+            sort_iso,
+            {
+                "id": f"al-{a.id}",
+                "patient_id": a.patient_id,
+                "patient_name": patient_map.get(a.patient_id, "Patient"),
+                "event_type": "alert",
+                "severity": a.severity_level,
+                "title": a.condition_name,
+                "message": f"{a.confidence_score}% confidence: {a.description[:120]}...",
+                "timestamp": a.created_at.strftime("%H:%M • %b %d") if a.created_at else "Today",
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            },
+        ))
 
     # Recent bleeding events
     bleed_res = await db.execute(
@@ -795,20 +1014,26 @@ async def get_clinic_activity_ticker(
         .limit(10)
     )
     for b in bleed_res.scalars().all():
-        ticker.append({
-            "id": f"bl-{b.id}",
-            "patient_id": b.patient_id,
-            "patient_name": patient_map.get(b.patient_id, "Patient"),
-            "event_type": "bleeding",
-            "severity": "urgent" if b.status in ["heavy", "spotting"] else "info",
-            "title": f"Menstrual Event: {b.status.capitalize()}",
-            "message": f"Duration: {b.duration_days}d, Pain: {b.pelvic_pain_intensity}/4, Clots: {'Yes' if b.has_clots else 'No'}",
-            "timestamp": str(b.record_date),
-        })
+        bleed_ts = b.created_at if (b.created_at and b.created_at.date() == b.record_date) else b.record_date
+        sort_iso = _to_iso_sort_key(bleed_ts)
+        ticker.append((
+            sort_iso,
+            {
+                "id": f"bl-{b.id}",
+                "patient_id": b.patient_id,
+                "patient_name": patient_map.get(b.patient_id, "Patient"),
+                "event_type": "bleeding",
+                "severity": "urgent" if b.status in ["heavy", "spotting"] else "info",
+                "title": f"Menstrual Event: {b.status.capitalize()}",
+                "message": f"Duration: {b.duration_days}d, Pain: {b.pelvic_pain_intensity}/4, Clots: {'Yes' if b.has_clots else 'No'}",
+                "timestamp": str(b.record_date),
+                "created_at": bleed_ts.isoformat() if isinstance(bleed_ts, datetime) else str(b.record_date),
+            },
+        ))
 
-    # Sort ticker
-    ticker.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
-    return ticker[:15]
+    # Sort ticker chronologically descending by raw ISO datetime timestamp
+    ticker.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in ticker[:15]]
 
 
 class HrtAdvisorRequest(BaseModel):
@@ -1124,6 +1349,9 @@ async def get_doctor_widgets_data(
     heatmap_acc: Dict[tuple, List[float]] = {}
 
     for aid, qcode, intensity in resp_rows:
+        canon_code = _canonicalize_symptom_code(qcode)
+        if not canon_code:
+            continue
         pid, adate = assess_in_win_map[aid]
         val = float(intensity)
         if adate <= mid_date:
@@ -1131,7 +1359,7 @@ async def get_doctor_widgets_data(
         else:
             patient_halves[pid]["second"].append(val)
 
-        label, _ = SYMPTOM_META.get(qcode, (qcode.replace("_", " ").title(), "Other"))
+        label, _ = SYMPTOM_META.get(canon_code, (canon_code.replace("_", " ").title(), "Other"))
         sp = sev_profile.setdefault(
             label, {"symptom": label, "none": 0, "mild": 0, "moderate": 0, "severe": 0, "total": 0}
         )
@@ -1186,7 +1414,12 @@ async def get_doctor_widgets_data(
     ]
 
     # Q, R. Appointments & Consultations
-    appts_res = await db.execute(select(AppointmentRequest).where(AppointmentRequest.doctor_id == doctor.id))
+    appts_res = await db.execute(
+        select(AppointmentRequest).where(
+            AppointmentRequest.doctor_id == doctor.id,
+            AppointmentRequest.patient_id.in_(patient_ids),
+        )
+    )
     all_appts = appts_res.scalars().all()
     appt_dist = {"Upcoming": 0, "Completed": 0, "Cancelled": 0, "Missed / Past Action": 0}
     today_appts_cnt = 0
@@ -1197,27 +1430,29 @@ async def get_doctor_widgets_data(
         st = str(ap.status or "").lower()
         if st == "completed":
             appt_dist["Completed"] += 1
-            delta = (today - ap.requested_date).days
-            if 0 <= delta <= 7:
-                completed_by_window["7d"] += 1
-            if 0 <= delta <= 30:
-                completed_by_window["30d"] += 1
-            if 0 <= delta <= 90:
-                completed_by_window["90d"] += 1
+            if ap.requested_date is not None:
+                delta = (today - ap.requested_date).days
+                if 0 <= delta <= 7:
+                    completed_by_window["7d"] += 1
+                if 0 <= delta <= 30:
+                    completed_by_window["30d"] += 1
+                if 0 <= delta <= 90:
+                    completed_by_window["90d"] += 1
         elif st == "cancelled":
             appt_dist["Cancelled"] += 1
-        elif ap.requested_date < today:
+        elif ap.requested_date is not None and ap.requested_date < today:
             appt_dist["Missed / Past Action"] += 1
         else:
             appt_dist["Upcoming"] += 1
             upcoming_appts_cnt += 1
-            if ap.requested_date == today:
+            if ap.requested_date is not None and ap.requested_date == today:
                 today_appts_cnt += 1
 
-    # Messages unread count
+    # Messages unread count (active linked patients only)
     msg_res = await db.execute(
         select(func.count(PatientDoctorMessage.id)).where(
             PatientDoctorMessage.doctor_id == doctor.id,
+            PatientDoctorMessage.patient_id.in_(patient_ids),
             PatientDoctorMessage.sender_role == "patient",
             PatientDoctorMessage.is_read == False,
         )

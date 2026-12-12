@@ -13,6 +13,24 @@ from sqlalchemy import select
 from backend.app.models import (
     ClinicalTrendAnomaly, Assessment, Response, BleedingRecord, PatientProfile
 )
+from backend.app.analytics.overview_summary import (
+    CODE_ALIASES,
+    NON_SYMPTOM_CORE_CODES,
+    SYMPTOM_CATALOG,
+)
+
+
+def _is_non_symptom_code(code: str) -> bool:
+    """Returns True for bleeding/adaptive/MRS metadata codes that are not daily symptom intensities."""
+    return code in NON_SYMPTOM_CORE_CODES or code.startswith(("ADAPT_", "MRS_"))
+
+
+def _display_name_for_code(code: str) -> str:
+    """Maps canonical core and rotating symptom codes to human-readable labels."""
+    meta = SYMPTOM_CATALOG.get(code)
+    if meta:
+        return meta["name"]
+    return code.replace("CORE_", "").replace("ROT_", "").replace("_", " ").title()
 
 
 class AnomalyDetectionService:
@@ -20,6 +38,9 @@ class AnomalyDetectionService:
 
     DETECTION_VERSION: str = "stat_zscore_v1"
     MIN_OBSERVATION_DAYS: int = 10  # Minimum distinct recording days needed to establish baseline
+    MAX_RECENCY_DAYS: int = 7  # Latest observation must be within 7 days of detection_date
+    MAX_CONSECUTIVE_GAP_DAYS: int = 4  # Max calendar gap between entries for sustained shift
+    DEDUP_COOLDOWN_DAYS: int = 7
 
     @classmethod
     def calculate_baseline(cls, values: List[float]) -> Dict[str, Any]:
@@ -55,25 +76,57 @@ class AnomalyDetectionService:
         """Scans daily records for persistent shifts or acute statistical spikes.
 
         Distinguishes:
-        - Persistent change: Elevated severity (delta >= 1.5) sustained for >=3 consecutive days.
-        - Acute spike: Severe spike (intensity 4 or z-score >= 2.5) on recent observation.
-        - Isolated spike: Single-day spike returning to normal (flagged as low-urgency isolated event).
+        - Persistent change: Elevated severity (delta >= 1.5) sustained for >=3 consecutive
+          calendar-spaced observations (<= 4 days apart) with recent_avg >= 2.5.
+        - Acute spike: Severe recent jump (intensity >= 3 and delta >= 2.5).
         """
         anomalies: List[Dict[str, Any]] = []
+        detection_iso = detection_date.isoformat()
 
-        # Group responses by symptom code and sort chronologically by date
-        by_symptom: Dict[str, List[Dict[str, Any]]] = {}
+        # Group valid symptom responses by canonical code & date (same-day dedup keeps latest)
+        by_symptom_date: Dict[str, Dict[str, Dict[str, Any]]] = {}
         distinct_dates = set()
 
         for rec in daily_records:
-            d = rec.get("date")
-            code = rec.get("question_code")
-            if d and code:
-                distinct_dates.add(d)
-                by_symptom.setdefault(code, []).append(rec)
+            raw_d = rec.get("date")
+            raw_code = rec.get("question_code")
+            raw_intensity = rec.get("intensity")
 
-        for code in by_symptom:
-            by_symptom[code].sort(key=lambda x: x["date"])
+            if not raw_d or not raw_code:
+                continue
+            if _is_non_symptom_code(str(raw_code)):
+                continue
+            if raw_intensity is None or isinstance(raw_intensity, bool):
+                continue
+            try:
+                intensity_val = float(raw_intensity)
+            except (TypeError, ValueError):
+                continue
+
+            if isinstance(raw_d, datetime):
+                d_str = raw_d.date().isoformat()
+            elif isinstance(raw_d, date):
+                d_str = raw_d.isoformat()
+            else:
+                d_str = str(raw_d)[:10]
+
+            try:
+                parsed_d = date.fromisoformat(d_str)
+            except ValueError:
+                continue
+
+            # Ignore future-dated records beyond detection_date
+            if d_str > detection_iso:
+                continue
+
+            canonical_code = CODE_ALIASES.get(str(raw_code), str(raw_code))
+            distinct_dates.add(d_str)
+            by_symptom_date.setdefault(canonical_code, {})[d_str] = {
+                **rec,
+                "date": d_str,
+                "parsed_date": parsed_d,
+                "intensity": intensity_val,
+            }
 
         # Check total recorded observation days
         if len(distinct_dates) < cls.MIN_OBSERVATION_DAYS:
@@ -83,35 +136,26 @@ class AnomalyDetectionService:
         # Window cutoff
         cutoff_date = (detection_date - timedelta(days=comparison_period_days)).isoformat()
 
-        symptom_display_names = {
-            "CORE_VM_HF": "Hot Flashes",
-            "CORE_VM_NS": "Night Sweats",
-            "CORE_SL_DIS": "Sleep Disruption",
-            "CORE_PS_MOOD": "Mood Instability",
-            "CORE_PS_ANX": "Anxiety & Tension",
-            "CORE_PH_FAT": "Physical Fatigue",
-            "VM_HF": "Hot Flashes",
-            "VM_NS": "Night Sweats",
-            "SL_SQ": "Sleep Disruption",
-            "PS_MD": "Mood Instability",
-            "PS_AX": "Anxiety",
-            "PH_FT": "Fatigue",
-        }
-
-        for code, entries in by_symptom.items():
+        for code, date_map in by_symptom_date.items():
+            entries = [date_map[d] for d in sorted(date_map.keys())]
             if len(entries) < cls.MIN_OBSERVATION_DAYS:
                 continue
 
             # Separate baseline period from recent window (last 3 observations)
-            baseline_entries = [e for e in entries[:-3] if e["date"] >= cutoff_date]
             recent_entries = entries[-3:]
 
+            # Recency safeguard: latest observation must be within <= 7 days of detection_date
+            latest_entry_date: date = recent_entries[-1]["parsed_date"]
+            if (detection_date - latest_entry_date).days > cls.MAX_RECENCY_DAYS:
+                continue
+
+            baseline_entries = [e for e in entries[:-3] if e["date"] >= cutoff_date]
             if len(baseline_entries) < 5:
                 # Use all earlier entries if 30-day window is sparse
                 baseline_entries = entries[:-3]
 
-            baseline_values = [float(e.get("intensity", 0)) for e in baseline_entries]
-            recent_values = [float(e.get("intensity", 0)) for e in recent_entries]
+            baseline_values = [float(e["intensity"]) for e in baseline_entries]
+            recent_values = [float(e["intensity"]) for e in recent_entries]
 
             baseline_stats = cls.calculate_baseline(baseline_values)
             mean_b = baseline_stats["mean"]
@@ -119,13 +163,25 @@ class AnomalyDetectionService:
             recent_avg = sum(recent_values) / len(recent_values)
             delta = recent_avg - mean_b
 
-            sym_name = symptom_display_names.get(code, code)
+            sym_name = _display_name_for_code(code)
 
-            # 1. Check for PERSISTENT SHIFT: elevated severity sustained for >=3 consecutive observations
-            is_sustained_elevation = all(v >= (mean_b + 1.5) for v in recent_values) and recent_avg >= 2.5
+            # Verify calendar spacing for persistent shift (<= 4 days between consecutive entries)
+            recent_dates = [e["parsed_date"] for e in recent_entries]
+            is_calendar_consecutive = len(recent_dates) >= 3 and all(
+                (recent_dates[i] - recent_dates[i - 1]).days <= cls.MAX_CONSECUTIVE_GAP_DAYS
+                for i in range(1, len(recent_dates))
+            )
+
+            # 1. Check for PERSISTENT SHIFT: elevated severity sustained across >=3 consecutive observations
+            is_sustained_elevation = (
+                is_calendar_consecutive
+                and all(v >= (mean_b + 1.5) for v in recent_values)
+                and recent_avg >= 2.5
+            )
 
             if is_sustained_elevation:
-                z_score = round((recent_avg - mean_b) / (std_b or 1.0), 2)
+                # Never fabricate z_score = delta when baseline variance is zero
+                z_score = round((recent_avg - mean_b) / std_b, 2) if std_b > 0 else None
                 anomalies.append({
                     "patient_id": patient_id,
                     "observation_type": f"{code.lower()}_persistent_elevation",
@@ -149,7 +205,7 @@ class AnomalyDetectionService:
                         f"{len(recent_values)} consecutive check-ins."
                     ),
                     "relevant_source_records": [
-                        {"date": e["date"], "intensity": e.get("intensity", 0), "code": code}
+                        {"date": e["date"], "intensity": e["intensity"], "code": code}
                         for e in recent_entries
                     ],
                 })
@@ -188,12 +244,15 @@ class AnomalyDetectionService:
         doctor_id: Optional[str] = None,
     ) -> List[ClinicalTrendAnomaly]:
         """Runs longitudinal scan and persists any new non-duplicate anomalies."""
-        # 1. Fetch historical responses
+        # 1. Fetch historical responses up to detection_date in chronological order
         res = await db.execute(
             select(Response, Assessment.assessment_date)
             .join(Assessment, Response.assessment_id == Assessment.id)
-            .where(Assessment.patient_id == patient_id)
-            .order_by(Assessment.assessment_date.asc())
+            .where(
+                Assessment.patient_id == patient_id,
+                Assessment.assessment_date <= detection_date,
+            )
+            .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
         )
         all_res = res.all()
         daily_records = [
@@ -207,17 +266,22 @@ class AnomalyDetectionService:
 
         detected = cls.evaluate_symptom_anomalies(patient_id, daily_records, detection_date)
         persisted: List[ClinicalTrendAnomaly] = []
+        cooldown_cutoff = detection_date - timedelta(days=cls.DEDUP_COOLDOWN_DAYS)
 
         for item in detected:
-            # Prevent duplicate unreviewed anomalies of identical observation_type within 7 days
+            # 7-day cooldown across unreviewed, acknowledged, dismissed, and action_taken states:
+            # - prevents dismissed false positives from immediately re-spamming
+            # - allows genuinely new shifts >7 days later to fire instead of being permanently blocked
             existing = await db.execute(
                 select(ClinicalTrendAnomaly).where(
                     ClinicalTrendAnomaly.patient_id == patient_id,
                     ClinicalTrendAnomaly.observation_type == item["observation_type"],
-                    ClinicalTrendAnomaly.status.in_(["unreviewed", "acknowledged"]),
+                    ClinicalTrendAnomaly.detection_date >= cooldown_cutoff,
+                    ClinicalTrendAnomaly.detection_date <= detection_date,
+                    ClinicalTrendAnomaly.status.in_(["unreviewed", "acknowledged", "dismissed", "action_taken"]),
                 )
             )
-            if not existing.scalar_one_or_none():
+            if not existing.scalars().first():
                 anomaly_obj = ClinicalTrendAnomaly(
                     patient_id=patient_id,
                     doctor_id=doctor_id,

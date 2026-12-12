@@ -19,7 +19,7 @@ Implements formal, non-LLM, reproducible calculations for:
 8. Deterministic state-driven next actions.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
@@ -73,10 +73,15 @@ CODE_ALIASES: Dict[str, str] = {
     "CORE_PS_MOOD": "PS_MD",
     "CORE_PS_ANX": "PS_AX",
     "CORE_PH_FAT": "PH_FT",
-    # Historical/legacy aliases seen in seed data
+    # Historical/legacy aliases seen in seed data and older clients
     "SO_FT": "PH_FT",
     "MD_AN": "PS_AX",
     "MD_MS": "PS_MD",
+    "SL_IN": "SL_SQ",
+    "SL_NW": "ROT_SL_EMA",
+    "SO_JA": "ROT_MSK_JNT",
+    "CG_BF": "ROT_COG_FOG",
+    "UG_VD": "ROT_URO_DRY",
 }
 
 NON_SYMPTOM_CORE_CODES: Set[str] = {
@@ -101,14 +106,18 @@ def normalize_question_code(raw_code: str) -> Tuple[Optional[str], bool]:
 
     Returns:
         (canonical_code, is_known_code)
-        If raw_code is a non-symptom metadata/adaptive text code, returns (None, True).
+        If raw_code is a non-symptom metadata/adaptive text code or MRS baseline code,
+        returns (None, True).
         If raw_code is completely unknown, returns (None, False) so callers can surface it.
     """
+    if not raw_code or not isinstance(raw_code, str):
+        return None, False
     if raw_code in SYMPTOM_CATALOG:
         return raw_code, True
     if raw_code in CODE_ALIASES:
         return CODE_ALIASES[raw_code], True
-    if raw_code in NON_SYMPTOM_CORE_CODES:
+    upper = raw_code.upper()
+    if raw_code in NON_SYMPTOM_CORE_CODES or upper.startswith("ADAPT_") or upper.startswith("MRS_"):
         return None, True
     return None, False
 
@@ -261,6 +270,46 @@ def _compute_daily_burden_series(
     return complete_scores, len(complete_scores), incomplete_count
 
 
+def _expected_doses_for_medication(med: Any, curr_start: date, curr_end: date) -> int:
+    """Computes expected doses for an active medication in [curr_start, curr_end], respecting frequency."""
+    created = getattr(med, "created_at", None)
+    if created is not None:
+        m_start_raw = created.date() if hasattr(created, "date") else created
+        m_start = max(curr_start, m_start_raw)
+    else:
+        m_start = curr_start
+    if m_start > curr_end:
+        return 0
+
+    active_days = (curr_end - m_start).days + 1
+    freq = str(getattr(med, "frequency", "daily") or "daily").strip().lower()
+    if "biweekly" in freq or "bi-weekly" in freq or "every 2 weeks" in freq or "fortnight" in freq:
+        return max(1, round(active_days / 14.0))
+    if "weekly" in freq:
+        if "twice" in freq or "2x" in freq:
+            return max(1, round((active_days * 2.0) / 7.0))
+        return max(1, round(active_days / 7.0))
+    return active_days
+
+
+def _is_upcoming_appointment(appt: Any, ref_date: date) -> bool:
+    """True only when an appointment is active (not cancelled/completed) and on or after ref_date."""
+    appt_status = str(getattr(appt, "status", "pending") or "pending").strip().lower()
+    if appt_status in ("cancelled", "canceled", "completed"):
+        return False
+    req_date = getattr(appt, "requested_date", None)
+    if req_date is None:
+        return False
+    if isinstance(req_date, datetime):
+        req_date = req_date.date()
+    elif isinstance(req_date, str):
+        try:
+            req_date = date.fromisoformat(req_date[:10])
+        except ValueError:
+            return False
+    return req_date >= ref_date
+
+
 def build_patient_overview_payload(
     *,
     local_today: date,
@@ -272,6 +321,7 @@ def build_patient_overview_payload(
     lab_reports: List[Any],
     alerts: List[Any],
     appointments: List[Any],
+    all_time_eligibility: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Builds the deterministic, unified Patient Overview payload (v2.0.0)."""
     curr_start = local_today - timedelta(days=days - 1)
@@ -298,10 +348,14 @@ def build_patient_overview_payload(
                 continue
             if canon is None:
                 continue
+            if r.intensity is None:
+                continue
             val = max(0, min(4, int(r.intensity)))
             day_dict[canon] = val
             observed_codes.add(canon)
-        target_map[adate] = day_dict
+        # Never insert empty dict (e.g. MRS-only or metadata-only assessment) as an incomplete daily check-in
+        if day_dict:
+            target_map[adate] = day_dict
 
     # 1. Complete-day burden (0-24) and chronological daily burden series
     curr_burdens, curr_complete_days, curr_incomplete_days = _compute_daily_burden_series(curr_days_map)
@@ -376,7 +430,11 @@ def build_patient_overview_payload(
         headline = f"You logged {curr_logged_days} partial check-in(s), with no complete 6-symptom days yet."
         detail = "Complete all 6 core symptom ratings in a daily check-in to calculate your 0–24 symptom burden."
     elif is_stale_period and latest_complete_date is not None:
-        last_str = latest_complete_date.strftime("%b %-d") if hasattr(latest_complete_date, "strftime") else str(latest_complete_date)
+        last_str = (
+            f"{latest_complete_date.strftime('%b')} {latest_complete_date.day}"
+            if hasattr(latest_complete_date, "strftime")
+            else str(latest_complete_date)
+        )
         headline = f"No recent complete check-ins since {last_str}."
         detail = f"Not enough recent data to show a current trend. Earlier complete check-ins averaged {avg_burden}/24 ({_burden_tier(avg_burden)})."
     elif overall_direction == "improving":
@@ -529,21 +587,31 @@ def build_patient_overview_payload(
     energy_row = next((s for s in symptom_ranking if s["code"] == "PH_FT"), None)
 
     active_meds = [m for m in medications if getattr(m, "is_active", True)]
+    active_med_ids = {
+        str(getattr(m, "id"))
+        for m in active_meds
+        if getattr(m, "id", None) is not None
+    }
     taken_count = 0
     confirmed_missed_count = 0
     expected_doses = 0
     taken_today_count = 0
 
     for m in active_meds:
-        m_start = max(curr_start, m.created_at.date() if getattr(m, "created_at", None) else curr_start)
-        if m_start <= curr_end:
-            expected_doses += (curr_end - m_start).days + 1
-    # Deduplicate medication logs by (medication_id, log_date) so duplicate toggles never exceed 100%
+        expected_doses += _expected_doses_for_medication(m, curr_start, curr_end)
+
+    # Deduplicate medication logs by (medication_id, log_date) so duplicate toggles never exceed 100%,
+    # and ignore logs belonging to inactive medications.
     dedup_med_logs: Dict[Tuple[str, date], bool] = {}
-    for idx, log in enumerate(med_logs):
-        ldate = log.log_date
-        if curr_start <= ldate <= curr_end:
-            med_key = (str(getattr(log, "medication_id", idx)), ldate)
+    if active_meds:
+        for idx, log in enumerate(med_logs):
+            ldate = log.log_date
+            if not (curr_start <= ldate <= curr_end):
+                continue
+            med_id = getattr(log, "medication_id", None)
+            if med_id is not None and active_med_ids and str(med_id) not in active_med_ids:
+                continue
+            med_key = (str(med_id) if med_id is not None else f"__anon_{idx}", ldate)
             dedup_med_logs[med_key] = bool(log.taken)
     for (_, ldate), was_taken in dedup_med_logs.items():
         if was_taken:
@@ -626,7 +694,8 @@ def build_patient_overview_payload(
             "target": "labs",
             "priority": "medium",
         })
-    if appointments:
+    upcoming_appointments = [a for a in appointments if _is_upcoming_appointment(a, local_today)]
+    if upcoming_appointments:
         next_actions.append({
             "id": "prepare_visit",
             "title": "Prepare for Upcoming Visit",
@@ -646,7 +715,7 @@ def build_patient_overview_payload(
             "priority": "high",
         })
 
-    return {
+    payload: Dict[str, Any] = {
         "metric_version": METRIC_VERSION,
         "timezone": timezone_label,
         "period": {
@@ -722,6 +791,9 @@ def build_patient_overview_payload(
             "has_checked_in_today": checked_in_today,
         },
     }
+    if all_time_eligibility is not None:
+        payload["eligibility"] = all_time_eligibility
+    return payload
 
 
 def _format_trend_sentence(name: str, row: Dict[str, Any], days: int) -> str:

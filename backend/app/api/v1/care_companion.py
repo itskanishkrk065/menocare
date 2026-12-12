@@ -221,6 +221,19 @@ async def update_doctor_question(
     if "category" in fields_set:
         q.category = payload.category
     if "appointment_id" in fields_set:
+        # IDOR guard: a re-parented question may only reference one of this patient's
+        # own appointments (explicit `null` simply clears the link).
+        if payload.appointment_id is not None:
+            ap_res = await db.execute(
+                select(AppointmentRequest).where(
+                    AppointmentRequest.id == payload.appointment_id,
+                    AppointmentRequest.patient_id == patient.id,
+                )
+            )
+            if not ap_res.scalars().first():
+                raise HTTPException(
+                    status_code=404, detail="Referenced appointment not found."
+                )
         q.appointment_id = payload.appointment_id
     if "status" in fields_set and payload.status is not None:
         q.status = payload.status
@@ -432,7 +445,8 @@ async def _compile_prep_payload(
                 {
                     "id": al.id,
                     "condition_name": al.condition_name,
-                    "explanation": al.explanation,
+                    # AnomalyAlert stores its narrative in `description` (no `explanation` column).
+                    "explanation": getattr(al, "description", None) or "",
                     "created_at": al.created_at.date().isoformat(),
                 }
                 for al in al_res.scalars().all()

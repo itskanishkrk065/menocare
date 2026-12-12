@@ -12,16 +12,14 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
 
     # Database
-    # Defaults to Neon PostgreSQL database, configurable via DATABASE_URL env var
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
-    )
+    # Defaults to local SQLite; set DATABASE_URL env var for PostgreSQL / Neon
+    DATABASE_URL: str = "sqlite+aiosqlite:///./menopause.db"
 
     # Security & JWT
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "menopause-super-secret-production-key-2026-secure")
+    SECRET_KEY: str = "dev-insecure-change-me-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    DOCTOR_REGISTRATION_INVITE_CODE: Optional[str] = None
 
     # External LLM (used strictly for final narrative summarization)
     GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
@@ -34,7 +32,11 @@ class Settings(BaseSettings):
     )
 
     # CORS
-    BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:5173", "*"]
+    BACKEND_CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
     model_config = SettingsConfigDict(env_file=".env", extra="allow")
 

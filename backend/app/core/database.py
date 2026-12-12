@@ -4,7 +4,7 @@ import logging
 import os
 import socket
 from typing import AsyncGenerator
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlparse, urlunparse, parse_qs
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import text
@@ -42,20 +42,37 @@ def prepare_engine_args(raw_url: str):
     elif db_url.startswith("postgresql://"):
         db_url = "postgresql+asyncpg://" + db_url[len("postgresql://"):]
 
-    if "asyncpg" in db_url and not os.getenv("VERCEL") and not _is_pg_host_resolvable(db_url):
-        logger.warning(
-            "PostgreSQL host could not be resolved (offline or DNS unavailable); "
-            "falling back to local SQLite './menopause.db'."
-        )
-        db_url = "sqlite+aiosqlite:///./menopause.db"
+    is_production = bool(
+        os.getenv("VERCEL")
+        or os.getenv("RENDER")
+        or os.getenv("ENVIRONMENT", "").strip().lower() == "production"
+    )
+
+    if "asyncpg" in db_url and not _is_pg_host_resolvable(db_url):
+        if is_production:
+            logger.error(
+                "PostgreSQL host could not be resolved in production environment; "
+                "refusing to fall back to ephemeral local SQLite."
+            )
+        else:
+            logger.warning(
+                "PostgreSQL host could not be resolved (offline or DNS unavailable); "
+                "falling back to local SQLite './menopause.db'."
+            )
+            db_url = "sqlite+aiosqlite:///./menopause.db"
 
     if "sqlite" in db_url:
         connect_args["check_same_thread"] = False
     elif "asyncpg" in db_url:
         parsed = urlparse(db_url)
+        query_params = parse_qs(parsed.query)
+        ssl_modes = [m.strip().lower() for m in query_params.get("sslmode", [])]
         # asyncpg handles SSL via connect_args; strip incompatible query parameters
         db_url = urlunparse(parsed._replace(query=""))
-        connect_args["ssl"] = True
+        if "disable" in ssl_modes:
+            connect_args["ssl"] = False
+        else:
+            connect_args["ssl"] = True
 
     return db_url, connect_args
 

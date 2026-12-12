@@ -12,6 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 
+from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models import (
     User,
@@ -26,7 +27,7 @@ from backend.app.api.deps import get_current_user
 
 router = APIRouter()
 
-UPLOAD_DIR = Path("backend/uploads/messages")
+UPLOAD_DIR = Path(settings.UPLOAD_DIR) / "messages"
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".csv", ".doc", ".docx"}
 
@@ -37,7 +38,7 @@ class MessageCreate(BaseModel):
 
 
 class MarkReadPayload(BaseModel):
-    patient_id: str
+    patient_id: Optional[str] = None
 
 
 class ThreadStateUpdate(BaseModel):
@@ -117,11 +118,16 @@ async def get_messages(
 
     elif current_user.role == "doctor":
         d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalar_one_or_none()
+        doctor = d_res.scalars().first()
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
+        if not patient_id:
+            return []
+        await _verify_doctor_patient_link(db, doctor.id, patient_id)
         target_doctor_id = doctor.id
         target_patient_id = patient_id
+    else:
+        raise HTTPException(status_code=403, detail="Unauthorized role.")
 
     if not target_patient_id or not target_doctor_id:
         return []
@@ -155,7 +161,7 @@ async def send_message(
 
     if current_user.role == "patient":
         p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalar_one_or_none()
+        patient = p_res.scalars().first()
         if not patient:
             raise HTTPException(status_code=404, detail="Patient profile not found.")
         target_patient_id = patient.id
@@ -176,7 +182,7 @@ async def send_message(
 
     elif current_user.role == "doctor":
         d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalar_one_or_none()
+        doctor = d_res.scalars().first()
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
         target_doctor_id = doctor.id
@@ -184,6 +190,8 @@ async def send_message(
             raise HTTPException(status_code=400, detail="patient_id is required when physician sends message.")
         await _verify_doctor_patient_link(db, doctor.id, payload.patient_id)
         target_patient_id = payload.patient_id
+    else:
+        raise HTTPException(status_code=403, detail="Unauthorized role.")
 
     msg = PatientDoctorMessage(
         patient_id=target_patient_id,
@@ -194,9 +202,14 @@ async def send_message(
     )
     db.add(msg)
     await db.commit()
-    await db.refresh(msg)
 
-    return _serialize_message(msg)
+    res = await db.execute(
+        select(PatientDoctorMessage)
+        .where(PatientDoctorMessage.id == msg.id)
+        .options(selectinload(PatientDoctorMessage.attachments))
+    )
+    full_msg = res.scalar_one()
+    return _serialize_message(full_msg)
 
 
 @router.get("/threads")
@@ -298,13 +311,32 @@ async def list_doctor_threads(
 
 @router.post("/read")
 async def mark_thread_read(
-    payload: MarkReadPayload,
+    payload: Optional[MarkReadPayload] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Marks all incoming patient messages in a thread as read."""
+    """Marks incoming messages in a clinical thread as read for either doctor or patient."""
+    if current_user.role == "patient":
+        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
+        patient = p_res.scalar_one_or_none()
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient profile not found.")
+        await db.execute(
+            update(PatientDoctorMessage)
+            .where(
+                PatientDoctorMessage.patient_id == patient.id,
+                PatientDoctorMessage.sender_role == "doctor",
+                PatientDoctorMessage.is_read == False,
+            )
+            .values(is_read=True)
+        )
+        await db.commit()
+        return {"status": "ok", "patient_id": patient.id}
+
     if current_user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Only physicians can mark patient threads read.")
+        raise HTTPException(status_code=403, detail="Unauthorized role.")
+    if not payload or not payload.patient_id:
+        raise HTTPException(status_code=422, detail="patient_id is required for physicians.")
 
     d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
     doctor = d_res.scalar_one_or_none()
@@ -389,22 +421,50 @@ async def update_thread_state(
 
 @router.post("/upload")
 async def send_message_with_attachment(
-    patient_id: str = Form(...),
+    patient_id: Optional[str] = Form(None),
     message_text: str = Form(""),
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Sends a clinical message with an image or document attachment."""
-    if current_user.role != "doctor":
-        raise HTTPException(status_code=403, detail="Only physicians can upload attachments in this endpoint.")
+    """Sends a clinical message with an image or document attachment (doctor or linked patient)."""
+    resolved_patient_id: str
+    resolved_doctor_id: str
+    sender_role: str
 
-    d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-    doctor = d_res.scalar_one_or_none()
-    if not doctor:
-        raise HTTPException(status_code=404, detail="Doctor profile not found.")
-
-    await _verify_doctor_patient_link(db, doctor.id, patient_id)
+    if current_user.role == "doctor":
+        if not patient_id:
+            raise HTTPException(status_code=422, detail="patient_id is required when uploading as a physician.")
+        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
+        doctor = d_res.scalar_one_or_none()
+        if not doctor:
+            raise HTTPException(status_code=404, detail="Doctor profile not found.")
+        await _verify_doctor_patient_link(db, doctor.id, patient_id)
+        resolved_patient_id = patient_id
+        resolved_doctor_id = doctor.id
+        sender_role = "doctor"
+    elif current_user.role == "patient":
+        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
+        patient = p_res.scalar_one_or_none()
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient profile not found.")
+        link_res = await db.execute(
+            select(PatientDoctorAccess).where(
+                PatientDoctorAccess.patient_id == patient.id,
+                PatientDoctorAccess.status == "active",
+            )
+        )
+        link = link_res.scalars().first()
+        if not link:
+            raise HTTPException(
+                status_code=400,
+                detail="Please link with your attending clinician before sending attachments.",
+            )
+        resolved_patient_id = patient.id
+        resolved_doctor_id = link.doctor_id
+        sender_role = "patient"
+    else:
+        raise HTTPException(status_code=403, detail="Unauthorized role for attachments.")
 
     orig_name = Path(file.filename or "attachment").name
     ext = Path(orig_name).suffix.lower()
@@ -425,9 +485,9 @@ async def send_message_with_attachment(
 
     body_text = message_text.strip() or f"Shared attachment: {orig_name}"
     msg = PatientDoctorMessage(
-        patient_id=patient_id,
-        doctor_id=doctor.id,
-        sender_role="doctor",
+        patient_id=resolved_patient_id,
+        doctor_id=resolved_doctor_id,
+        sender_role=sender_role,
         message_text=body_text,
         is_read=False,
     )
@@ -473,11 +533,14 @@ async def download_attachment(
     authorized = False
     if current_user.role == "doctor":
         d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doc = d_res.scalar_one_or_none()
-        authorized = bool(doc and doc.id == msg.doctor_id)
+        doc = d_res.scalars().first()
+        if not doc or doc.id != msg.doctor_id:
+            raise HTTPException(status_code=403, detail="You are not authorized to access this attachment.")
+        await _verify_doctor_patient_link(db, doc.id, msg.patient_id)
+        authorized = True
     elif current_user.role == "patient":
         p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        pat = p_res.scalar_one_or_none()
+        pat = p_res.scalars().first()
         authorized = bool(pat and pat.id == msg.patient_id)
 
     if not authorized:

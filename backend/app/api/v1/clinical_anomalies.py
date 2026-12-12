@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from backend.app.core.database import get_db
-from backend.app.models import User, PatientProfile, DoctorProfile, ClinicalTrendAnomaly
+from backend.app.models import User, PatientProfile, DoctorProfile, ClinicalTrendAnomaly, PatientDoctorAccess
 from backend.app.api.deps import get_current_user, get_current_doctor
 from backend.app.services.anomaly_detection_service import AnomalyDetectionService
 
@@ -18,6 +18,57 @@ class AnomalyFeedbackRequest(BaseModel):
     clinician_feedback: Optional[str] = None
 
 
+async def _verify_doctor_patient_link(
+    db: AsyncSession, doctor_id: str, patient_id: str
+) -> None:
+    link_res = await db.execute(
+        select(PatientDoctorAccess).where(
+            PatientDoctorAccess.doctor_id == doctor_id,
+            PatientDoctorAccess.patient_id == patient_id,
+            PatientDoctorAccess.status == "active",
+        )
+    )
+    if not link_res.scalars().first():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to access this patient's anomalies.",
+        )
+
+
+async def _verify_patient_access(
+    db: AsyncSession, current_user: User, patient_id: str
+) -> None:
+    if current_user.role == "patient":
+        p_res = await db.execute(
+            select(PatientProfile).where(PatientProfile.user_id == current_user.id)
+        )
+        patient = p_res.scalars().first()
+        if not patient or patient.id != patient_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to access this patient's anomalies.",
+            )
+        return
+
+    if current_user.role == "doctor":
+        d_res = await db.execute(
+            select(DoctorProfile).where(DoctorProfile.user_id == current_user.id)
+        )
+        doctor = d_res.scalars().first()
+        if not doctor:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Doctor profile not found.",
+            )
+        await _verify_doctor_patient_link(db, doctor.id, patient_id)
+        return
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Not authorized to access clinical anomalies.",
+    )
+
+
 @router.get("/patient/{patient_id}")
 async def list_patient_anomalies(
     patient_id: str,
@@ -26,6 +77,8 @@ async def list_patient_anomalies(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves longitudinal trend anomalies for a given patient."""
+    await _verify_patient_access(db, current_user, patient_id)
+
     query = select(ClinicalTrendAnomaly).where(ClinicalTrendAnomaly.patient_id == patient_id)
     if status_filter:
         query = query.where(ClinicalTrendAnomaly.status == status_filter)
@@ -62,6 +115,8 @@ async def trigger_anomaly_scan(
     db: AsyncSession = Depends(get_db),
 ):
     """Triggers an on-demand statistical anomaly scan for a patient."""
+    await _verify_doctor_patient_link(db, doctor.id, patient_id)
+
     persisted = await AnomalyDetectionService.scan_and_persist_anomalies(
         db,
         patient_id=patient_id,
@@ -79,14 +134,16 @@ async def trigger_anomaly_scan(
 async def acknowledge_anomaly(
     anomaly_id: str,
     feedback: Optional[AnomalyFeedbackRequest] = None,
-    current_user: User = Depends(get_current_user),
+    doctor: DoctorProfile = Depends(get_current_doctor),
     db: AsyncSession = Depends(get_db),
 ):
-    """Marks an anomaly as acknowledged by clinician with optional clinical notes."""
+    """Marks an anomaly as acknowledged by an active linked clinician with optional clinical notes."""
     res = await db.execute(select(ClinicalTrendAnomaly).where(ClinicalTrendAnomaly.id == anomaly_id))
-    anomaly = res.scalar_one_or_none()
+    anomaly = res.scalars().first()
     if not anomaly:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Anomaly not found.")
+
+    await _verify_doctor_patient_link(db, doctor.id, anomaly.patient_id)
 
     anomaly.status = "acknowledged"
     if feedback and feedback.clinician_feedback:
@@ -100,14 +157,16 @@ async def acknowledge_anomaly(
 async def dismiss_anomaly(
     anomaly_id: str,
     feedback: Optional[AnomalyFeedbackRequest] = None,
-    current_user: User = Depends(get_current_user),
+    doctor: DoctorProfile = Depends(get_current_doctor),
     db: AsyncSession = Depends(get_db),
 ):
-    """Marks an anomaly as dismissed by clinician with reason."""
+    """Marks an anomaly as dismissed by an active linked clinician with optional reason."""
     res = await db.execute(select(ClinicalTrendAnomaly).where(ClinicalTrendAnomaly.id == anomaly_id))
-    anomaly = res.scalar_one_or_none()
+    anomaly = res.scalars().first()
     if not anomaly:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Anomaly not found.")
+
+    await _verify_doctor_patient_link(db, doctor.id, anomaly.patient_id)
 
     anomaly.status = "dismissed"
     if feedback and feedback.clinician_feedback:

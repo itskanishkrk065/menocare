@@ -2,11 +2,11 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from backend.app.core.database import get_db
-from backend.app.models import User, PatientProfile, SymptomExtraction
+from backend.app.models import User, PatientProfile, Assessment, SymptomExtraction
 from backend.app.api.deps import get_current_user, get_current_patient
 from backend.app.services.symptom_classifier import (
     SymptomClassifierService, APPROVED_TAXONOMY
@@ -20,6 +20,22 @@ class SymptomClassificationRequest(BaseModel):
     input_method: str = Field("text", pattern="^(text|voice)$")
     reviewed_transcript: Optional[str] = None
     assessment_id: Optional[str] = None
+
+    @field_validator("text")
+    @classmethod
+    def validate_non_empty_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Symptom description text cannot be blank or whitespace-only.")
+        return cleaned
+
+    @field_validator("reviewed_transcript")
+    @classmethod
+    def clean_reviewed_transcript(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
 
 
 class SymptomConfirmationRequest(BaseModel):
@@ -54,13 +70,30 @@ async def classify_symptoms(
     db: AsyncSession = Depends(get_db),
 ):
     """Processes free-text or speech transcript, extracts candidate symptoms, and records draft extraction."""
+    assessment_id = req.assessment_id.strip() if req.assessment_id else None
+    if assessment_id:
+        assess_res = await db.execute(
+            select(Assessment).where(Assessment.id == assessment_id)
+        )
+        linked_assessment = assess_res.scalars().first()
+        if not linked_assessment:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced assessment not found.",
+            )
+        if linked_assessment.patient_id != patient.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to link this assessment.",
+            )
+
     extraction = await SymptomClassifierService.record_symptom_intake(
         db,
         patient_id=patient.id,
         input_text=req.text,
         input_method=req.input_method,
         reviewed_transcript=req.reviewed_transcript,
-        assessment_id=req.assessment_id,
+        assessment_id=assessment_id,
     )
     return {
         "extraction_id": extraction.id,
@@ -113,8 +146,11 @@ async def get_patient_symptom_history(
     """Retrieves patient's confirmed symptom intake history."""
     res = await db.execute(
         select(SymptomExtraction)
-        .where(SymptomExtraction.patient_id == patient.id)
-        .order_by(SymptomExtraction.created_at.desc())
+        .where(
+            SymptomExtraction.patient_id == patient.id,
+            SymptomExtraction.confirmed_at.isnot(None),
+        )
+        .order_by(SymptomExtraction.confirmed_at.desc(), SymptomExtraction.created_at.desc())
     )
     extractions = res.scalars().all()
     return [
@@ -124,6 +160,7 @@ async def get_patient_symptom_history(
             "raw_text": e.raw_input_text,
             "confirmed_categories": e.confirmed_categories,
             "created_at": e.created_at.isoformat() if e.created_at else None,
+            "confirmed_at": e.confirmed_at.isoformat() if e.confirmed_at else None,
         }
         for e in extractions
     ]

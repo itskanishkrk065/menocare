@@ -1,5 +1,6 @@
 """API endpoints for Doctor Follow-up Prioritisation & Triage Queue."""
 
+from datetime import date
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -54,7 +55,7 @@ async def get_triage_queue(
             "task_id": t.id,
             "patient_id": t.patient_id,
             "patient_name": p.user.full_name if p and p.user else "Patient",
-            "patient_age": (2026 - p.birth_year) if p and p.birth_year else 48,
+            "patient_age": (date.today().year - p.birth_year) if p and p.birth_year else 48,
             "straw_stage": p.straw_stage if p else "unknown",
             "priority_tier": t.priority_tier,
             "priority_score": t.priority_score,

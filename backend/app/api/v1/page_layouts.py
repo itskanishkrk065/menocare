@@ -135,13 +135,19 @@ class PageComponentItem(BaseModel):
     order: int = Field(default=0, ge=0, le=100)
     width_units: int = Field(default=12, ge=2, le=12)
     height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size: Optional[Literal["S", "M", "L"]] = None
     size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
+    orientation: Optional[Literal["horizontal", "vertical"]] = None
+    view: Optional[Literal["chart", "summary"]] = None
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
     config: Dict[str, Any] = Field(default_factory=dict)
 
 
 class PageLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
     page_id: str = Field(min_length=1, max_length=64)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[PageComponentItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -158,6 +164,7 @@ class PageLayoutPayload(BaseModel):
 class PageLayoutResponse(BaseModel):
     version: int = 1
     page_id: str
+    layout_mode: Literal["grid", "free"] = "grid"
     is_default: bool = False
     items: List[PageComponentItem] = Field(default_factory=list)
 
@@ -201,11 +208,12 @@ async def get_page_layout(
         return PageLayoutResponse(
             version=parsed.version,
             page_id=page_id,
+            layout_mode=parsed.layout_mode,
             is_default=False,
             items=parsed.items,
         )
     except Exception:
-        return PageLayoutResponse(version=1, page_id=page_id, is_default=True, items=[])
+        return PageLayoutResponse(version=1, page_id=page_id, layout_mode="grid", is_default=True, items=[])
 
 
 @router.put("/{page_id}", response_model=PageLayoutResponse)
@@ -270,6 +278,7 @@ async def save_page_layout(
     return PageLayoutResponse(
         version=payload.version,
         page_id=page_id,
+        layout_mode=payload.layout_mode,
         is_default=False,
         items=payload.items,
     )

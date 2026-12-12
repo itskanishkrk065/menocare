@@ -10,8 +10,8 @@ Computes:
 """
 
 import math
-from datetime import date, timedelta
-from typing import Dict, List, Optional, Tuple, Any
+from datetime import date, datetime, timedelta
+from typing import Dict, List, Optional, Sequence, Tuple, Any
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -26,38 +26,79 @@ class DeterministicAnalyticsEngine:
         total_eligible_days = (end_date - start_date).days + 1
         if total_eligible_days <= 0:
             return 0.0
-        unique_dates = len(set(recorded_dates))
-        adherence = (unique_dates / total_eligible_days) * 100.0
+        clamped_dates = set()
+        for d in recorded_dates:
+            if d is None:
+                continue
+            d_val = d.date() if isinstance(d, datetime) else d
+            if start_date <= d_val <= end_date:
+                clamped_dates.add(d_val)
+        adherence = (len(clamped_dates) / total_eligible_days) * 100.0
         return round(min(100.0, max(0.0, adherence)), 1)
 
     @staticmethod
     def compute_moving_averages(
         time_series: List[Dict[str, Any]],
-        window_sizes: Tuple[int, int] = (7, 30),
+        window_sizes: Sequence[int] = (7, 30),
     ) -> List[Dict[str, Any]]:
         """Computes simple moving averages over longitudinal daily observations.
 
         Preserves chronological order and computes trailing SMA over available observation
-        points within the calendar window without artificially forward-filling missing days with 0.
+        points within each calendar window without artificially forward-filling missing days with 0.
+        Deduplicates same-day entries (keeping the latest) and skips None/NaN intensities.
         """
         if not time_series:
             return []
 
-        df = pd.DataFrame(time_series)
-        df["date"] = pd.to_datetime(df["date"])
-        df = df.sort_values("date").reset_index(drop=True)
+        cleaned_rows: List[Dict[str, Any]] = []
+        for item in time_series:
+            if not isinstance(item, dict) or item.get("date") is None:
+                continue
+            raw_val = item.get("intensity")
+            if raw_val is None or isinstance(raw_val, bool):
+                continue
+            try:
+                fval = float(raw_val)
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(fval) or math.isinf(fval):
+                continue
+            row_copy = dict(item)
+            row_copy["intensity"] = int(fval) if isinstance(raw_val, int) else fval
+            cleaned_rows.append(row_copy)
+
+        if not cleaned_rows:
+            return []
+
+        df = pd.DataFrame(cleaned_rows)
+        df["date"] = pd.to_datetime(df["date"], errors="coerce")
+        df = df.dropna(subset=["date"])
+        if df.empty:
+            return []
+
+        # Stable sort preserves submission order for same-day rows so keep="last" retains latest
+        df = df.sort_values("date", kind="mergesort")
+        df = df.drop_duplicates(subset=["date"], keep="last").reset_index(drop=True)
 
         # Set date as index for rolling time-based calculations
         df = df.set_index("date")
 
-        # Rolling time window means over recorded observations
-        df["sma_7"] = df["intensity"].rolling("7D", min_periods=1).mean().round(2)
-        df["sma_30"] = df["intensity"].rolling("30D", min_periods=1).mean().round(2)
+        # Rolling time window means over recorded observations respecting window_sizes
+        valid_windows = [int(w) for w in window_sizes if int(w) > 0]
+        if not valid_windows:
+            valid_windows = [7, 30]
+        for w in valid_windows:
+            df[f"sma_{w}"] = df["intensity"].rolling(f"{w}D", min_periods=1).mean().round(2)
 
         df = df.reset_index()
         df["date"] = df["date"].dt.strftime("%Y-%m-%d")
 
-        return df.to_dict(orient="records")
+        records = df.to_dict(orient="records")
+        for rec in records:
+            for key, val in list(rec.items()):
+                if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
+                    rec[key] = None
+        return records
 
     @staticmethod
     def mann_kendall_trend_test(values: List[float]) -> Dict[str, Any]:
@@ -69,7 +110,19 @@ class DeterministicAnalyticsEngine:
             s_statistic: Kendall's S
             z_score: Standardized test statistic
         """
-        n = len(values)
+        clean_values: List[float] = []
+        for v in values:
+            if v is None or isinstance(v, bool):
+                continue
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(fv) or math.isinf(fv):
+                continue
+            clean_values.append(fv)
+
+        n = len(clean_values)
         if n < 4:
             return {
                 "trend": "insufficient_data",
@@ -82,10 +135,14 @@ class DeterministicAnalyticsEngine:
         s = 0
         for k in range(n - 1):
             for j in range(k + 1, n):
-                s += int(np.sign(values[j] - values[k]))
+                diff = clean_values[j] - clean_values[k]
+                if diff > 0:
+                    s += 1
+                elif diff < 0:
+                    s -= 1
 
         # Calculate variance of S with tie corrections
-        unique_vals, counts = np.unique(values, return_counts=True)
+        unique_vals, counts = np.unique(clean_values, return_counts=True)
         ties_term = np.sum(counts * (counts - 1) * (2 * counts + 5))
         var_s = (n * (n - 1) * (2 * n + 5) - ties_term) / 18.0
 
@@ -117,11 +174,24 @@ class DeterministicAnalyticsEngine:
         }
 
     @staticmethod
-    def calculate_symptom_metrics(intensities: List[int]) -> Dict[str, Any]:
+    def calculate_symptom_metrics(intensities: List[Any]) -> Dict[str, Any]:
         """Computes descriptive central tendencies for ordinal 0-4 intensity."""
-        if not intensities:
+        clean_vals: List[float] = []
+        for v in intensities:
+            if v is None or isinstance(v, bool):
+                continue
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(fv) or math.isinf(fv):
+                continue
+            clean_vals.append(fv)
+
+        if not clean_vals:
             return {
                 "mean_intensity": 0.0,
+                "mean_when_present": 0.0,
                 "median_intensity": 0.0,
                 "iqr": 0.0,
                 "presence_rate_pct": 0.0,
@@ -129,13 +199,14 @@ class DeterministicAnalyticsEngine:
                 "severity_distribution": {0: 0, 1: 0, 2: 0, 3: 0, 4: 0},
             }
 
-        arr = np.array(intensities)
+        arr = np.array(clean_vals, dtype=float)
         symptom_present = arr[arr > 0]
 
         q75, q25 = np.percentile(arr, [75, 25])
         iqr = q75 - q25
 
-        counts = {i: int(np.sum(arr == i)) for i in range(5)}
+        rounded = np.round(arr)
+        counts = {i: int(np.sum(rounded == i)) for i in range(5)}
         presence_rate = (len(symptom_present) / len(arr)) * 100.0
 
         return {
@@ -149,13 +220,31 @@ class DeterministicAnalyticsEngine:
         }
 
     @staticmethod
-    def compute_cross_correlations(series_a: List[float], series_b: List[float]) -> Optional[Dict[str, Any]]:
+    def compute_cross_correlations(series_a: List[Any], series_b: List[Any]) -> Optional[Dict[str, Any]]:
         """Calculates Spearman rank-order correlation coefficient between two numeric series."""
-        if len(series_a) != len(series_b) or len(series_a) < 5:
+        if len(series_a) != len(series_b):
+            return None
+
+        paired_a: List[float] = []
+        paired_b: List[float] = []
+        for a, b in zip(series_a, series_b):
+            if a is None or b is None or isinstance(a, bool) or isinstance(b, bool):
+                continue
+            try:
+                fa = float(a)
+                fb = float(b)
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(fa) or math.isinf(fa) or math.isnan(fb) or math.isinf(fb):
+                continue
+            paired_a.append(fa)
+            paired_b.append(fb)
+
+        if len(paired_a) < 5:
             return None
 
         # Filter out cases with zero variance
-        if np.std(series_a) == 0 or np.std(series_b) == 0:
+        if np.std(paired_a) == 0 or np.std(paired_b) == 0:
             return {
                 "rho": 0.0,
                 "p_value": 1.0,
@@ -163,10 +252,19 @@ class DeterministicAnalyticsEngine:
                 "clinical_disclaimer": "Correlation does not imply physiological causation.",
             }
 
-        rho, p_val = stats.spearmanr(series_a, series_b)
-        
+        rho, p_val = stats.spearmanr(paired_a, paired_b)
+        if rho is None or p_val is None or math.isnan(float(rho)) or math.isnan(float(p_val)):
+            return {
+                "rho": 0.0,
+                "p_value": 1.0,
+                "strength": "none",
+                "clinical_disclaimer": "Correlation does not imply physiological causation.",
+            }
+
+        rho_f = float(rho)
+        p_val_f = float(p_val)
         strength = "none"
-        abs_rho = abs(rho)
+        abs_rho = abs(rho_f)
         if abs_rho >= 0.7:
             strength = "strong"
         elif abs_rho >= 0.4:
@@ -175,8 +273,8 @@ class DeterministicAnalyticsEngine:
             strength = "weak"
 
         return {
-            "rho": round(float(rho), 3),
-            "p_value": round(float(p_val), 4),
+            "rho": round(rho_f, 3),
+            "p_value": round(p_val_f, 4),
             "strength": strength,
             "clinical_disclaimer": "Correlation does not imply physiological causation.",
         }

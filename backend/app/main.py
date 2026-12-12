@@ -1,14 +1,19 @@
 """Main FastAPI application entry point."""
 
+import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
+logger = logging.getLogger(__name__)
 from backend.app.core.config import settings
 from backend.app.core.database import engine, Base, ensure_schema_migrations
 from backend.app.models import QuestionnaireVersion, Question
 from backend.app.clinical.instruments import MRS_QUESTIONS, DAILY_SENTINEL_ITEMS
-from sqlalchemy import select
+from backend.app.services.ai_summarizer import AISummarizationGateway
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.responses import JSONResponse
 
 # Routers
 from backend.app.api.v1.auth import router as auth_router
@@ -106,10 +111,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Configuration
+# CORS Configuration (filter out wildcard when credentials are enabled)
+_allowed_cors_origins = [origin for origin in settings.BACKEND_CORS_ORIGINS if origin != "*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=_allowed_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -137,12 +143,35 @@ app.include_router(page_layouts_router, prefix=f"{settings.API_V1_STR}/page-layo
 
 @app.get("/health", tags=["System"])
 async def health_check():
-    """System health check endpoint."""
-    return {
-        "status": "healthy",
-        "service": settings.PROJECT_NAME,
-        "version": settings.VERSION,
-    }
+    """System health check endpoint verifying live database connectivity and AI capability."""
+    is_configured = getattr(AISummarizationGateway, "is_configured", None)
+    ai_summary_enabled = (
+        bool(is_configured())
+        if callable(is_configured)
+        else bool((settings.GEMINI_API_KEY or "").strip())
+    )
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "ai_summary_enabled": ai_summary_enabled,
+            "service": settings.PROJECT_NAME,
+            "version": settings.VERSION,
+        }
+    except Exception as exc:
+        logger.error("Health check database connectivity failed: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "database": "disconnected",
+                "ai_summary_enabled": ai_summary_enabled,
+                "service": settings.PROJECT_NAME,
+                "version": settings.VERSION,
+            },
+        )
 
 
 # Static Frontend & Single-Service Render Serving
@@ -165,6 +194,7 @@ for p in _possible_dist_dirs:
         break
 
 if dist_dir:
+    dist_dir_resolved = dist_dir.resolve()
     assets_dir = dist_dir / "assets"
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
@@ -181,12 +211,16 @@ if dist_dir:
             or full_path.startswith("redoc/")
             or full_path.startswith("openapi.json")
         ):
-            from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="API route not found")
-        file_path = dist_dir / full_path
+        try:
+            file_path = (dist_dir / full_path).resolve()
+        except (ValueError, OSError):
+            raise HTTPException(status_code=400, detail="Invalid path")
+        if not file_path.is_relative_to(dist_dir_resolved):
+            raise HTTPException(status_code=404, detail="Not found")
         if file_path.is_file():
             return FileResponse(file_path)
-        return FileResponse(dist_dir / "index.html")
+        return FileResponse(dist_dir_resolved / "index.html")
 else:
     @app.get("/", tags=["System"])
     async def root():

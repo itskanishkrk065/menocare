@@ -1,6 +1,6 @@
 """Longitudinal symptom tracking and baseline assessment endpoints."""
 
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timedelta, timezone
 from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,9 +46,11 @@ async def submit_daily_check_in(
         select(Assessment).where(
             Assessment.patient_id == patient.id,
             Assessment.assessment_date == check_in.assessment_date,
-        ).options(selectinload(Assessment.responses))
+        )
+        .order_by(Assessment.completed_at.desc())
+        .options(selectinload(Assessment.responses))
     )
-    assessment = existing_assessment_res.scalar_one_or_none()
+    assessment = existing_assessment_res.scalars().first()
 
     if not assessment:
         assessment = Assessment(
@@ -64,26 +66,47 @@ async def submit_daily_check_in(
             await db.delete(r)
         await db.flush()
 
-    # 2. Add Responses for sentinel questions
-    for item in check_in.responses:
+    # 2. Add Responses for sentinel questions (preserve per-item notes and additional_symptom_notes)
+    additional_notes = (check_in.additional_symptom_notes or "").strip() or None
+    target_additional_idx: Optional[int] = None
+    if additional_notes and check_in.responses:
+        for idx, item in enumerate(check_in.responses):
+            if item.question_code in ("VM_HF", "CORE_VM_HF"):
+                target_additional_idx = idx
+                break
+        if target_additional_idx is None:
+            target_additional_idx = 0
+
+    for idx, item in enumerate(check_in.responses):
+        item_note = (item.notes or "").strip() or None
+        if idx == target_additional_idx and additional_notes:
+            if item_note and additional_notes not in item_note:
+                combined_note = f"{item_note}\n{additional_notes}"
+            else:
+                combined_note = item_note or additional_notes
+        else:
+            combined_note = item_note
+
         resp = Response(
             assessment_id=assessment.id,
             question_code=item.question_code,
             intensity=item.intensity,
             frequency_count=item.frequency_count,
             functional_impact=item.functional_impact,
-            notes=check_in.additional_symptom_notes if item.question_code == "VM_HF" else None,
+            notes=combined_note,
         )
         db.add(resp)
 
     # 3. Upsert Bleeding Record
     existing_bleeding_res = await db.execute(
-        select(BleedingRecord).where(
+        select(BleedingRecord)
+        .where(
             BleedingRecord.patient_id == patient.id,
             BleedingRecord.record_date == check_in.assessment_date,
         )
+        .order_by(BleedingRecord.created_at.desc())
     )
-    bleeding_rec = existing_bleeding_res.scalar_one_or_none()
+    bleeding_rec = existing_bleeding_res.scalars().first()
     if not bleeding_rec:
         bleeding_rec = BleedingRecord(
             patient_id=patient.id,
@@ -120,7 +143,7 @@ async def submit_daily_check_in(
         select(Response, Assessment.assessment_date)
         .join(Assessment, Response.assessment_id == Assessment.id)
         .where(Assessment.patient_id == patient.id)
-        .order_by(Assessment.assessment_date.asc())
+        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
     )
     all_responses = hist_resp_res.all()
     daily_records_dict = [
@@ -152,43 +175,69 @@ async def submit_daily_check_in(
         for b in all_bleeding
     ]
 
-    # Fetch verified labs
+    # Fetch verified labs ordered chronologically so latest verified reading wins per analyte
     labs_res = await db.execute(
         select(LabAnalyte)
         .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
         .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
+        .order_by(LabReport.report_date.asc(), LabReport.created_at.asc())
     )
     all_labs = labs_res.scalars().all()
     verified_labs_dict = {l.analyte_name: l.numeric_value for l in all_labs}
 
-    # Evaluate anomalies with total_recorded_days temporal gating
+    surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
+    amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
+
+    # Evaluate anomalies with temporal gating
     unique_dates = len({r["date"] for r in daily_records_dict if r.get("date")})
     detected_alerts = AnomalyAlertEngine.check_for_anomalies(
         patient_id=patient.id,
         doctor_id=doctor_id,
         doctor_name=doctor_name,
-        patient_age=datetime.now().year - patient.birth_year,
+        patient_age=datetime.now(timezone.utc).year - patient.birth_year,
         straw_stage=patient.straw_stage,
         daily_records=daily_records_dict,
         bleeding_records=bleeding_dicts,
         verified_labs=verified_labs_dict,
         total_recorded_days=unique_dates,
+        amenorrhea_days=amenorrhea_days,
     )
 
+    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+    recent_alerts_res = await db.execute(
+        select(AnomalyAlert).where(
+            AnomalyAlert.patient_id == patient.id,
+            AnomalyAlert.created_at >= cutoff,
+        )
+    )
+    recent_alerts = recent_alerts_res.scalars().all()
+    recent_unack_codes = {
+        a.condition_code
+        for a in recent_alerts
+        if a.condition_code and not a.is_acknowledged_by_patient
+    }
+    recent_any_codes = {
+        a.condition_code
+        for a in recent_alerts
+        if a.condition_code
+    }
+
+    seen_codes: set[str] = set()
     created_alerts = []
     for alert_data in detected_alerts:
-        # Check if identical alert was already generated in the last 3 days to prevent notification spam
-        existing_alert_res = await db.execute(
-            select(AnomalyAlert).where(
-                AnomalyAlert.patient_id == patient.id,
-                AnomalyAlert.condition_code == alert_data["condition_code"],
-                AnomalyAlert.is_acknowledged_by_patient == False,
-            )
-        )
-        if not existing_alert_res.scalar_one_or_none():
-            alert_obj = AnomalyAlert(**alert_data)
-            db.add(alert_obj)
-            created_alerts.append(alert_data)
+        code = alert_data.get("condition_code")
+        is_emergency = str(alert_data.get("severity_level") or "").lower() == "emergency"
+        if code:
+            if code in seen_codes:
+                continue
+            if code in recent_unack_codes:
+                continue
+            if not is_emergency and code in recent_any_codes:
+                continue
+            seen_codes.add(code)
+        alert_obj = AnomalyAlert(**alert_data)
+        db.add(alert_obj)
+        created_alerts.append(alert_data)
 
     if created_alerts:
         await db.commit()
@@ -241,6 +290,21 @@ async def get_check_in_history(
     return history
 
 
+def _normalize_mrs_responses(raw: Dict[str, int]) -> Dict[str, int]:
+    """Normalizes MRS keys such as 'mrs_1'..'mrs_11' or 'MRS_1' to canonical 'MRS_01'..'MRS_11'."""
+    normalized: Dict[str, int] = {}
+    for raw_key, val in (raw or {}).items():
+        key = str(raw_key).strip().upper()
+        if key.startswith("MRS_"):
+            suffix = key[4:]
+            if suffix.isdigit():
+                num = int(suffix)
+                if 1 <= num <= 11:
+                    key = f"MRS_{num:02d}"
+        normalized[key] = val
+    return normalized
+
+
 @router.post("/baseline-mrs")
 async def submit_baseline_mrs(
     payload: BaselineMRSRequest,
@@ -248,22 +312,34 @@ async def submit_baseline_mrs(
     db: AsyncSession = Depends(get_db),
 ):
     """Calculates and stores initial Menopause Rating Scale (MRS) benchmark & STRAW+10 stage."""
-    mrs_result = calculate_mrs_score(payload.responses)
+    normalized_responses = _normalize_mrs_responses(payload.responses)
+    mrs_result = calculate_mrs_score(normalized_responses)
 
     # Determine STRAW+10 reproductive aging stage
     straw_stage = determine_straw_stage(
-        age=datetime.now().year - patient.birth_year,
+        age=datetime.now(timezone.utc).year - patient.birth_year,
         cycle_length_variation_days=payload.cycle_length_variation_days,
         amenorrhea_days=payload.amenorrhea_days,
         is_bilateral_oophorectomy=payload.is_bilateral_oophorectomy,
     )
 
-    patient.straw_stage = straw_stage
-    patient.surgical_history = {
+    existing_history = dict(patient.surgical_history or {})
+    existing_history.update({
         "is_bilateral_oophorectomy": payload.is_bilateral_oophorectomy,
-        "last_menstrual_period": str(payload.last_menstrual_period_date) if payload.last_menstrual_period_date else None,
+        "last_menstrual_period": (
+            str(payload.last_menstrual_period_date)
+            if payload.last_menstrual_period_date
+            else existing_history.get("last_menstrual_period")
+        ),
         "baseline_mrs": mrs_result,
-    }
+        "latest_mrs_total": mrs_result["total_score"],
+        "latest_mrs_date": date.today().isoformat(),
+    })
+    if payload.amenorrhea_days or "amenorrhea_days" in payload.model_fields_set:
+        existing_history["amenorrhea_days"] = payload.amenorrhea_days
+
+    patient.straw_stage = straw_stage
+    patient.surgical_history = existing_history
 
     await db.commit()
 
