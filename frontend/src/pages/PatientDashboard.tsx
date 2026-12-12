@@ -35,7 +35,6 @@ import { DoctorLinkCard } from '../components/patient/DoctorLinkCard';
 import { AnomalyBanner } from '../components/patient/AnomalyBanner';
 import { SymptomTrendsChart } from '../components/patient/SymptomTrendsChart';
 import { OverviewBurdenChart } from '../components/patient/OverviewBurdenChart';
-import { SymptomsAndFactorsView } from '../components/patient/SymptomsAndFactorsView';
 import { BreathingReliefModal } from '../components/patient/BreathingReliefModal';
 import { PatientTelehealthModal } from '../components/patient/PatientTelehealthModal';
 import { CycleCalendarView } from '../components/patient/CycleCalendarView';
@@ -137,7 +136,7 @@ function getFirstName(fullName?: string | null): string {
 function resolveSubTabs(tab: string): {
   care: 'calendar' | 'medications' | null;
   careTeam: 'visits' | 'prepare' | 'labs' | null;
-  insights: 'summary' | 'factors' | 'history' | null;
+  insights: 'summary' | 'history' | null;
 } {
   return {
     care:
@@ -157,8 +156,6 @@ function resolveSubTabs(tab: string): {
     insights:
       tab === 'journey'
         ? 'history'
-        : tab === 'symptoms_factors'
-        ? 'factors'
         : tab === 'insights'
         ? 'summary'
         : null,
@@ -208,7 +205,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
   const toast = useToast();
   const [activeTab, setActiveTabState] = useState<
     | 'overview'
-    | 'symptoms_factors'
     | 'calendar'
     | 'medications'
     | 'labs'
@@ -223,7 +219,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
     const match = hash.match(/tab=([a-z_]+)/);
     const valid = [
-      'overview', 'symptoms_factors', 'calendar', 'medications', 'labs',
+      'overview', 'calendar', 'medications', 'labs',
       'telehealth', 'insights', 'reports', 'settings', 'my_menocare', 'journey', 'care_companion',
     ];
     return match && valid.includes(match[1]) ? (match[1] as any) : 'overview';
@@ -238,7 +234,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
   const [careTeamSubTab, setCareTeamSubTab] = useState<'visits' | 'prepare' | 'labs'>(
     () => resolveSubTabs(activeTab).careTeam ?? 'visits'
   );
-  const [insightsSubTab, setInsightsSubTab] = useState<'summary' | 'factors' | 'history'>(
+  const [insightsSubTab, setInsightsSubTab] = useState<'summary' | 'history'>(
     () => resolveSubTabs(activeTab).insights ?? 'summary'
   );
 
@@ -867,7 +863,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
             id: 'insights',
             label: 'Insights',
             icon: TrendingUp,
-            activeWhen: ['insights', 'symptoms_factors', 'journey'],
+            activeWhen: ['insights', 'journey'],
             badge: activeInsightCount > 0 ? activeInsightCount : null,
             badgeTone: 'alert' as const,
           },
@@ -1165,7 +1161,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                   history={history}
                   onDrillDownTrend={handleDrillDownTrend}
                   onOpenCalendar={() => setActiveTab('calendar')}
-                  onOpenAnalytics={() => setActiveTab('symptoms_factors')}
+                  onOpenAnalytics={() => setActiveTab('insights')}
                   onOpenMyMenoCare={() => setActiveTab('my_menocare')}
                 />
 
@@ -1468,14 +1464,12 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
         {/* ============================================================ */}
         {/* INSIGHTS, SYMPTOMS & FACTORS, AND HEALTH HISTORY             */}
         {/* ============================================================ */}
-        {(activeTab === 'insights' || activeTab === 'symptoms_factors' || activeTab === 'journey') && (() => {
-          const activeInsightsView: 'summary' | 'factors' | 'history' = insightsSubTab;
+        {(activeTab === 'insights' || activeTab === 'journey') && (() => {
+          const activeInsightsView: 'summary' | 'history' = insightsSubTab;
 
-          const handleInsightsViewChange = (val: 'summary' | 'factors' | 'history') => {
+          const handleInsightsViewChange = (val: 'summary' | 'history') => {
             // `setActiveTab` keeps the insights sub-tab in sync
-            setActiveTab(
-              val === 'history' ? 'journey' : val === 'factors' ? 'symptoms_factors' : 'insights'
-            );
+            setActiveTab(val === 'history' ? 'journey' : 'insights');
           };
 
           const reportButtonClass =
@@ -1491,11 +1485,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                       <span className="sm:hidden">History</span>
                       <span className="hidden sm:inline">Health History</span>
                     </>
-                  ) : activeInsightsView === 'factors' ? (
-                    <>
-                      <span className="sm:hidden">Symptoms</span>
-                      <span className="hidden sm:inline">Symptoms &amp; Factors</span>
-                    </>
                   ) : (
                     <>
                       <span className="sm:hidden">Insights</span>
@@ -1506,8 +1495,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                 subtitle={
                   activeInsightsView === 'history'
                     ? 'Timeline, private journal, milestones, and reflections.'
-                    : activeInsightsView === 'factors'
-                    ? 'Body hotspot map, daily triggers & habits, and 4-7-8 breathing relief.'
                     : 'Plain-language patterns surfaced from your symptom and lab history.'
                 }
                 meta={
@@ -1526,18 +1513,16 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                 }
                 actions={
                   <>
-                    <ResponsiveSegmentedControl<'summary' | 'factors' | 'history'>
+                    <ResponsiveSegmentedControl<'summary' | 'history'>
                       ariaLabel="Insights views"
                       value={activeInsightsView}
                       onChange={handleInsightsViewChange}
                       mobileOptions={[
                         { value: 'summary', label: 'Insights' },
-                        { value: 'factors', label: 'Symptoms' },
                         { value: 'history', label: 'History' },
                       ]}
                       desktopOptions={[
-                        { value: 'summary', label: 'Insights' },
-                        { value: 'factors', label: 'Symptoms & Factors' },
+                        { value: 'summary', label: 'Health Insights' },
                         { value: 'history', label: 'Health History' },
                       ]}
                     />
@@ -1564,18 +1549,6 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                   onToggleReflections={(enabled) => {
                     setWeeklyReflectionsEnabled(enabled);
                     api.updatePersonalisation({ weekly_reflections_enabled: enabled }).catch(() => {});
-                  }}
-                />
-              ) : activeInsightsView === 'factors' ? (
-                <SymptomsAndFactorsView
-                  history={history}
-                  userId={user?.id}
-                  onOpenCheckIn={() => setIsCheckInOpen(true)}
-                  onOpenMrs={() => setIsMrsOpen(true)}
-                  onOpenBreathing={() => setIsBreathingOpen(true)}
-                  onSelectSymptomForTrend={(code) => {
-                    setSelectedSymptomCode(code);
-                    setActiveTab('overview');
                   }}
                 />
               ) : (

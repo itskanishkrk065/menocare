@@ -7,15 +7,12 @@ import {
   X,
   FlaskConical,
   Pill,
-  Activity,
-  Clock,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { PatientOverviewResponse } from '../../types/patientOverview';
 import {
   OpenCanvasHeader,
   AnimatedNumber,
-  HatchedProgressBar,
   MiniSparkline,
   MonogramAvatar,
   SegmentedControl,
@@ -88,22 +85,6 @@ const sanitizeClinicalCopy = (raw?: string | null): string => {
     .replace(/\bDr\.\s+Dr\.\s+/gi, 'Dr. ')
     .replace(/\.{2,}/g, '.')
     .trim();
-};
-
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const formatShortDate = (raw?: string | null): string => {
-  if (!raw) return '—';
-  const str = String(raw).trim();
-  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (isoMatch) {
-    const monthIdx = Number(isoMatch[2]) - 1;
-    const dayNum = Number(isoMatch[3]);
-    if (monthIdx >= 0 && monthIdx < 12 && dayNum > 0) {
-      return `${SHORT_MONTHS[monthIdx]} ${dayNum}`;
-    }
-  }
-  return str.slice(0, 10);
 };
 
 interface ExtractedBiomarker {
@@ -194,7 +175,6 @@ const PAGE_SIZE = 30;
 export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
   patients = [],
   alerts = [],
-  appointments = [],
   initialStage,
   initialPriority,
   initialAgeBand,
@@ -381,16 +361,8 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const pid = activePatient.patient_id || activePatient.id;
     return alerts
       .filter((a) => a.patient_id === pid && !a.is_acknowledged_by_doctor)
-      .slice(0, 4);
+      .slice(0, 5);
   }, [activePatient, alerts]);
-
-  const activePatientVisits = useMemo(() => {
-    if (!activePatient) return [];
-    const pid = activePatient.patient_id || activePatient.id;
-    return appointments
-      .filter((ap) => ap.patient_id === pid && ap.status !== 'cancelled')
-      .slice(0, 2);
-  }, [activePatient, appointments]);
 
   const hasActiveFilters =
     selectedStage !== 'ALL' || priorityFilter !== 'all' || selectedAgeBand !== 'ALL' || Boolean(searchTerm.trim());
@@ -406,7 +378,6 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const pid = patient.patient_id || patient.id;
     const alertCount = patient.unacknowledged_alerts_count ?? 0;
     const isUrgent = Boolean(patient.has_high_priority_alerts);
-    const medsList = formatMedsList(patient.current_medications);
 
     const cached = dossierCache[pid];
     const isFetchingTelemetry =
@@ -417,27 +388,19 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const burdenScore = overview?.overall_summary?.avg_daily_burden ?? null;
     const burdenTier = overview?.overall_summary?.burden_tier ?? null;
     const burdenDirection = overview?.overall_summary?.direction ?? null;
-    const adherencePct = overview?.period?.adherence_pct ?? null;
-    const loggedDays = overview?.period?.logged_days ?? 0;
-    const sparkValues = extractBurdenSparkValues(overview);
-    const diagnosticEligibility =
-      (overview as any)?.diagnostic_eligibility ?? (overview as any)?.eligibility ?? null;
-    const validObservationDays: number | null =
-      typeof diagnosticEligibility?.valid_observation_days === 'number'
-        ? diagnosticEligibility.valid_observation_days
-        : null;
-    const requiredObservationDays: number =
-      typeof diagnosticEligibility?.required_observation_days === 'number'
-        ? diagnosticEligibility.required_observation_days
-        : 30;
-    const isDiagnosticEligible =
-      typeof diagnosticEligibility?.is_eligible === 'boolean'
-        ? diagnosticEligibility.is_eligible
-        : validObservationDays !== null && validObservationDays >= requiredObservationDays;
 
-    const biomarkers = extractLatestBiomarkers(labReports);
-    const abnormalBiomarkerCount = biomarkers.filter((b) => b.flag !== 'normal').length;
-    const visibleBiomarkers = biomarkers.slice(0, 6);
+    const trendBadge: { label: string; tone: 'positive' | 'urgent' | 'neutral' } =
+      burdenDirection === 'stable'
+        ? { label: 'Steady', tone: 'positive' }
+        : burdenDirection === 'improving'
+        ? { label: 'Improving', tone: 'positive' }
+        : burdenDirection === 'worsening'
+        ? { label: 'Rising', tone: 'urgent' }
+        : { label: 'Not enough data', tone: 'neutral' };
+
+    const flaggedBiomarkers = extractLatestBiomarkers(labReports).filter(
+      (b) => b.flag !== 'normal'
+    );
 
     return (
       <div className="flex flex-col flex-1 h-full">
@@ -488,172 +451,59 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
           </div>
         </div>
 
-        {/* Main Clinical Dossier Body */}
+        {/* Main Clinical Preview Body: Overall Score + Trend + Profile Flags */}
         <div className="p-5 space-y-5 flex-1 overflow-y-auto overscroll-contain">
-          {/* 30-Day Trajectory Strip */}
-          <div className="rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] p-4 space-y-3">
+          {/* Overall Score & Steady Status */}
+          <div className="rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-primary)]">
-                <Activity className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                <span>30-Day Trajectory</span>
+              <span className="text-[12px] font-semibold text-[var(--text-primary)]">
+                Overall Score
               </span>
-              {burdenTier ? (
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] capitalize">
+              {burdenTier && !isFetchingTelemetry && (
+                <span className="text-[11.5px] font-medium text-[var(--text-secondary)] capitalize">
                   {burdenTier}
-                  {burdenDirection && burdenDirection !== 'insufficient_data'
-                    ? ` · ${burdenDirection}`
-                    : ''}
-                </span>
-              ) : (
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {isFetchingTelemetry ? 'Syncing…' : 'Symptom score'}
                 </span>
               )}
             </div>
 
             {isFetchingTelemetry ? (
-              <div className="space-y-2.5 animate-pulse">
-                <div className="flex items-center justify-between">
-                  <div className="h-7 w-20 rounded-lg bg-[var(--surface-secondary)]" />
-                  <div className="h-7 w-28 rounded-lg bg-[var(--surface-secondary)]" />
-                </div>
-                <div className="h-2 w-full rounded-full bg-[var(--surface-secondary)]" />
+              <div className="flex items-center justify-between animate-pulse py-1">
+                <div className="h-7 w-20 rounded-lg bg-[var(--surface-secondary)]" />
+                <div className="h-6 w-20 rounded-full bg-[var(--surface-secondary)]" />
               </div>
             ) : (
-              <>
-                <div className="flex items-end justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex items-baseline gap-1">
-                        {burdenScore != null ? (
-                          <>
-                            <AnimatedNumber
-                              value={burdenScore}
-                              decimals={1}
-                              className="text-[24px] font-semibold text-[var(--text-primary)] leading-none tracking-[-0.02em]"
-                            />
-                            <span className="text-[12px] text-[var(--text-muted)] font-medium">/24</span>
-                          </>
-                        ) : (
-                          <span className="text-[20px] font-semibold text-[var(--text-muted)] leading-none">
-                            —
-                          </span>
-                        )}
-                      </div>
-                      {diagnosticEligibility && validObservationDays != null && (
-                        <StatusPill
-                          tone={isDiagnosticEligible ? 'positive' : 'caution'}
-                          dot
-                          className="text-[10.5px] px-2 py-0.5 tabular-nums"
-                        >
-                          {isDiagnosticEligible
-                            ? `${requiredObservationDays}d Baseline Ready`
-                            : `${validObservationDays}/${requiredObservationDays} valid days`}
-                        </StatusPill>
-                      )}
-                    </div>
-                    <span className="text-[11px] text-[var(--text-muted)] block">
-                      Avg daily burden
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-baseline gap-1">
+                  {burdenScore != null ? (
+                    <>
+                      <AnimatedNumber
+                        value={burdenScore}
+                        decimals={1}
+                        className="text-[28px] font-semibold text-[var(--text-primary)] leading-none tracking-[-0.02em]"
+                      />
+                      <span className="text-[12.5px] text-[var(--text-muted)] font-medium">
+                        /24
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[22px] font-semibold text-[var(--text-muted)] leading-none">
+                      —
                     </span>
-                  </div>
-
-                  <MiniSparkline
-                    values={sparkValues}
-                    width={116}
-                    height={32}
-                    stroke={
-                      burdenScore != null && burdenScore >= 14
-                        ? 'var(--blush-strong)'
-                        : 'var(--primary)'
-                    }
-                  />
+                  )}
                 </div>
 
-                <div className="pt-2.5 border-t border-[var(--border-hairline)] space-y-1.5">
-                  <div className="flex items-center justify-between text-[11.5px] tabular-nums">
-                    <span className="text-[var(--text-muted)]">Logging adherence</span>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {adherencePct != null ? `${adherencePct}%` : '—'}
-                      {overview?.period && (
-                        <span className="font-normal text-[var(--text-muted)] ml-1">
-                          ({loggedDays}/30d)
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  <HatchedProgressBar
-                    valuePct={adherencePct ?? 0}
-                    heightClassName="h-2"
-                    ariaLabel="30-day logging adherence"
-                  />
-                </div>
-              </>
+                <StatusPill tone={trendBadge.tone} dot className="text-[11.5px] px-2.5 py-1">
+                  {trendBadge.label}
+                </StatusPill>
+              </div>
             )}
           </div>
 
-          {/* Latest Verified Biomarkers */}
+          {/* Priority Flags */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
-                <FlaskConical className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                <span>Latest Verified Biomarkers</span>
-              </span>
-              {abnormalBiomarkerCount > 0 && (
-                <StatusPill tone="urgent" className="text-[10.5px] px-2 py-0">
-                  {abnormalBiomarkerCount} out of range
-                </StatusPill>
-              )}
-            </div>
-
-            {isFetchingTelemetry ? (
-              <div className="flex flex-wrap gap-2 animate-pulse">
-                <div className="h-7 w-24 rounded-full bg-[var(--surface-secondary)]" />
-                <div className="h-7 w-28 rounded-full bg-[var(--surface-secondary)]" />
-                <div className="h-7 w-20 rounded-full bg-[var(--surface-secondary)]" />
-              </div>
-            ) : visibleBiomarkers.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {visibleBiomarkers.map((bio) => {
-                  const isAbnormal = bio.flag !== 'normal';
-                  return (
-                    <span
-                      key={bio.key}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] border tabular-nums ${
-                        isAbnormal
-                          ? 'bg-[var(--blush-fill)] text-[var(--blush-text)] border-[var(--urgent-border)]'
-                          : 'bg-[var(--surface-tint)] text-[var(--text-primary)] border-[var(--border-subtle)]'
-                      }`}
-                    >
-                      <span className="font-medium truncate max-w-[105px]">{bio.name}</span>
-                      <span className="font-semibold">
-                        {bio.value}
-                        {bio.unit ? (
-                          <span className="text-[10px] font-normal opacity-80 ml-0.5">
-                            {bio.unit}
-                          </span>
-                        ) : null}
-                      </span>
-                      {isAbnormal && (
-                        <span className="uppercase text-[9.5px] font-bold tracking-wide px-1.5 py-0.2 rounded-full bg-[var(--card-bg)] border border-[var(--urgent-border)]">
-                          {bio.flag}
-                        </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-[12px] text-[var(--text-muted)]">
-                No verified lab biomarkers uploaded yet.
-              </p>
-            )}
-          </div>
-
-          {/* Priority Flags with Concise Descriptions */}
-          <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                Priority Flags
+                Flagged on Profile
               </span>
               <span className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
                 {activePatientAlerts.length > 0
@@ -703,53 +553,46 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
               <p className="text-[12px] text-[var(--text-secondary)]">
                 {alertCount > 0
                   ? `${alertCount} observation${alertCount > 1 ? 's' : ''} awaiting review in full chart.`
-                  : 'No unreviewed clinical observations pending.'}
+                  : 'No active clinical flags for this profile.'}
               </p>
             )}
           </div>
 
-          {/* Active Medications + Upcoming Visit Summary */}
-          <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3.5">
-            {medsList.length > 0 && (
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-muted)]">
-                  <Pill className="w-3 h-3 text-[var(--primary)]" aria-hidden="true" />
-                  <span>Active Protocol ({medsList.length})</span>
+          {/* Out-of-Range Biomarkers (only shown when flagged) */}
+          {!isFetchingTelemetry && flaggedBiomarkers.length > 0 && (
+            <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--text-primary)]">
+                  <FlaskConical className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <span>Flagged Biomarkers</span>
                 </span>
-                <p className="text-[12.5px] text-[var(--text-primary)] leading-relaxed">
-                  {medsList.join(' · ')}
-                </p>
+                <StatusPill tone="urgent" className="text-[10.5px] px-2 py-0 tabular-nums">
+                  {flaggedBiomarkers.length} out of range
+                </StatusPill>
               </div>
-            )}
-
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--text-muted)]">
-                <Clock className="w-3 h-3 text-[var(--primary)]" aria-hidden="true" />
-                <span>Upcoming &amp; Recent Visits</span>
-              </span>
-              {activePatientVisits.length > 0 ? (
-                <div className="divide-y divide-[var(--border-hairline)]">
-                  {activePatientVisits.map((ap) => (
-                    <div
-                      key={ap.id}
-                      className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[12.5px]"
-                    >
-                      <span className="text-[var(--text-primary)] truncate">
-                        {ap.reason || 'Clinical consultation'}
-                      </span>
-                      <span className="text-[11.5px] text-[var(--text-muted)] tabular-nums shrink-0">
-                        {formatShortDate(ap.requested_date)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  No upcoming consultation scheduled.
-                </p>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                {flaggedBiomarkers.map((bio) => (
+                  <span
+                    key={bio.key}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] border tabular-nums bg-[var(--blush-fill)] text-[var(--blush-text)] border-[var(--urgent-border)]"
+                  >
+                    <span className="font-medium truncate max-w-[105px]">{bio.name}</span>
+                    <span className="font-semibold">
+                      {bio.value}
+                      {bio.unit ? (
+                        <span className="text-[10px] font-normal opacity-80 ml-0.5">
+                          {bio.unit}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="uppercase text-[9.5px] font-bold tracking-wide px-1.5 py-0.2 rounded-full bg-[var(--card-bg)] border border-[var(--urgent-border)]">
+                      {bio.flag}
+                    </span>
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Pinned Bottom Action Row */}

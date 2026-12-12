@@ -10,7 +10,6 @@ import {
   ChevronRight,
   ShieldCheck,
   User,
-  Activity,
   FileText,
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
@@ -104,13 +103,6 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <p className="text-[11px] font-semibold text-[var(--text-muted)] px-2 pb-1">
             Clinical Tools &amp; Care
           </p>
-          <button type="button" onClick={() => navigateAndClose(() => onSelectTab('symptoms_factors'))} className={navRowClass}>
-            <span className="flex items-center gap-3">
-              <Activity className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-              <span>Symptoms &amp; Factors</span>
-            </span>
-            <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-          </button>
           <button type="button" onClick={() => navigateAndClose(() => onSelectTab('calendar'))} className={navRowClass}>
             <span className="flex items-center gap-3">
               <Calendar className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />

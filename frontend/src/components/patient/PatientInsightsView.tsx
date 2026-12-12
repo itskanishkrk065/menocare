@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
-  ClipboardCheck,
   MessageSquare,
   RotateCcw,
 } from 'lucide-react';
@@ -11,7 +10,9 @@ import type { NextActionItem, PatientOverviewResponse } from '../../types/patien
 import { getPatientFriendlyAlertCopy } from './AnomalyBanner';
 import { filterAndFormatNextActions } from './PatientNextActionsCard';
 import type { InsightStatus, StoredInsightState } from '../../utils/insightsStore';
-import { HatchedProgressBar, SegmentedControl, StatusPill } from '../shared';
+import { EligibilityProgressBanner, SegmentedControl, StatusPill } from '../shared';
+
+export { EligibilityProgressBanner };
 
 /**
  * Canonical 30-day clinical data-collection eligibility.
@@ -112,112 +113,6 @@ export function extractOverviewEligibility(
     ? (candidate as DiagnosticEligibility)
     : null;
 }
-
-export const EligibilityProgressBanner: React.FC<{
-  eligibility?: DiagnosticEligibility | null;
-  onAction?: () => void;
-  actionLabel?: string;
-  compact?: boolean;
-  className?: string;
-}> = ({
-  eligibility,
-  onAction,
-  actionLabel = "Complete Today's Check-in",
-  compact = false,
-  className = '',
-}) => {
-  const data = normalizeDiagnosticEligibility(eligibility);
-  if (!data) return null;
-
-  const {
-    requiredDays,
-    validDays,
-    incompleteDays,
-    daysRemaining,
-    progressPct,
-    isEligible,
-  } = data;
-  const roundedPct = Math.round(progressPct);
-
-  return (
-    <section
-      aria-label={`${requiredDays}-Day Clinical Data Collection Progress`}
-      className={`${
-        compact
-          ? 'rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] p-4 sm:p-5 space-y-3.5'
-          : 'mc-studio-card p-4 sm:p-6 space-y-4'
-      } ${className}`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-sans text-[14.5px] sm:text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-              {requiredDays}-Day Clinical Data Collection Progress
-            </h2>
-            <StatusPill tone={isEligible ? 'positive' : 'neutral'} dot>
-              {isEligible ? 'Requirement met' : 'Collecting data'}
-            </StatusPill>
-          </div>
-          <p className="text-[12.5px] sm:text-[13px] text-[var(--text-secondary)] leading-relaxed">
-            {isEligible
-              ? `You have recorded ${validDays} complete observation day${validDays === 1 ? '' : 's'}. Diagnosis-oriented pattern screening is unlocked for your care team to review.`
-              : `${validDays} of ${requiredDays} complete observation day${requiredDays === 1 ? '' : 's'} recorded. Diagnosis-oriented pattern screening unlocks once all ${requiredDays} complete days are collected.`}
-          </p>
-        </div>
-
-        <div className="shrink-0 text-right">
-          <div className="font-sans text-[24px] sm:text-[28px] font-semibold tracking-[-0.025em] leading-none text-[var(--text-primary)] tabular-nums">
-            {roundedPct}%
-          </div>
-          <div className="text-[11px] sm:text-[11.5px] text-[var(--text-muted)] mt-1 tabular-nums">
-            {isEligible
-              ? `${validDays} complete day${validDays === 1 ? '' : 's'}`
-              : `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} to go`}
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <HatchedProgressBar
-          valuePct={progressPct}
-          tone="primary"
-          heightClassName="h-2.5"
-          ariaLabel={`${requiredDays}-day clinical data collection: ${validDays} of ${requiredDays} complete observation days`}
-        />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--text-muted)] tabular-nums">
-          <span>
-            {validDays} / {requiredDays} complete days
-          </span>
-          {incompleteDays > 0 && (
-            <span>
-              {incompleteDays} incomplete day{incompleteDays === 1 ? '' : 's'} excluded
-            </span>
-          )}
-        </div>
-      </div>
-
-      {!compact && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-hairline)]">
-          <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed min-w-0">
-            A complete day means all 6 core symptoms were answered in one daily check-in.
-            Incomplete days stay in your history but never count toward this total. Acute
-            safety red flags remain monitored from Day 1.
-          </p>
-          {!isEligible && onAction && (
-            <button
-              type="button"
-              onClick={onAction}
-              className="mc-press w-full sm:w-auto min-h-[40px] px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer"
-            >
-              <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{actionLabel}</span>
-            </button>
-          )}
-        </div>
-      )}
-    </section>
-  );
-};
 
 interface PatientInsightsViewProps {
   alerts: any[];

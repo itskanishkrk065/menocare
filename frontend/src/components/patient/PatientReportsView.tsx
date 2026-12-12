@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Calendar,
@@ -251,6 +252,16 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
   const [aiAvailability, setAiAvailability] = useState<AiAvailability>('unknown');
   const [isProbingAi, setIsProbingAi] = useState<boolean>(true);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [isAiSummaryOpen, setIsAiSummaryOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isAiSummaryOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsAiSummaryOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAiSummaryOpen]);
 
   // Non-blocking lab vault fetch; re-runs whenever `refreshKey` changes (e.g. lab verified)
   useEffect(() => {
@@ -377,9 +388,7 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
   };
 
   const handleCloseSummary = () => {
-    setGeneratedReport(null);
-    setGeneratedForDays(null);
-    setGenerateError(null);
+    setIsAiSummaryOpen(false);
   };
 
   // Clinical metrics derived from real overview + history
@@ -512,313 +521,308 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
     ? 'probing'
     : 'unknown';
 
-  const renderAiSummaryCard = () => {
-    // 1) Real, server-validated Gemini narrative (only when credentials are configured)
-    if (aiCardState === 'ready' && summary) {
-      return (
-        <section
-          aria-label="Clinical AI Summary"
-          className="mc-studio-card p-5 sm:p-6 space-y-4 mc-animate-fade"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--border-hairline)]">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
+  const renderAiSummaryModal = () => {
+    if (!isAiSummaryOpen) return null;
+
+    const statusBadge =
+      aiCardState === 'ready' && summary
+        ? { tone: 'accent' as StatusTone, label: 'AI-Assisted' }
+        : aiCardState === 'unavailable'
+        ? { tone: 'caution' as StatusTone, label: 'Unavailable' }
+        : aiCardState === 'disabled'
+        ? { tone: 'neutral' as StatusTone, label: 'Disabled' }
+        : null;
+
+    const isUnconfirmed = aiCardState === 'probing' || aiCardState === 'unknown';
+
+    const modal = (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="clinical-ai-summary-title"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[var(--scrim-backdrop)] backdrop-blur-sm mc-animate-fade"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) handleCloseSummary();
+        }}
+      >
+        <div className="mc-studio-card w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden mc-animate-modal">
+          {/* Modal Header */}
+          <div className="flex items-start justify-between gap-3 p-5 sm:p-6 pb-4 border-b border-[var(--border-hairline)] shrink-0">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                  <h3
+                    id="clinical-ai-summary-title"
+                    className="text-[15.5px] font-semibold text-[var(--text-primary)]"
+                  >
                     Clinical AI Summary
                   </h3>
-                  <StatusPill tone="accent" className="text-[10.5px] px-2 py-0">
-                    AI-Assisted
-                  </StatusPill>
-                  {generatedForDays && (
+                  {statusBadge && (
+                    <StatusPill tone={statusBadge.tone} className="text-[10.5px] px-2 py-0">
+                      {statusBadge.label}
+                    </StatusPill>
+                  )}
+                  {aiCardState === 'ready' && generatedForDays && (
                     <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                       {generatedForDays}-day window
                     </span>
                   )}
                 </div>
-                <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
-                  Grounded in your recorded check-ins and verified labs · For clinician discussion
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                  {aiCardState === 'ready' && summary
+                    ? 'Grounded in your recorded check-ins and verified labs · For clinician discussion'
+                    : aiCardState === 'disabled'
+                    ? 'Awaiting Gemini API key configuration'
+                    : `Optional clinician-ready synthesis for your ${selectedDays}-day report`}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={isGenerating}
-                onClick={handleGenerateSummary}
-                className="min-h-[40px] px-3 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] border border-[var(--border-subtle)] text-[11.5px] font-semibold text-[var(--primary)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-55 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3 h-3 ${isGenerating ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>{isStaleWindow ? `Update (${selectedDays}d)` : 'Refresh'}</span>
-              </button>
+              {aiCardState === 'ready' && summary && (
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={handleGenerateSummary}
+                  className="min-h-[38px] px-3 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--border-subtle)] text-[11.5px] font-semibold text-[var(--primary)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-55 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3 h-3 ${isGenerating ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isStaleWindow ? `Update (${selectedDays}d)` : 'Refresh'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleCloseSummary}
                 aria-label="Close clinical AI summary"
-                className="min-w-[40px] min-h-[40px] rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)] inline-flex items-center justify-center transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] inline-flex items-center justify-center transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {summary.executive_overview && (
-            <p className="text-[13.5px] text-[var(--text-primary)] leading-relaxed">
-              {summary.executive_overview}
-            </p>
-          )}
+          {/* Modal Body */}
+          <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4">
+            {/* 1) Real, server-validated Gemini narrative (only when credentials are configured) */}
+            {aiCardState === 'ready' && summary && (
+              <>
+                {summary.executive_overview && (
+                  <p className="text-[13.5px] text-[var(--text-primary)] leading-relaxed">
+                    {summary.executive_overview}
+                  </p>
+                )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-3 border-t border-[var(--border-hairline)] text-[12.5px]">
-            {summary.primary_symptom_drivers &&
-              summary.primary_symptom_drivers.length > 0 && (
-                <div className="space-y-2">
-                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
-                    Primary Symptom Drivers
-                  </span>
-                  <div className="space-y-2">
-                    {summary.primary_symptom_drivers.slice(0, 4).map((d, idx) => (
-                      <div key={idx} className="space-y-0.5 leading-relaxed">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            {d.symptom_name}
-                          </span>
-                          {d.clinical_trajectory && (
-                            <StatusPill
-                              tone={trajectoryTone(d.clinical_trajectory)}
-                              className="text-[10px] px-1.5 py-0 capitalize"
-                            >
-                              {d.clinical_trajectory}
-                            </StatusPill>
-                          )}
-                          {d.data_citation && (
-                            <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                              {d.data_citation}
-                            </span>
-                          )}
-                        </div>
-                        {d.narrative && (
-                          <p className="text-[12px] text-[var(--text-secondary)]">
-                            {d.narrative}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            {summary.pertinent_clinical_recommendations &&
-              summary.pertinent_clinical_recommendations.length > 0 && (
-                <div className="space-y-2">
-                  <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
-                    Discussion Points for Your Visit
-                  </span>
-                  <ul className="space-y-2 text-[12px] text-[var(--text-secondary)] leading-relaxed">
-                    {summary.pertinent_clinical_recommendations.map((rec, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle2
-                          className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                        <span>{rec}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-          </div>
-
-          {summary.differential_screening_highlights &&
-            summary.differential_screening_highlights.length > 0 && (
-              <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
-                <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
-                  Screening Highlights for Your Clinician
-                </span>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {summary.differential_screening_highlights.map((h, idx) => (
-                    <li
-                      key={`${h.condition_name}-${idx}`}
-                      className="p-3 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] space-y-1"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
-                          {h.condition_name}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-3 border-t border-[var(--border-hairline)] text-[12.5px]">
+                  {summary.primary_symptom_drivers &&
+                    summary.primary_symptom_drivers.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
+                          Primary Symptom Drivers
                         </span>
-                        {h.confidence_score && (
-                          <StatusPill
-                            tone="neutral"
-                            className="text-[10.5px] px-2 py-0 tabular-nums"
-                          >
-                            {h.confidence_score}
-                          </StatusPill>
-                        )}
+                        <div className="space-y-2">
+                          {summary.primary_symptom_drivers.slice(0, 4).map((d, idx) => (
+                            <div key={idx} className="space-y-0.5 leading-relaxed">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                  {d.symptom_name}
+                                </span>
+                                {d.clinical_trajectory && (
+                                  <StatusPill
+                                    tone={trajectoryTone(d.clinical_trajectory)}
+                                    className="text-[10px] px-1.5 py-0 capitalize"
+                                  >
+                                    {d.clinical_trajectory}
+                                  </StatusPill>
+                                )}
+                                {d.data_citation && (
+                                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                                    {d.data_citation}
+                                  </span>
+                                )}
+                              </div>
+                              {d.narrative && (
+                                <p className="text-[12px] text-[var(--text-secondary)]">
+                                  {d.narrative}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      {h.clinical_rationale && (
-                        <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
-                          {h.clinical_rationale}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                  Screening highlights are pattern matches for discussion with your clinician — not a diagnosis.
+                    )}
+
+                  {summary.pertinent_clinical_recommendations &&
+                    summary.pertinent_clinical_recommendations.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
+                          Discussion Points for Your Visit
+                        </span>
+                        <ul className="space-y-2 text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                          {summary.pertinent_clinical_recommendations.map((rec, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <span>{rec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                </div>
+
+                {summary.differential_screening_highlights &&
+                  summary.differential_screening_highlights.length > 0 && (
+                    <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+                      <span className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] block">
+                        Screening Highlights for Your Clinician
+                      </span>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {summary.differential_screening_highlights.map((h, idx) => (
+                          <li
+                            key={`${h.condition_name}-${idx}`}
+                            className="p-3 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] space-y-1"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+                                {h.condition_name}
+                              </span>
+                              {h.confidence_score && (
+                                <StatusPill
+                                  tone="neutral"
+                                  className="text-[10.5px] px-2 py-0 tabular-nums"
+                                >
+                                  {h.confidence_score}
+                                </StatusPill>
+                              )}
+                            </div>
+                            {h.clinical_rationale && (
+                              <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                                {h.clinical_rationale}
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                        Screening highlights are pattern matches for discussion with your clinician — not a diagnosis.
+                      </p>
+                    </div>
+                  )}
+
+                {(summary.functional_and_qol_impact || summary.data_quality_and_adherence) && (
+                  <div className="pt-3 border-t border-[var(--border-hairline)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
+                    {summary.functional_and_qol_impact && (
+                      <p>
+                        <strong className="font-semibold text-[var(--text-primary)]">
+                          Daily impact:{' '}
+                        </strong>
+                        {summary.functional_and_qol_impact}
+                      </p>
+                    )}
+                    {summary.data_quality_and_adherence && (
+                      <p>
+                        <strong className="font-semibold text-[var(--text-primary)]">
+                          Data completeness:{' '}
+                        </strong>
+                        {summary.data_quality_and_adherence}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 2) Gemini is configured but produced no validated narrative for this request */}
+            {aiCardState === 'unavailable' && (
+              <div className="space-y-3">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                  {generateError}
+                </p>
+                <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
+                  Deterministic analytics and watermarked PDF export remain active.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={handleGenerateSummary}
+                    className="mc-press min-h-[40px] px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-warm-xs transition-colors disabled:opacity-60 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        <span>Retrying…</span>
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Try Again</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 3) Gemini is not configured: an honest, calm status notice. Never any placeholder prose. */}
+            {aiCardState === 'disabled' && (
+              <div className="space-y-2.5">
+                <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                  Clinical AI Summary is currently disabled (awaiting Gemini API key).
+                </p>
+                <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
+                  Deterministic analytics, 30-day eligibility tracking, and watermarked PDF export
+                  are fully active. AI narrative synthesis will unlock automatically once Gemini API
+                  credentials are configured.
                 </p>
               </div>
             )}
 
-          {(summary.functional_and_qol_impact || summary.data_quality_and_adherence) && (
-            <div className="pt-3 border-t border-[var(--border-hairline)] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
-              {summary.functional_and_qol_impact && (
-                <p>
-                  <strong className="font-semibold text-[var(--text-primary)]">
-                    Daily impact:{' '}
-                  </strong>
-                  {summary.functional_and_qol_impact}
+            {/* 4) Gemini is configured (or status is unconfirmed): explicit, user-initiated generation only */}
+            {(aiCardState === 'available' || aiCardState === 'probing' || aiCardState === 'unknown') && (
+              <div className="space-y-4">
+                <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                  {aiCardState === 'probing'
+                    ? 'Checking whether AI narrative synthesis is configured for your care platform…'
+                    : isUnconfirmed
+                    ? 'AI narrative synthesis is only available when Gemini API credentials are configured. Deterministic analytics, 30-day eligibility tracking, and watermarked PDF export are always available.'
+                    : `Synthesize your ${selectedDays}-day symptom trajectory, adherence, and verified biomarkers into clinician-ready notes.`}
                 </p>
-              )}
-              {summary.data_quality_and_adherence && (
-                <p>
-                  <strong className="font-semibold text-[var(--text-primary)]">
-                    Data completeness:{' '}
-                  </strong>
-                  {summary.data_quality_and_adherence}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-      );
-    }
 
-    // 2) Gemini is configured but produced no validated narrative for this request
-    if (aiCardState === 'unavailable') {
-      return (
-        <section
-          aria-label="Clinical AI Summary unavailable"
-          className="mc-studio-card p-5 sm:p-6 space-y-3"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Clinical AI Summary — Temporarily Unavailable
-            </h3>
-            <StatusPill tone="caution" className="text-[10.5px] px-2 py-0">
-              Unavailable
-            </StatusPill>
-          </div>
-          <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
-            {generateError}
-          </p>
-          <p className="text-[12px] text-[var(--text-muted)] leading-relaxed">
-            Deterministic analytics and watermarked PDF export remain active.
-          </p>
-          <div className="pt-1">
-            <button
-              type="button"
-              disabled={isGenerating}
-              onClick={handleGenerateSummary}
-              className="mc-press min-h-[40px] px-4 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--primary)] border border-[var(--accent-border)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-warm-xs transition-colors disabled:opacity-60 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  <span>Retrying…</span>
-                </>
-              ) : (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Try Again</span>
-                </>
-              )}
-            </button>
-          </div>
-        </section>
-      );
-    }
-
-    // 3) Gemini is not configured: an honest, calm status card. Never any placeholder prose.
-    if (aiCardState === 'disabled') {
-      return (
-        <section
-          aria-label="Clinical AI Summary disabled"
-          className="mc-studio-card p-4 sm:p-6"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] text-[var(--text-muted)] flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-                  Clinical AI Summary — Disabled (Awaiting Gemini API Key)
-                </h3>
-                <StatusPill tone="neutral" className="text-[10.5px] px-2 py-0">
-                  Disabled
-                </StatusPill>
+                <button
+                  type="button"
+                  disabled={isGenerating || aiCardState === 'probing'}
+                  onClick={handleGenerateSummary}
+                  className="mc-press min-h-[42px] px-5 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-warm-xs transition-colors disabled:opacity-60 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      <span>Synthesizing…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{isUnconfirmed ? 'Check Availability' : 'Generate Clinical Summary'}</span>
+                    </>
+                  )}
+                </button>
               </div>
-              <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
-                Deterministic analytics, 30-day eligibility tracking, and watermarked PDF export
-                are fully active. AI narrative synthesis will unlock automatically once Gemini API
-                credentials are configured.
-              </p>
-            </div>
-          </div>
-        </section>
-      );
-    }
-
-    // 4) Gemini is configured (or status is unconfirmed): explicit, user-initiated generation only
-    const isUnconfirmed = aiCardState === 'probing' || aiCardState === 'unknown';
-    return (
-      <section
-        aria-label="Clinical AI Summary"
-        className="mc-studio-card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-[14.5px] font-semibold text-[var(--text-primary)]">
-              Clinical AI Summary
-            </h3>
-            <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
-              {aiCardState === 'probing'
-                ? 'Checking whether AI narrative synthesis is configured for your care platform…'
-                : isUnconfirmed
-                ? 'AI narrative synthesis is only available when Gemini API credentials are configured. Deterministic analytics, 30-day eligibility tracking, and watermarked PDF export are always available.'
-                : `Synthesize your ${selectedDays}-day symptom trajectory, adherence, and verified biomarkers into clinician-ready notes.`}
-            </p>
+            )}
           </div>
         </div>
-
-        <button
-          type="button"
-          disabled={isGenerating || aiCardState === 'probing'}
-          onClick={handleGenerateSummary}
-          className="mc-press w-full sm:w-auto shrink-0 min-h-[40px] px-4 py-2 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--primary)] border border-[var(--accent-border)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-warm-xs transition-colors disabled:opacity-60 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
-        >
-          {isGenerating ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              <span>Synthesizing…</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isUnconfirmed ? 'Check Availability' : 'Generate Clinical Summary'}</span>
-            </>
-          )}
-        </button>
-      </section>
+      </div>
     );
+
+    return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
   };
 
   return (
@@ -881,6 +885,14 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsAiSummaryOpen(true)}
+                className="mc-press min-h-[40px] px-4 rounded-full bg-[var(--accent-wash)] hover:bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Clinical AI Summary</span>
+              </button>
               <button
                 type="button"
                 onClick={onOpenReportPreview}
@@ -1331,8 +1343,8 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
         </div>
       </div>
 
-      {/* Clinical AI Summary: honest, calm, isolated status card (never placeholder prose) */}
-      {renderAiSummaryCard()}
+      {/* Clinical AI Summary dialog (opened from the Clinical Health Passport header bar) */}
+      {renderAiSummaryModal()}
     </div>
   );
 };

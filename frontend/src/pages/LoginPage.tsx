@@ -6,14 +6,11 @@ import {
   Mail,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
   CheckCircle2,
   Eye,
   EyeOff,
   ChevronRight,
   ChevronDown,
-  Activity,
-  FileText,
 } from 'lucide-react';
 import { api, setAuthToken } from '../api/client';
 import { OnboardingPersonalisationWizard } from '../components/patient/OnboardingPersonalisationWizard';
@@ -246,60 +243,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-5 sm:px-8 py-8 sm:py-12 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Calm Editorial Positioning */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="space-y-4">
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-normal text-[var(--text-primary)] leading-[1.12] tracking-[-0.025em]">
-                Clear, compassionate care for your{' '}
-                <span className="italic text-[var(--primary)]">menopause journey</span>.
-              </h1>
-              <p className="text-[14.5px] text-[var(--text-secondary)] leading-relaxed max-w-md">
-                {role === 'doctor'
-                  ? 'Review longitudinal symptom trajectories, differential screenings, verified labs, and patient messages in one focused clinical workspace.'
-                  : 'Log daily symptoms in under two minutes, spot personal patterns over time, and arrive at consultations prepared.'}
-              </p>
-            </div>
-
-            <div className="hidden lg:block pt-5 border-t border-[var(--card-border)] space-y-3.5">
-              <div className="flex items-start gap-3">
-                <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
-                  <Activity className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                    Validated Clinical Instruments
-                  </p>
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    Built around STRAW+10 staging, MRS-11 scoring, and NAMS/BMS guidelines.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
-                  <FileText className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                    Shared Patient &amp; Clinician Context
-                  </p>
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    Seamless doctor pairing, visit preparation summaries, and lab verification.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <span className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5">
-                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-[13px] font-semibold text-[var(--text-primary)]">
-                    Consent-First Privacy
-                  </p>
-                  <p className="text-[12px] text-[var(--text-secondary)]">
-                    Journal entries stay private unless you explicitly choose to share them.
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div className="lg:col-span-5">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[48px] font-normal text-[var(--text-primary)] leading-[1.1] tracking-[-0.025em]">
+              Clear, compassionate care for your{' '}
+              <span className="italic text-[var(--primary)]">menopause journey</span>.
+            </h1>
           </div>
 
           {/* Right Column: Clean Elevated Auth Card */}
