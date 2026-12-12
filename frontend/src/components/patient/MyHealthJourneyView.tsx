@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Clock,
   BookOpen,
   Award,
   Bookmark,
-  Sparkles,
+  Compass,
   Lock,
   Plus,
   Edit3,
@@ -14,8 +14,9 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
-import { EMPTY_STATES, FEEDBACK_COPY } from '../../utils/microcopy';
+import { SegmentedControl, StatusPill, useToast } from '../shared';
+import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
+import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
 import type {
   JournalEntry,
   Milestone,
@@ -46,12 +47,32 @@ const TIMELINE_FILTERS: { id: string; label: string }[] = [
   { id: 'milestones', label: 'Milestones' },
 ];
 
+function getJournalDraftStorageKey(): string {
+  try {
+    const rawUser = localStorage.getItem('menocare_user');
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      const userId = parsed?.user_id || parsed?.id || parsed?.user?.id;
+      if (userId) {
+        return `menocare_journal_draft_v1_${String(userId)}`;
+      }
+    }
+  } catch {
+    // fall through to the anonymous key
+  }
+  return 'menocare_journal_draft_v1_anon';
+}
+
+const LEGACY_GLOBAL_JOURNAL_DRAFT_KEY = 'menocare_journal_draft_v1';
+
 export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
   healthPriorities = [],
   weeklyReflectionsEnabled = true,
   onNavigateTab,
   onToggleReflections,
 }) => {
+  const toast = useToast();
+  const draftStorageKey = useMemo(() => getJournalDraftStorageKey(), []);
   const [subTab, setSubTab] = useState<JourneySubTab>('timeline');
 
   // Timeline state
@@ -62,13 +83,68 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
   const [timelinePriority, setTimelinePriority] = useState<string>('');
   const [timelineLoading, setTimelineLoading] = useState(false);
 
+  // Single-row horizontally scrollable category ribbon (never wraps into stacked rows on mobile)
+  const filterRibbonRef = useRef<HTMLDivElement | null>(null);
+  const [filterRibbonOverflow, setFilterRibbonOverflow] = useState(false);
+
+  const updateFilterRibbonOverflow = useCallback(() => {
+    const el = filterRibbonRef.current;
+    if (!el) return;
+    setFilterRibbonOverflow(el.scrollWidth - el.scrollLeft - el.clientWidth > 4);
+  }, []);
+
+  const selectTimelineCategory = useCallback((id: string) => {
+    setTimelineCategory(id);
+    // Container-only scrolling (never scrollIntoView, so the outer page never jumps)
+    const el = filterRibbonRef.current;
+    if (!el) return;
+    const chip = el.querySelector<HTMLElement>(`[data-filter-id="${id}"]`);
+    if (!chip) return;
+    const targetLeft = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: Math.max(0, targetLeft), behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    if (subTab !== 'timeline') return;
+    const el = filterRibbonRef.current;
+    updateFilterRibbonOverflow();
+    if (!el) return;
+
+    // Web fonts can change chip widths after first paint — re-measure once they settle.
+    const lateTimer = window.setTimeout(updateFilterRibbonOverflow, 450);
+    const fontsReady =
+      typeof document !== 'undefined' && (document as Document & { fonts?: FontFaceSet }).fonts
+        ? (document as Document & { fonts?: FontFaceSet }).fonts?.ready
+        : null;
+    fontsReady?.then?.(() => updateFilterRibbonOverflow()).catch(() => {});
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateFilterRibbonOverflow);
+      return () => {
+        window.clearTimeout(lateTimer);
+        window.removeEventListener('resize', updateFilterRibbonOverflow);
+      };
+    }
+    const ro = new ResizeObserver(() => updateFilterRibbonOverflow());
+    ro.observe(el);
+    window.addEventListener('resize', updateFilterRibbonOverflow);
+    return () => {
+      window.clearTimeout(lateTimer);
+      ro.disconnect();
+      window.removeEventListener('resize', updateFilterRibbonOverflow);
+    };
+  }, [subTab, updateFilterRibbonOverflow]);
+
   // Journal state
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [journalSearch, setJournalSearch] = useState('');
   const [journalCategory, setJournalCategory] = useState('');
   const [noteTitle, setNoteTitle] = useState(() => {
     try {
-      const raw = localStorage.getItem('menocare_journal_draft_v1');
+      const raw = localStorage.getItem(draftStorageKey);
       return raw ? JSON.parse(raw).title || '' : '';
     } catch {
       return '';
@@ -76,30 +152,40 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
   });
   const [noteBody, setNoteBody] = useState(() => {
     try {
-      const raw = localStorage.getItem('menocare_journal_draft_v1');
+      const raw = localStorage.getItem(draftStorageKey);
       return raw ? JSON.parse(raw).body || '' : '';
     } catch {
       return '';
     }
   });
-  const [noteDate, setNoteDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [noteDate, setNoteDate] = useState(() => getLocalTodayISO());
   const [noteCategory, setNoteCategory] = useState('');
   const [noteSavedMsg, setNoteSavedMsg] = useState<string | null>(null);
+
+  // The pre-fix global draft key was shared by every account on the device, so it may
+  // hold another patient's unsaved text. Clear it once; drafts are per-user from now on.
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_GLOBAL_JOURNAL_DRAFT_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     try {
       if (noteTitle || noteBody) {
         localStorage.setItem(
-          'menocare_journal_draft_v1',
+          draftStorageKey,
           JSON.stringify({ title: noteTitle, body: noteBody })
         );
       } else {
-        localStorage.removeItem('menocare_journal_draft_v1');
+        localStorage.removeItem(draftStorageKey);
       }
     } catch {
       // ignore storage errors
     }
-  }, [noteTitle, noteBody]);
+  }, [draftStorageKey, noteTitle, noteBody]);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editNoteTitle, setEditNoteTitle] = useState('');
   const [editNoteBody, setEditNoteBody] = useState('');
@@ -130,13 +216,16 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
         setTimelineItems((prev) => (append ? [...prev, ...res.items] : res.items));
         setTimelineTotal(res.total);
         setTimelineHasMore(res.has_more);
-      } catch {
-        // non-blocking
+      } catch (err: any) {
+        toast.error(
+          'Could not load timeline',
+          toFriendlyErrorMessage(err, 'Please try again in a moment.')
+        );
       } finally {
         setTimelineLoading(false);
       }
     },
-    [timelineCategory, timelinePriority]
+    [timelineCategory, timelinePriority, toast]
   );
 
   const loadJournal = useCallback(async () => {
@@ -146,19 +235,25 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
         category: journalCategory || undefined,
       });
       setJournalEntries(res);
-    } catch {
-      // non-blocking
+    } catch (err: any) {
+      toast.error(
+        'Could not load journal notes',
+        toFriendlyErrorMessage(err, 'Please try again in a moment.')
+      );
     }
-  }, [journalSearch, journalCategory]);
+  }, [journalSearch, journalCategory, toast]);
 
   const loadMilestones = useCallback(async () => {
     try {
       const res = await api.listMilestones();
       setMilestones(res);
-    } catch {
-      // non-blocking
+    } catch (err: any) {
+      toast.error(
+        'Could not load milestones',
+        toFriendlyErrorMessage(err, 'Please try again in a moment.')
+      );
     }
-  }, []);
+  }, [toast]);
 
   const loadSavedInsights = useCallback(async () => {
     try {
@@ -166,19 +261,25 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
         (savedTypeFilter || undefined) as SavedInsightType | undefined
       );
       setSavedInsights(res);
-    } catch {
-      // non-blocking
+    } catch (err: any) {
+      toast.error(
+        'Could not load saved insights',
+        toFriendlyErrorMessage(err, 'Please try again in a moment.')
+      );
     }
-  }, [savedTypeFilter]);
+  }, [savedTypeFilter, toast]);
 
   const loadReflection = useCallback(async () => {
     try {
       const res = await api.getWeeklyReflection(reflectionDays);
       setReflection(res);
-    } catch {
-      // non-blocking
+    } catch (err: any) {
+      toast.error(
+        'Could not load reflection',
+        toFriendlyErrorMessage(err, 'Please try again in a moment.')
+      );
     }
-  }, [reflectionDays]);
+  }, [reflectionDays, toast]);
 
   useEffect(() => {
     if (subTab === 'timeline') loadTimeline(0, false);
@@ -203,14 +304,17 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
       setNoteBody('');
       setNoteCategory('');
       try {
-        localStorage.removeItem('menocare_journal_draft_v1');
+        localStorage.removeItem(draftStorageKey);
       } catch {
-        // ignore
+        // ignore storage errors
       }
       setNoteSavedMsg(FEEDBACK_COPY.noteSaved);
       setTimeout(() => setNoteSavedMsg(null), 2500);
-    } catch {
-      // ignore
+    } catch (err: any) {
+      toast.error(
+        'Could not save note',
+        toFriendlyErrorMessage(err, 'Please try again.')
+      );
     }
   };
 
@@ -223,8 +327,11 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
       });
       setJournalEntries((prev) => prev.map((n) => (n.id === id ? updated : n)));
       setEditingNoteId(null);
-    } catch {
-      // ignore
+    } catch (err: any) {
+      toast.error(
+        'Could not update note',
+        toFriendlyErrorMessage(err, 'Please try again.')
+      );
     }
   };
 
@@ -232,8 +339,11 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
     try {
       await api.deleteJournalEntry(id);
       setJournalEntries((prev) => prev.filter((n) => n.id !== id));
-    } catch {
-      // ignore
+    } catch (err: any) {
+      toast.error(
+        'Could not delete note',
+        toFriendlyErrorMessage(err, 'Please try again.')
+      );
     }
   };
 
@@ -242,8 +352,11 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
       const updated = await api.updateSavedInsightNote(id, bookmarkNoteDraft.trim() || null);
       setSavedInsights((prev) => prev.map((b) => (b.id === id ? updated : b)));
       setEditingBookmarkId(null);
-    } catch {
-      // ignore
+    } catch (err: any) {
+      toast.error(
+        'Could not update saved insight note',
+        toFriendlyErrorMessage(err, 'Please try again.')
+      );
     }
   };
 
@@ -251,87 +364,105 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
     try {
       await api.deleteSavedInsight(id);
       setSavedInsights((prev) => prev.filter((b) => b.id !== id));
-    } catch {
-      // ignore
+    } catch (err: any) {
+      toast.error(
+        'Could not remove saved insight',
+        toFriendlyErrorMessage(err, 'Please try again.')
+      );
     }
   };
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Header */}
-      <div
-        className="rounded-2xl p-5 border border-[var(--card-border)] flex flex-col md:flex-row md:items-center justify-between gap-4"
-        style={{
-          background: 'var(--status-improving-bg)',
-          boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
-        }}
-      >
-        <div className="space-y-1">
-          <h1 className="font-serif text-2xl font-semibold text-[var(--text-primary)]">
-            My Health Journey
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Revisit your health timeline, private journal notes, tracking milestones, saved observations, and reflections.
-          </p>
+    <div className="space-y-6 pb-8 mc-stagger">
+      {/* Sub-navigation & Privacy Note (Open-Canvas Bar) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div
+          className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto overscroll-x-contain scrollbar-none py-0.5"
+          role="tablist"
+          aria-label="Health Journey sections"
+        >
+          {(
+            [
+              { id: 'timeline', label: 'Timeline', icon: Clock },
+              { id: 'journal', label: 'Journal', icon: BookOpen },
+              { id: 'milestones', label: 'Milestones', icon: Award },
+              { id: 'saved', label: 'Saved Insights', icon: Bookmark },
+              { id: 'reflections', label: 'Reflections', icon: Compass },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubTab(tab.id)}
+                className={`mc-press shrink-0 whitespace-nowrap min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-xs'
+                    : 'bg-[var(--card-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                }`}
+                style={
+                  active ? undefined : { border: '1px solid var(--mc-studio-border)' }
+                }
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs text-[var(--text-secondary)] shrink-0">
-          <Lock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-          <span>Personal notes and bookmarks stay private to you</span>
-        </div>
-      </div>
 
-      {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Health Journey sections">
-        {(
-          [
-            { id: 'timeline', label: 'My Timeline', icon: Clock },
-            { id: 'journal', label: 'My Journal', icon: BookOpen },
-            { id: 'milestones', label: 'My Milestones', icon: Award },
-            { id: 'saved', label: 'Saved Insights', icon: Bookmark },
-            { id: 'reflections', label: 'My Reflections', icon: Sparkles },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSubTab(tab.id)}
-              className={`h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border transition-colors ${
-                active
-                  ? 'bg-[var(--primary)] text-white border-sage-dark'
-                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)] hover:bg-[var(--surface-hover)]'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-muted)] shrink-0">
+          <Lock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+          <span>Notes and bookmarks stay private</span>
+        </span>
       </div>
 
       {/* 1. MY TIMELINE */}
       {subTab === 'timeline' && (
-        <section className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {TIMELINE_FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setTimelineCategory(f.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                    timelineCategory === f.id
-                      ? 'bg-[#E4EFE6] text-[#264A30] border-[#78A684]'
-                      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+        <section className="mc-studio-card p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[var(--border-hairline)]">
+            <div className="relative w-full min-w-0 lg:flex-1">
+              <div
+                ref={filterRibbonRef}
+                onScroll={updateFilterRibbonOverflow}
+                className="relative flex flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-none py-1"
+                role="tablist"
+                aria-label="Filter timeline by category"
+              >
+                {TIMELINE_FILTERS.map((f) => {
+                  const active = timelineCategory === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      data-filter-id={f.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => selectTimelineCategory(f.id)}
+                      className={`mc-press shrink-0 whitespace-nowrap min-h-[40px] px-3.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--primary)]'
+                          : 'bg-[var(--surface-tint)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {filterRibbonOverflow && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-xl"
+                  style={{
+                    background: 'linear-gradient(to left, var(--card-bg), transparent)',
+                  }}
+                />
+              )}
             </div>
 
             {healthPriorities.length > 0 && (
@@ -339,7 +470,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 aria-label="Filter timeline by health priority"
                 value={timelinePriority}
                 onChange={(e) => setTimelinePriority(e.target.value)}
-                className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                className="min-h-[40px] px-3.5 rounded-full bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] text-[12px] text-[var(--text-primary)] shrink-0"
               >
                 <option value="">All focus areas</option>
                 {healthPriorities.map((p) => {
@@ -355,72 +486,70 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
           </div>
 
           {timelineItems.length === 0 && !timelineLoading ? (
-            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="py-10 text-sm text-[var(--text-muted)] text-center">
               {EMPTY_STATES.journey}
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {timelineItems.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
-                        {ev.event_date}
-                      </span>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
-                        style={{
-                          backgroundColor:
-                            ev.source_type === 'patient_recorded'
-                              ? OVERVIEW_COLORS.sageFill
-                              : ev.source_type === 'clinician_recorded'
-                              ? OVERVIEW_COLORS.powderBlueFill
-                              : OVERVIEW_COLORS.sandFill,
-                          borderColor: OVERVIEW_COLORS.cardBorder,
-                          color: OVERVIEW_COLORS.textPrimary,
-                        }}
-                      >
-                        {ev.source_label}
-                      </span>
-                      {ev.is_estimated && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-secondary)]">
-                          Estimated
+            <div className="space-y-3">
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {timelineItems.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[12px] font-semibold text-[var(--text-muted)] tabular-nums">
+                          {ev.event_date}
                         </span>
-                      )}
+                        <StatusPill
+                          tone={
+                            ev.source_type === 'patient_recorded'
+                              ? 'accent'
+                              : ev.source_type === 'clinician_recorded'
+                              ? 'info'
+                              : 'neutral'
+                          }
+                        >
+                          {ev.source_label}
+                        </StatusPill>
+                        {ev.is_estimated && (
+                          <StatusPill tone="neutral">Estimated</StatusPill>
+                        )}
+                      </div>
+                      <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                        {ev.title}
+                      </h3>
+                      <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
+                        {ev.description}
+                      </p>
                     </div>
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      {ev.title}
-                    </h3>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {ev.description}
-                    </p>
-                  </div>
 
-                  {ev.link_tab && onNavigateTab && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateTab(ev.link_tab!)}
-                      className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1 shrink-0"
-                    >
-                      <span>Open</span>
-                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                    {ev.link_tab && onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab(ev.link_tab!)}
+                        className="min-h-[38px] px-3 rounded-full text-[12.5px] font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:underline inline-flex items-center gap-1 shrink-0 self-start sm:self-center transition-colors cursor-pointer"
+                      >
+                        <span>Open</span>
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
 
               {timelineHasMore && (
-                <div className="pt-2 flex justify-center">
+                <div className="pt-3 flex justify-center">
                   <button
                     type="button"
                     disabled={timelineLoading}
                     onClick={() => loadTimeline(timelineItems.length, true)}
-                    className="h-10 px-5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                    className="mc-press min-h-[40px] px-5 rounded-full bg-[var(--surface-secondary)] text-[12.5px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
                   >
-                    {timelineLoading ? 'Loading...' : `Load more (${timelineItems.length} of ${timelineTotal})`}
+                    {timelineLoading
+                      ? 'Loading…'
+                      : `Load more (${timelineItems.length} of ${timelineTotal})`}
                   </button>
                 </div>
               )}
@@ -431,21 +560,24 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
       {/* 2. MY JOURNAL */}
       {subTab === 'journal' && (
-        <section className="space-y-4">
+        <section className="space-y-6">
           <form
             onSubmit={handleCreateNote}
-            className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-3"
+            className="mc-studio-card p-4 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                Write a Personal Note
+              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                New Personal Note
               </h2>
-              <span className="text-xs text-[var(--text-secondary)]">Private to your account</span>
+              <span className="text-[12px] text-[var(--text-muted)]">Private to you</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-6">
-                <label htmlFor="journal-title" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label
+                  htmlFor="journal-title"
+                  className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+                >
                   Title
                 </label>
                 <input
@@ -456,11 +588,14 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   placeholder="e.g. Woke up several times last night"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] focus:bg-[var(--card-bg)] text-[13.5px] text-[var(--text-primary)] transition-colors"
                 />
               </div>
               <div className="md:col-span-3">
-                <label htmlFor="journal-date" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                <label
+                  htmlFor="journal-date"
+                  className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+                >
                   Date
                 </label>
                 <input
@@ -469,18 +604,21 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                   required
                   value={noteDate}
                   onChange={(e) => setNoteDate(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] focus:bg-[var(--card-bg)] text-[13.5px] text-[var(--text-primary)] transition-colors"
                 />
               </div>
               <div className="md:col-span-3">
-                <label htmlFor="journal-category" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                  Health area (optional)
+                <label
+                  htmlFor="journal-category"
+                  className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+                >
+                  Health area
                 </label>
                 <select
                   id="journal-category"
                   value={noteCategory}
                   onChange={(e) => setNoteCategory(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] focus:bg-[var(--card-bg)] text-[13px] text-[var(--text-primary)] transition-colors"
                 >
                   <option value="">General note</option>
                   {HEALTH_PRIORITY_OPTIONS.map((o) => (
@@ -493,7 +631,10 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
             </div>
 
             <div>
-              <label htmlFor="journal-body" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              <label
+                htmlFor="journal-body"
+                className="block text-[12px] font-medium text-[var(--text-secondary)] mb-1.5"
+              >
                 Your note
               </label>
               <textarea
@@ -501,16 +642,16 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 required
                 rows={3}
                 maxLength={5000}
-                placeholder="Write whatever you noticed or want to remember for later..."
+                placeholder="Write whatever you noticed or want to remember for later…"
                 value={noteBody}
                 onChange={(e) => setNoteBody(e.target.value)}
-                className="w-full p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
+                className="w-full p-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] focus:bg-[var(--card-bg)] text-[13.5px] text-[var(--text-primary)] transition-colors"
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pt-1">
               {noteSavedMsg ? (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--primary)]">
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--primary)]">
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   {noteSavedMsg}
                 </span>
@@ -519,7 +660,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               )}
               <button
                 type="submit"
-                className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="mc-press min-h-[44px] px-5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Save Note</span>
@@ -527,27 +668,30 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
             </div>
           </form>
 
-          <div className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+          <div className="mc-studio-card p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-hairline)]">
+              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                 Saved Notes
               </h2>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search
+                    className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
                   <input
                     type="search"
-                    placeholder="Search notes..."
+                    placeholder="Search notes…"
                     value={journalSearch}
                     onChange={(e) => setJournalSearch(e.target.value)}
-                    className="h-10 pl-8 pr-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                    className="w-full sm:w-auto min-h-[40px] pl-9 pr-3.5 rounded-full bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] text-[12.5px] text-[var(--text-primary)]"
                   />
                 </div>
                 <select
                   aria-label="Filter notes by category"
                   value={journalCategory}
                   onChange={(e) => setJournalCategory(e.target.value)}
-                  className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+                  className="min-h-[40px] px-3.5 rounded-full bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] text-[12.5px] text-[var(--text-primary)]"
                 >
                   <option value="">All areas</option>
                   {HEALTH_PRIORITY_OPTIONS.map((o) => (
@@ -560,42 +704,39 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
             </div>
 
             {journalEntries.length === 0 ? (
-              <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+              <div className="py-8 text-sm text-[var(--text-muted)] text-center">
                 {EMPTY_STATES.journal}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-[var(--border-hairline)]">
                 {journalEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
-                  >
+                  <div key={entry.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
                     {editingNoteId === entry.id ? (
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         <input
                           type="text"
                           value={editNoteTitle}
                           onChange={(e) => setEditNoteTitle(e.target.value)}
-                          className="w-full h-10 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-sm"
+                          className="w-full h-10 px-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)]"
                         />
                         <textarea
                           rows={3}
                           value={editNoteBody}
                           onChange={(e) => setEditNoteBody(e.target.value)}
-                          className="w-full p-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-sm"
+                          className="w-full p-3.5 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)]"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingNoteId(null)}
-                            className="px-3 py-1.5 text-xs text-[var(--text-secondary)]"
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSaveEditNote(entry.id)}
-                            className="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
+                            className="mc-press min-h-[40px] px-4 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
                           >
                             Save
                           </button>
@@ -605,10 +746,10 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                       <>
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="text-sm font-semibold text-[var(--text-primary)]">
+                            <div className="text-[14px] font-semibold text-[var(--text-primary)]">
                               {entry.title}
                             </div>
-                            <div className="text-[11px] text-[var(--text-secondary)]">
+                            <div className="text-[11.5px] text-[var(--text-muted)] tabular-nums mt-0.5">
                               {entry.entry_date} · Updated {entry.updated_at.slice(0, 10)}
                             </div>
                           </div>
@@ -621,7 +762,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                                 setEditNoteTitle(entry.title);
                                 setEditNoteBody(entry.body);
                               }}
-                              className="w-8 h-8 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] rounded-full bg-[var(--surface-tint)] hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -629,13 +770,13 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                               type="button"
                               aria-label={`Delete note ${entry.title}`}
                               onClick={() => handleDeleteNote(entry.id)}
-                              className="w-8 h-8 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-error"
+                              className="min-w-[40px] min-h-[40px] sm:min-w-[36px] sm:min-h-[36px] rounded-full bg-[var(--surface-tint)] hover:bg-[var(--blush-fill)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-error)] transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-sm text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
+                        <p className="text-[13.5px] text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">
                           {entry.body}
                         </p>
                       </>
@@ -650,38 +791,40 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
       {/* 3. MY MILESTONES */}
       {subTab === 'milestones' && (
-        <section className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-4">
-          <div>
-            <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-              My Milestones
+        <section className="mc-studio-card p-4 sm:p-6 space-y-5">
+          <div className="pb-4 border-b border-[var(--border-hairline)]">
+            <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+              Milestones
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Quiet moments recognising your consistency in recording and caring for your health.
+            <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
+              Quiet moments recognising your consistency in recording your health.
             </p>
           </div>
           {milestones.length === 0 ? (
-            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="py-10 text-sm text-[var(--text-muted)] text-center">
               Your milestones will appear here as you build your health history.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="divide-y divide-[var(--border-hairline)]">
               {milestones.map((ms) => (
                 <div
                   key={ms.id}
-                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-1"
+                  className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-start justify-between gap-2"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--primary)] uppercase tracking-wide">
-                      {ms.category}
-                    </span>
-                    <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                      {ms.achieved_date}
-                    </span>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-sans text-[14.5px] font-semibold text-[var(--text-primary)]">
+                        {ms.title}
+                      </span>
+                      <StatusPill tone="accent" className="capitalize">
+                        {ms.category}
+                      </StatusPill>
+                    </div>
+                    <p className="text-[13px] text-[var(--text-secondary)]">{ms.description}</p>
                   </div>
-                  <div className="font-serif text-base font-semibold text-[var(--text-primary)]">
-                    {ms.title}
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">{ms.description}</p>
+                  <span className="text-[12px] text-[var(--text-muted)] tabular-nums shrink-0">
+                    {ms.achieved_date}
+                  </span>
                 </div>
               ))}
             </div>
@@ -691,21 +834,21 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
       {/* 4. SAVED INSIGHTS */}
       {subTab === 'saved' && (
-        <section className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <section className="mc-studio-card p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-hairline)]">
             <div>
-              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                My Saved Insights
+              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                Saved Insights
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Observations, patterns, reports, and notes you chose to bookmark.
+              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
+                Observations, patterns, reports, and notes you bookmarked.
               </p>
             </div>
             <select
               aria-label="Filter saved insights by type"
               value={savedTypeFilter}
               onChange={(e) => setSavedTypeFilter(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-[var(--text-primary)]"
+              className="min-h-[40px] px-3.5 rounded-full bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] text-[12.5px] text-[var(--text-primary)]"
             >
               <option value="">All saved items</option>
               <option value="observation">Observations</option>
@@ -717,39 +860,36 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
           </div>
 
           {savedInsights.length === 0 ? (
-            <div className="p-6 rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] text-sm text-[var(--text-secondary)] text-center">
+            <div className="py-10 text-sm text-[var(--text-muted)] text-center">
               {EMPTY_STATES.savedInsights}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-[var(--border-hairline)]">
               {savedInsights.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2"
-                >
+                <div key={item.id} className="py-4 first:pt-0 last:pb-0 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] font-semibold capitalize">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill tone="neutral" className="capitalize">
                           {item.item_type}
-                        </span>
-                        <span className="text-[11px] text-[var(--text-secondary)]">
+                        </StatusPill>
+                        <span className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
                           Saved {item.saved_at.slice(0, 10)}
                         </span>
                         {!item.is_available && (
-                          <span className="text-[11px] text-[var(--text-secondary)] italic">
+                          <span className="text-[11.5px] text-[var(--text-muted)] italic">
                             Original item no longer available
                           </span>
                         )}
                       </div>
-                      <div className="text-sm font-semibold text-[var(--text-primary)] mt-1">
+                      <div className="text-[14px] font-semibold text-[var(--text-primary)] mt-1">
                         {item.title}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteBookmark(item.id)}
-                      className="text-xs font-semibold text-[var(--text-secondary)] hover:text-error"
+                      className="min-h-[40px] px-2.5 -mr-2.5 rounded-full text-[12px] font-semibold text-[var(--text-muted)] hover:text-[var(--status-error)] hover:bg-[var(--blush-fill)] transition-colors cursor-pointer"
                     >
                       Remove
                     </button>
@@ -761,27 +901,27 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                         type="text"
                         value={bookmarkNoteDraft}
                         onChange={(e) => setBookmarkNoteDraft(e.target.value)}
-                        placeholder="Add a personal note..."
-                        className="flex-1 h-9 px-3 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs"
+                        placeholder="Add a personal note…"
+                        className="flex-1 min-w-0 min-h-[40px] px-3.5 rounded-full bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] text-[12.5px] text-[var(--text-primary)]"
                       />
                       <button
                         type="button"
                         onClick={() => handleSaveBookmarkNote(item.id)}
-                        className="h-9 px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
+                        className="mc-press min-h-[40px] px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12px] font-semibold transition-colors cursor-pointer"
                       >
                         Save
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-                      <span>{item.personal_note || 'No personal note added.'}</span>
+                    <div className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--text-secondary)]">
+                      <span className="min-w-0">{item.personal_note || 'No personal note added.'}</span>
                       <button
                         type="button"
                         onClick={() => {
                           setEditingBookmarkId(item.id);
                           setBookmarkNoteDraft(item.personal_note || '');
                         }}
-                        className="text-[var(--primary)] font-semibold hover:underline shrink-0"
+                        className="min-h-[40px] px-2.5 rounded-full text-[var(--primary)] font-semibold hover:underline hover:bg-[var(--accent-wash)] shrink-0 cursor-pointer"
                       >
                         {item.personal_note ? 'Edit note' : 'Add note'}
                       </button>
@@ -796,67 +936,64 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
 
       {/* 5. MY REFLECTIONS */}
       {subTab === 'reflections' && (
-        <section className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="mc-studio-card p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-hairline)]">
             <div>
-              <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-                My Reflections
+              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                Reflections
               </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
                 Calm summaries grounded strictly in your recorded check-ins.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {([7, 30] as const).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setReflectionDays(d)}
-                  className={`h-9 px-3 rounded-xl text-xs font-semibold border ${
-                    reflectionDays === d
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-[var(--surface-secondary)] text-[var(--text-primary)] border-[var(--card-border)]'
-                  }`}
-                >
-                  Last {d} days
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <SegmentedControl<7 | 30>
+                ariaLabel="Reflection reporting window"
+                size="sm"
+                value={reflectionDays}
+                onChange={setReflectionDays}
+                options={[
+                  { value: 7, label: '7 days' },
+                  { value: 30, label: '30 days' },
+                ]}
+              />
               {onToggleReflections && (
                 <button
                   type="button"
                   onClick={() => onToggleReflections(!weeklyReflectionsEnabled)}
-                  className="h-9 px-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="mc-press min-h-[40px] px-3.5 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[12px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                 >
-                  {weeklyReflectionsEnabled ? 'Turn off reflections' : 'Turn on reflections'}
+                  {weeklyReflectionsEnabled ? 'Pause reflections' : 'Enable reflections'}
                 </button>
               )}
             </div>
           </div>
 
           {reflection && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2">
-                <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                  Reporting window: {reflection.start_date} to {reflection.end_date} ({reflection.completed_days} completed check-ins)
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <div className="text-[12px] font-medium text-[var(--text-muted)] tabular-nums">
+                  {reflection.start_date} to {reflection.end_date} · {reflection.completed_days}{' '}
+                  completed check-ins
                 </div>
-                <p className="text-sm text-[var(--text-primary)] leading-relaxed">
+                <p className="text-[14.5px] text-[var(--text-primary)] leading-relaxed">
                   {reflection.summary_text}
                 </p>
                 {reflection.data_caveat && (
-                  <p className="text-xs text-[var(--text-secondary)] italic">
+                  <p className="text-[12px] text-[var(--text-muted)] italic">
                     {reflection.data_caveat}
                   </p>
                 )}
               </div>
 
               {reflection.intensity_frequency_notes.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+                <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+                  <h3 className="text-[13.5px] font-semibold text-[var(--text-primary)]">
                     Frequency &amp; Severity
                   </h3>
-                  <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] text-[13px] text-[var(--text-secondary)]">
                     {reflection.intensity_frequency_notes.map((n, i) => (
-                      <li key={i} className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
+                      <li key={i} className="py-2.5 first:pt-0 last:pb-0">
                         {n}
                       </li>
                     ))}
@@ -865,14 +1002,21 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               )}
 
               {reflection.priority_notes.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+                <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+                  <h3 className="text-[13.5px] font-semibold text-[var(--text-primary)]">
                     Notes on Your Priorities
                   </h3>
-                  <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] text-[13px] text-[var(--text-primary)]">
                     {reflection.priority_notes.map((n, i) => (
-                      <li key={i} className="p-2.5 rounded-xl bg-[#E4EFE6]/60 border border-[#C7DFCD]">
-                        {n}
+                      <li
+                        key={i}
+                        className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-2.5"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] mt-2 shrink-0"
+                        />
+                        <span>{n}</span>
                       </li>
                     ))}
                   </ul>
@@ -880,13 +1024,13 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               )}
 
               {reflection.questions_for_doctor.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                    Questions You May Wish to Discuss
+                <div className="pt-4 border-t border-[var(--border-hairline)] space-y-2.5">
+                  <h3 className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                    Questions to Discuss
                   </h3>
-                  <ul className="space-y-1.5 text-xs text-[var(--text-primary)]">
+                  <ul className="divide-y divide-[var(--border-hairline)] text-[13px] text-[var(--text-secondary)]">
                     {reflection.questions_for_doctor.map((q, i) => (
-                      <li key={i} className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)]">
+                      <li key={i} className="py-2.5 first:pt-0 last:pb-0">
                         {q}
                       </li>
                     ))}

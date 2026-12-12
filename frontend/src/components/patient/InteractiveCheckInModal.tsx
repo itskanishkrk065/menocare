@@ -1,14 +1,17 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   X,
   CheckCircle2,
   AlertCircle,
   Loader2,
   Save,
-  Sparkles,
+  ClipboardCheck,
   Calendar,
+  Pencil,
+  RefreshCw,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { SymptomVoiceTextInput } from './SymptomVoiceTextInput';
 
 interface InteractiveCheckInModalProps {
@@ -31,20 +34,27 @@ interface AdaptiveQuestion {
 }
 
 const LIKERT_OPTIONS = [
-  { level: 0, label: 'None' },
-  { level: 1, label: 'Mild' },
-  { level: 2, label: 'Moderate' },
-  { level: 3, label: 'Severe' },
-  { level: 4, label: 'Very Severe' },
+  { level: 0, label: 'None', shortLabel: 'None' },
+  { level: 1, label: 'Mild', shortLabel: 'Mild' },
+  { level: 2, label: 'Moderate', shortLabel: 'Mod.' },
+  { level: 3, label: 'Severe', shortLabel: 'Sev.' },
+  { level: 4, label: 'Very Severe', shortLabel: 'Max' },
 ];
 
-const BLEEDING_OPTIONS: { value: 'none' | 'spotting' | 'light' | 'normal' | 'heavy'; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'spotting', label: 'Spotting' },
-  { value: 'light', label: 'Light' },
-  { value: 'normal', label: 'Moderate' },
-  { value: 'heavy', label: 'Heavy' },
+const BLEEDING_OPTIONS: { value: 'none' | 'spotting' | 'light' | 'normal' | 'heavy'; label: string; shortLabel: string }[] = [
+  { value: 'none', label: 'None', shortLabel: 'None' },
+  { value: 'spotting', label: 'Spotting', shortLabel: 'Spot' },
+  { value: 'light', label: 'Light', shortLabel: 'Light' },
+  { value: 'normal', label: 'Moderate', shortLabel: 'Mod.' },
+  { value: 'heavy', label: 'Heavy', shortLabel: 'Heavy' },
 ];
+
+/**
+ * Internal key the adaptive-session API reads from `final_answers` to resolve the optional
+ * session-level note. Sending it (even when empty) makes "Update Check-In" honour a note the
+ * patient cleared instead of falling back to an older saved draft note.
+ */
+const SESSION_NOTES_KEY = '_additional_notes';
 
 export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = ({
   isOpen,
@@ -56,46 +66,180 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const [questions, setQuestions] = useState<AdaptiveQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [isCompletedSession, setIsCompletedSession] = useState<boolean>(false);
+  // Explicit opt-in switch that turns a completed check-in back into an editable update form
+  const [isEditingCompleted, setIsEditingCompleted] = useState<boolean>(false);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
+  const [hasPendingDraftSaves, setHasPendingDraftSaves] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<string | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState<string>('');
 
   const openedAtRef = useRef<number>(Date.now());
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  // Latest-value refs so serialized draft saves always persist the newest answers/notes
+  const answersRef = useRef<Record<string, any>>({});
+  const notesRef = useRef<string>('');
+  const sessionIdRef = useRef<string | null>(null);
+  const sessionCompletedRef = useRef<boolean>(false);
+  const loadSeqRef = useRef<number>(0);
+
+  // Serialized draft-save queue (one request in flight; newer changes coalesce into a re-save)
+  const draftInFlightRef = useRef<boolean>(false);
+  const draftDirtyRef = useRef<boolean>(false);
+  const draftFlushPromiseRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  // Notes value last persisted to (or loaded from) the server — drives the debounced notes save
+  const syncedNotesRef = useRef<string>('');
+
+  sessionIdRef.current = sessionId;
+  sessionCompletedRef.current = isCompletedSession;
+
+  const isReadOnly = isCompletedSession && !isEditingCompleted;
+  const isEditable = !isLoading && !isReadOnly && !isSubmitting;
+
+  // Lock body scroll and dismiss the modal with the Escape key (dialog semantics)
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  const loadSession = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    setError(null);
+    setDraftStatus(null);
+    setIsEditingCompleted(false);
+    setIsLoading(true);
+    setQuestions([]);
+    setAnswers({});
+    answersRef.current = {};
+    openedAtRef.current = Date.now();
+
+    try {
+      // Always ask for the patient's local calendar day so non-UTC midnight check-ins
+      // match the same "today" the overview uses for has_checked_in_today.
+      const res = await api.getDailyAdaptiveSession(getLocalTodayISO());
+      if (seq !== loadSeqRef.current) return;
+      setSessionId(res.session_id);
+      sessionIdRef.current = res.session_id;
+      setAssessmentDate(res.assessment_date);
+      setQuestions(res.questions || []);
+      setAnswers(res.answers || {});
+      answersRef.current = res.answers || {};
+      const completed = Boolean(res.is_completed) || res.status === 'completed';
+      setIsCompletedSession(completed);
+      sessionCompletedRef.current = completed;
+      const savedNotes = typeof res.additional_notes === 'string' ? res.additional_notes : '';
+      setAdditionalNotes(savedNotes);
+      notesRef.current = savedNotes;
+      syncedNotesRef.current = savedNotes;
+    } catch (err: any) {
+      if (seq !== loadSeqRef.current) return;
+      setError(err?.message || 'Unable to load today’s 13-question check-in.');
+    } finally {
+      if (seq === loadSeqRef.current) setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    openedAtRef.current = Date.now();
-    setError(null);
-    setDraftStatus(null);
-    setIsLoading(true);
 
-    api
-      .getDailyAdaptiveSession()
-      .then((res) => {
-        if (cancelled) return;
-        setSessionId(res.session_id);
-        setAssessmentDate(res.assessment_date);
-        setQuestions(res.questions || []);
-        setAnswers(res.answers || {});
-        setIsCompletedSession(Boolean(res.is_completed));
-      })
-      .catch((err: any) => {
-        if (cancelled) return;
-        setError(err?.message || 'Unable to load today’s 13-question check-in.');
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+    (async () => {
+      // If a draft save from the previous open is still in flight, let it settle first so the
+      // fresh load never shows answers older than what the patient last tapped.
+      if (draftInFlightRef.current) {
+        draftDirtyRef.current = false;
+        await draftFlushPromiseRef.current.catch(() => true);
+      }
+      if (cancelled) return;
+      setHasPendingDraftSaves(false);
+      setIsSubmitting(false);
+      setIsSavingDraft(false);
+      void loadSession();
+    })();
 
     return () => {
+      // Ignore any late response from this open
       cancelled = true;
+      loadSeqRef.current += 1;
     };
-  }, [isOpen]);
+  }, [isOpen, loadSession]);
+
+  /**
+   * Runs the serialized draft flush. Only one request is ever in flight; if the patient
+   * taps again while it is running the change is flagged and re-saved afterwards, so rapid
+   * Likert taps can never overwrite newer answers out of order.
+   */
+  const runDraftFlush = useCallback(async (): Promise<boolean> => {
+    const sid = sessionIdRef.current;
+    if (!sid) return false;
+    draftInFlightRef.current = true;
+    setHasPendingDraftSaves(true);
+    let ok = true;
+
+    try {
+      do {
+        draftDirtyRef.current = false;
+        const notesAtFlush = notesRef.current;
+        try {
+          // Full snapshot of the newest answers + the session-level note (sent as its own field
+          // so an emptied note also clears the stored draft note).
+          const res = await api.saveAdaptiveDraft(sid, answersRef.current, notesAtFlush);
+          syncedNotesRef.current = notesAtFlush;
+          if (Array.isArray(res?.questions)) {
+            // Adaptive follow-ups are recalculated server-side from the latest answers
+            setQuestions(res.questions);
+          }
+        } catch {
+          // Non-blocking background draft sync; the newest state is re-sent on the next change
+          ok = false;
+        }
+      } while (draftDirtyRef.current);
+    } finally {
+      draftInFlightRef.current = false;
+      setHasPendingDraftSaves(false);
+    }
+    return ok;
+  }, []);
+
+  const queueDraftSave = useCallback((): Promise<boolean> => {
+    // Completed sessions reject draft writes; edits are sent as one update on submit instead
+    if (!sessionIdRef.current || sessionCompletedRef.current) return Promise.resolve(true);
+    if (draftInFlightRef.current) {
+      draftDirtyRef.current = true;
+      return draftFlushPromiseRef.current;
+    }
+    const flushPromise = runDraftFlush();
+    draftFlushPromiseRef.current = flushPromise;
+    return flushPromise;
+  }, [runDraftFlush]);
+
+  // Debounced draft save for the free-text note so it survives an accidental dismiss just like
+  // Likert taps do (answer changes queue their own save inside `updateAnswer`).
+  useEffect(() => {
+    if (!isOpen || !isEditable || isCompletedSession) return;
+    if (notesRef.current === syncedNotesRef.current) return;
+    const timer = setTimeout(() => {
+      void queueDraftSave();
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [additionalNotes, isOpen, isEditable, isCompletedSession, queueDraftSave]);
 
   const coreQuestions = useMemo(
     () => questions.filter((q) => q.category === 'core'),
@@ -129,36 +273,52 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const totalBaseCount = baseQuestions.length || 13;
   const allBaseAnswered = baseQuestions.length === 13 && answeredBaseCount === 13;
 
-  const updateAnswer = async (code: string, value: any, syncDraft: boolean = true) => {
-    if (isCompletedSession) return;
-    const nextAnswers = { ...answers, [code]: value };
+  const updateAnswer = (code: string, value: any, syncDraft: boolean = true) => {
+    if (!isEditable) return;
+    const nextAnswers = { ...answersRef.current, [code]: value };
+    answersRef.current = nextAnswers;
     setAnswers(nextAnswers);
     setError(null);
+    setDraftStatus(null);
 
-    if (syncDraft && sessionId) {
-      try {
-        const res = await api.saveSessionDraft(sessionId, nextAnswers);
-        if (res?.questions) {
-          setQuestions(res.questions);
-        }
-      } catch {
-        // Non-blocking background draft sync
-      }
+    if (syncDraft) {
+      void queueDraftSave();
     }
   };
 
+  const updateNotes = (next: string) => {
+    notesRef.current = next;
+    setAdditionalNotes(next);
+  };
+
+  const handleStartEditing = () => {
+    setIsEditingCompleted(true);
+    setError(null);
+    setDraftStatus(null);
+    openedAtRef.current = Date.now();
+    bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDiscardEditing = () => {
+    // Reload the saved session so partially edited answers never linger
+    void loadSession();
+  };
+
   const handleSaveDraftAndClose = async () => {
-    if (!sessionId || isCompletedSession) {
+    if (!sessionId || !isEditable) {
       onClose();
       return;
     }
     setIsSavingDraft(true);
+    setError(null);
     try {
-      await api.saveSessionDraft(sessionId, answers);
+      const ok = await queueDraftSave();
+      if (!ok) {
+        setError('Could not save your progress right now. Please try again.');
+        return;
+      }
       setDraftStatus('Progress saved. You can resume anytime today.');
-      setTimeout(() => onClose(), 500);
-    } catch (err: any) {
-      setError(err?.message || 'Could not save draft.');
+      setTimeout(() => onClose(), 450);
     } finally {
       setIsSavingDraft(false);
     }
@@ -166,7 +326,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sessionId) return;
+    if (!sessionId || !isEditable) return;
 
     if (!allBaseAnswered) {
       setError(
@@ -183,8 +343,19 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
     );
 
     try {
-      await api.completeAdaptiveSession(sessionId, answers, elapsedSeconds);
-      onSuccess([]);
+      // Let an in-flight draft write finish first so it can never land after the completed session
+      if (draftInFlightRef.current) {
+        draftDirtyRef.current = false;
+        await draftFlushPromiseRef.current.catch(() => true);
+      }
+
+      const res = await api.completeAdaptiveSession(
+        sessionId,
+        { ...answersRef.current, [SESSION_NOTES_KEY]: notesRef.current },
+        elapsedSeconds,
+        notesRef.current.trim() || undefined
+      );
+      onSuccess(res?.new_alerts_triggered || []);
       onClose();
     } catch (err: any) {
       setError(err?.message || 'Failed to complete daily check-in.');
@@ -201,17 +372,17 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
     return (
       <div
         key={q.code}
-        className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] space-y-2.5"
+        className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] space-y-2.5"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
                 {badgeText} {idx + 1}
               </span>
-              <h4 className="text-sm font-semibold text-charcoal">{q.name}</h4>
+              <h4 className="text-sm font-semibold text-[var(--text-primary)]">{q.name}</h4>
             </div>
-            <p className="text-xs text-charcoal-muted mt-1">{q.prompt_text}</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">{q.prompt_text}</p>
           </div>
         </div>
 
@@ -228,27 +399,31 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   <button
                     key={opt.level}
                     type="button"
-                    disabled={isCompletedSession}
+                    disabled={!isEditable}
+                    aria-pressed={selected}
                     onClick={() =>
                       updateAnswer(q.code, {
-                        ...(typeof ans === 'object' ? ans : {}),
+                        ...(typeof ans === 'object' && ans !== null ? ans : {}),
                         intensity: opt.level,
                         frequency_count:
-                          typeof ans === 'object' && ans.frequency_count !== undefined
+                          typeof ans === 'object' && ans !== null && ans.frequency_count !== undefined
                             ? ans.frequency_count
                             : opt.level > 0
                             ? 1
                             : 0,
                       })
                     }
-                    className={`py-2 px-1 rounded-xl border text-center transition-all ${
+                    className={`px-1 py-2.5 min-h-[48px] rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                       selected
-                        ? 'bg-[var(--primary)] text-white border-sage-dark font-semibold shadow-warm-sm'
-                        : 'bg-cream text-charcoal border-[var(--card-border)] hover:border-[var(--accent-border)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold shadow-warm-sm'
+                        : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                     }`}
                   >
-                    <div className="text-xs font-bold">{opt.level}</div>
-                    <div className="text-[10px] leading-tight">{opt.label}</div>
+                    <span className="text-xs font-bold tabular-nums">{opt.level}</span>
+                    <span className="text-[10.5px] sm:text-[11px] leading-tight break-words">
+                      <span className="sm:hidden">{opt.shortLabel}</span>
+                      <span className="hidden sm:inline">{opt.label}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -256,36 +431,39 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
 
             {q.requires_frequency &&
               typeof ans === 'object' &&
+              ans !== null &&
               (ans?.intensity ?? 0) > 0 && (
-                <div className="flex items-center justify-between pt-1 text-xs text-charcoal-muted">
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[var(--text-secondary)]">
                   <span>{q.frequency_label || 'Episodes today'}:</span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={isCompletedSession}
+                      disabled={!isEditable}
+                      aria-label={`Decrease ${q.frequency_label || 'episodes'}`}
                       onClick={() =>
                         updateAnswer(q.code, {
                           ...ans,
                           frequency_count: Math.max(0, (ans.frequency_count || 0) - 1),
                         })
                       }
-                      className="w-7 h-7 rounded-lg bg-cream border border-[var(--card-border)] font-bold text-charcoal"
+                      className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
                     >
                       −
                     </button>
-                    <span className="w-6 text-center font-semibold text-charcoal tabular-nums">
+                    <span className="min-w-[28px] text-center font-semibold text-[var(--text-primary)] tabular-nums">
                       {ans.frequency_count || 0}
                     </span>
                     <button
                       type="button"
-                      disabled={isCompletedSession}
+                      disabled={!isEditable}
+                      aria-label={`Increase ${q.frequency_label || 'episodes'}`}
                       onClick={() =>
                         updateAnswer(q.code, {
                           ...ans,
                           frequency_count: (ans.frequency_count || 0) + 1,
                         })
                       }
-                      className="w-7 h-7 rounded-lg bg-cream border border-[var(--card-border)] font-bold text-charcoal"
+                      className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
                     >
                       +
                     </button>
@@ -297,28 +475,30 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
 
         {/* 2. Categorical Bleeding Status */}
         {q.input_type === 'categorical_bleeding' && (
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-5 gap-1.5" role="group" aria-label={q.name}>
             {BLEEDING_OPTIONS.map((opt) => {
               const selected =
-                typeof ans === 'object' && ans?.bleeding_status === opt.value;
+                typeof ans === 'object' && ans !== null && ans?.bleeding_status === opt.value;
               return (
                 <button
                   key={opt.value}
                   type="button"
-                  disabled={isCompletedSession}
+                  disabled={!isEditable}
+                  aria-pressed={selected}
                   onClick={() =>
                     updateAnswer(q.code, {
                       bleeding_status: opt.value,
                       intensity: 0,
                     })
                   }
-                  className={`py-2 px-1 rounded-xl border text-xs font-medium transition-all ${
+                  className={`px-1 py-2.5 min-h-[48px] rounded-xl border text-[10.5px] sm:text-xs leading-tight font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                     selected
-                      ? 'bg-peach text-white border-peach font-semibold shadow-warm-sm'
-                      : 'bg-cream text-charcoal border-[var(--card-border)] hover:border-[var(--peach-accent)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold shadow-warm-sm'
+                      : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
-                  {opt.label}
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                  <span className="hidden sm:inline">{opt.label}</span>
                 </button>
               );
             })}
@@ -330,19 +510,22 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
           <div className="flex flex-wrap gap-2">
             {q.options.map((opt) => {
               const selected =
-                typeof ans === 'object' ? ans?.text_response === opt : ans === opt;
+                typeof ans === 'object' && ans !== null
+                  ? ans?.text_response === opt
+                  : ans === opt;
               return (
                 <button
                   key={opt}
                   type="button"
-                  disabled={isCompletedSession}
+                  disabled={!isEditable}
+                  aria-pressed={selected}
                   onClick={() =>
                     updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
                   }
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-medium ${
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
-                      ? 'bg-teal text-white border-teal font-semibold'
-                      : 'bg-cream text-charcoal border-[var(--card-border)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                      : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
                   {opt}
@@ -357,19 +540,22 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
           <div className="flex gap-2">
             {['Yes', 'No'].map((opt) => {
               const selected =
-                typeof ans === 'object' ? ans?.text_response === opt : ans === opt;
+                typeof ans === 'object' && ans !== null
+                  ? ans?.text_response === opt
+                  : ans === opt;
               return (
                 <button
                   key={opt}
                   type="button"
-                  disabled={isCompletedSession}
+                  disabled={!isEditable}
+                  aria-pressed={selected}
                   onClick={() =>
                     updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
                   }
-                  className={`px-4 py-1.5 rounded-xl border text-xs font-medium ${
+                  className={`min-h-[40px] px-5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
-                      ? 'bg-teal text-white border-teal font-semibold'
-                      : 'bg-cream text-charcoal border-[var(--card-border)]'
+                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                      : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
                   {opt}
@@ -383,198 +569,386 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
         {q.input_type === 'text' && (
           <input
             type="text"
-            disabled={isCompletedSession}
-            value={typeof ans === 'object' ? ans?.text_response || '' : ans || ''}
+            disabled={!isEditable}
+            value={typeof ans === 'object' && ans !== null ? ans?.text_response || '' : ans || ''}
             onChange={(e) =>
               updateAnswer(q.code, { text_response: e.target.value, intensity: 0 }, false)
             }
-            placeholder="Describe briefly..."
-            className="w-full px-3 py-2 rounded-xl bg-cream border border-[var(--card-border)] text-xs text-charcoal focus:outline-none focus:border-sage-dark"
+            placeholder={isReadOnly ? 'Not provided' : 'Describe briefly...'}
+            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default"
           />
         )}
       </div>
     );
   };
 
+  const footerSecondaryButton = (() => {
+    if (isReadOnly) {
+      return (
+        <button
+          key="close"
+          type="button"
+          onClick={onClose}
+          className="mc-press min-h-[44px] flex-none px-4 py-2.5 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] whitespace-nowrap"
+        >
+          <span>Close</span>
+        </button>
+      );
+    }
+    if (isCompletedSession) {
+      return (
+        <button
+          key="discard"
+          type="button"
+          disabled={isSubmitting}
+          onClick={handleDiscardEditing}
+          className="mc-press min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] whitespace-nowrap"
+        >
+          <span className="sm:hidden">Discard</span>
+          <span className="hidden sm:inline">Discard Changes</span>
+        </button>
+      );
+    }
+    return (
+      <button
+        key="save"
+        type="button"
+        disabled={isSavingDraft || isSubmitting}
+        onClick={handleSaveDraftAndClose}
+        className="mc-press min-h-[44px] flex-1 sm:flex-none px-4 py-2.5 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] whitespace-nowrap"
+      >
+        {isSavingDraft ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <Save className="w-3.5 h-3.5" aria-hidden="true" />
+        )}
+        <span className="sm:hidden">{isSavingDraft ? 'Saving…' : 'Save & Exit'}</span>
+        <span className="hidden sm:inline">{isSavingDraft ? 'Saving…' : 'Save & Resume Later'}</span>
+      </button>
+    );
+  })();
+
+  const footerPrimaryButton = isReadOnly ? (
+    <button
+      key="edit"
+      type="button"
+      onClick={handleStartEditing}
+      className="mc-press min-h-[44px] flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold shadow-warm-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] whitespace-nowrap"
+    >
+      <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>Edit Today&apos;s Answers</span>
+    </button>
+  ) : (
+    <button
+      key="submit"
+      type="submit"
+      disabled={isSubmitting || isLoading}
+      className={`mc-press min-h-[44px] flex-1 sm:flex-none px-5 py-2.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors tabular-nums focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
+        allBaseAnswered
+          ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] shadow-warm-sm cursor-pointer'
+          : 'bg-[var(--surface-secondary)] text-[var(--text-muted)] border border-[var(--border-hairline)] cursor-not-allowed'
+      }`}
+    >
+      {isSubmitting ? (
+        <>
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          <span>Saving…</span>
+        </>
+      ) : (
+        <>
+          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="sm:hidden">
+            {isCompletedSession ? `Update (${answeredBaseCount}/${totalBaseCount})` : `Complete (${answeredBaseCount}/${totalBaseCount})`}
+          </span>
+          <span className="hidden sm:inline">
+            {isCompletedSession
+              ? `Update Check-In (${answeredBaseCount}/${totalBaseCount})`
+              : `Complete Check-In (${answeredBaseCount}/${totalBaseCount})`}
+          </span>
+        </>
+      )}
+    </button>
+  );
+
   return (
-    <div className="fixed inset-0 z-[60] bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-cream rounded-t-[28px] sm:rounded-[24px] max-w-3xl w-full border-t sm:border border-[var(--card-border)] shadow-warm-lg overflow-hidden max-h-[92vh] flex flex-col">
+    <div
+      className="fixed inset-0 z-[70] backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 mc-animate-fade"
+      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="daily-checkin-modal-title"
+        className="bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full border-t sm:border border-[var(--border-subtle)] shadow-warm-xl overflow-hidden max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overscroll-contain mc-animate-sheet sm:mc-animate-modal"
+      >
+        {/* Mobile grab handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
+          <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
+
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-[var(--surface-secondary)] border-b border-[var(--card-border)] flex items-center justify-between shrink-0">
-          <div className="space-y-1">
+        <div className="px-4 py-3 sm:p-5 bg-[var(--surface-tint)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-serif text-lg sm:text-xl font-semibold text-charcoal">
+              <h2
+                id="daily-checkin-modal-title"
+                className="font-sans text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-[-0.01em]"
+              >
                 Daily Check-In
               </h2>
               {assessmentDate && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-charcoal-muted bg-cream px-2 py-0.5 rounded-full border border-[var(--card-border)]">
-                  <Calendar className="w-3 h-3" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--card-bg)] px-2 py-0.5 rounded-full border border-[var(--border-subtle)] tabular-nums">
+                  <Calendar className="w-3 h-3" aria-hidden="true" />
                   <span>{assessmentDate}</span>
                 </span>
               )}
               {isCompletedSession && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded-full border border-[var(--accent-border)]">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>Completed</span>
+                  <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                  <span>{isEditingCompleted ? 'Updating' : 'Completed'}</span>
                 </span>
               )}
             </div>
-            <p className="text-xs font-semibold text-[var(--primary)]">
-              Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
-              {adaptiveQuestions.length > 0
-                ? ` (+ ${adaptiveQuestions.length} follow-up)`
-                : ''}
-            </p>
+            {!isLoading && (
+              <p className="text-xs font-semibold text-[var(--primary)] tabular-nums">
+                Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
+                {adaptiveQuestions.length > 0
+                  ? ` (+ ${adaptiveQuestions.length} follow-up)`
+                  : ''}
+                {hasPendingDraftSaves ? ' · Saving progress…' : ''}
+              </p>
+            )}
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Close daily check-in"
-            className="p-2 rounded-xl hover:bg-[var(--surface-hover)] text-charcoal-muted"
+            className="min-w-[40px] min-h-[40px] -mr-1 p-2 rounded-full hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          {isLoading ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-charcoal-muted">
-              <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" />
-              <span>Loading your 13-question daily assignment...</span>
-            </div>
-          ) : (
-            <>
-              {error && (
-                <div className="p-3 rounded-xl bg-[var(--peach-fill)] border border-[var(--peach-accent)] flex items-center gap-2 text-xs text-charcoal">
-                  <AlertCircle className="w-4 h-4 text-peach shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {draftStatus && (
-                <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs text-[var(--primary)] font-medium">
-                  {draftStatus}
-                </div>
-              )}
-
-              {/* Section 1: 7 Fixed Core Questions */}
-              <section className="space-y-3" aria-label="Daily Core Questions">
-                <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
-                  <div>
-                    <h3 className="font-serif text-base font-semibold text-charcoal">
-                      1. Daily Core Questions ({coreQuestions.length})
-                    </h3>
-                    <p className="text-[11px] text-charcoal-muted">
-                      Asked every day to track your core symptom levels and cycle status.
-                    </p>
+        {/* Form Container: Scrollable Body + Pinned Footer */}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div
+            ref={bodyRef}
+            className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 sm:space-y-6"
+          >
+            {isLoading ? (
+              <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+                <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" aria-hidden="true" />
+                <span>Loading your 13-question daily assignment…</span>
+              </div>
+            ) : questions.length === 0 ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
+                {error && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-[var(--blush-fill)] border border-[var(--urgent-border)] flex items-center gap-2 text-xs text-[var(--blush-text)]"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
                   </div>
-                </div>
-                <div className="space-y-3">
-                  {coreQuestions.map((q, idx) => renderQuestionCard(q, idx, 'Core'))}
-                </div>
-              </section>
-
-              {/* Section 2: 6 Today's Rotating Questions */}
-              <section className="space-y-3" aria-label="Today's Rotating Questions">
-                <div className="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
-                  <div>
-                    <h3 className="font-serif text-base font-semibold text-charcoal">
-                      2. Today&apos;s Rotating Questions ({rotatingQuestions.length})
-                    </h3>
-                    <p className="text-[11px] text-charcoal-muted">
-                      Assigned from your cycle rotation so all symptom areas are covered fairly over time.
-                    </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void loadSession()}
+                  className="mc-press min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-2 shadow-warm-sm transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Try again</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                {error && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-[var(--blush-fill)] border border-[var(--urgent-border)] flex items-center gap-2 text-xs text-[var(--blush-text)]"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{error}</span>
                   </div>
-                </div>
-                <div className="space-y-3">
-                  {rotatingQuestions.map((q, idx) =>
-                    renderQuestionCard(q, idx, 'Rotating')
-                  )}
-                </div>
-              </section>
+                )}
 
-              {/* Section 3: Additive Adaptive Follow-Ups & Additional Symptoms */}
-              {adaptiveQuestions.length > 0 && (
-                <section className="space-y-3" aria-label="Follow-up Questions">
-                  <div className="flex items-center gap-2 border-b border-[var(--card-border)] pb-2">
-                    <Sparkles className="w-4 h-4 text-teal" />
+                {draftStatus && (
+                  <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs text-[var(--primary)] font-medium">
+                    {draftStatus}
+                  </div>
+                )}
+
+                {/* Completed-session notice: read-only summary or explicit update mode */}
+                {isCompletedSession && (
+                  <div
+                    role="status"
+                    className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                      isEditingCompleted
+                        ? 'bg-[var(--accent-wash)] border-[var(--accent-border)]'
+                        : 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] min-w-0">
+                      <CheckCircle2
+                        className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span className="leading-relaxed">
+                        {isEditingCompleted ? (
+                          <>
+                            <strong>Updating today&apos;s answers.</strong> Your changes are saved when you tap
+                            &ldquo;Update&rdquo; below.
+                          </>
+                        ) : (
+                          <>
+                            <strong>Today&apos;s check-in is saved.</strong> This is a read-only summary of your
+                            answers — tap &ldquo;Edit Today&apos;s Answers&rdquo; to change anything.
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    {isEditingCompleted && (
+                      <button
+                        type="button"
+                        onClick={handleDiscardEditing}
+                        disabled={isSubmitting}
+                        className="min-h-[36px] self-start sm:self-auto px-3 py-1.5 rounded-full bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        Cancel editing
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Section 1: 7 Fixed Core Questions */}
+                <section className="space-y-3" aria-label="Daily Core Questions">
+                  <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
                     <div>
-                      <h3 className="font-serif text-base font-semibold text-charcoal">
-                        3. Adaptive Follow-Up Questions ({adaptiveQuestions.length})
+                      <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+                        1. Daily Core Questions ({coreQuestions.length})
                       </h3>
-                      <p className="text-[11px] text-charcoal-muted">
-                        Triggered by your ratings above for extra clinical context.
+                      <p className="text-[11.5px] text-[var(--text-secondary)]">
+                        Asked every day to track your core symptom levels and cycle status.
                       </p>
                     </div>
                   </div>
                   <div className="space-y-3">
-                    {adaptiveQuestions.map((q, idx) =>
-                      renderQuestionCard(q, idx, 'Follow-up')
+                    {coreQuestions.map((q, idx) => renderQuestionCard(q, idx, 'Core'))}
+                  </div>
+                </section>
+
+                {/* Section 2: 6 Today's Rotating Questions */}
+                <section className="space-y-3" aria-label="Today's Rotating Questions">
+                  <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
+                    <div>
+                      <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+                        2. Today&apos;s Rotating Questions ({rotatingQuestions.length})
+                      </h3>
+                      <p className="text-[11.5px] text-[var(--text-secondary)]">
+                        Assigned from your cycle rotation so all symptom areas are covered fairly over time.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {rotatingQuestions.map((q, idx) =>
+                      renderQuestionCard(q, idx, 'Rotating')
                     )}
                   </div>
                 </section>
-              )}
 
-              {/* Optional Free-Text / Voice Additional Symptoms */}
-              <section className="space-y-2 pt-2 border-t border-[var(--card-border)]">
-                <h3 className="font-serif text-sm font-semibold text-charcoal">
-                  Additional Symptoms or Notes (Optional)
-                </h3>
-                <SymptomVoiceTextInput
-                  onConfirmed={() => {}}
-                />
-                <textarea
-                  disabled={isCompletedSession}
-                  value={additionalNotes}
-                  onChange={(e) => setAdditionalNotes(e.target.value)}
-                  rows={2}
-                  placeholder="Optional notes for your doctor..."
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs text-charcoal focus:outline-none focus:border-sage-dark"
-                />
-              </section>
-            </>
-          )}
-
-          {/* Footer Actions */}
-          <div className="pt-3 border-t border-[var(--card-border)] flex flex-col sm:flex-row items-center justify-between gap-2.5">
-            <button
-              type="button"
-              disabled={isSavingDraft || isSubmitting}
-              onClick={handleSaveDraftAndClose}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-charcoal border border-[var(--card-border)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{isCompletedSession ? 'Close' : 'Save & Resume Later'}</span>
-            </button>
-
-            {!isCompletedSession && (
-              <button
-                type="submit"
-                disabled={isSubmitting || isLoading}
-                className={`w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                  allBaseAnswered
-                    ? 'bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white shadow-warm-sm'
-                    : 'bg-[var(--surface-secondary)] text-charcoal-muted cursor-not-allowed'
-                }`}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>
-                      Complete Check-In ({answeredBaseCount}/{totalBaseCount})
-                    </span>
-                  </>
+                {/* Section 3: Additive Adaptive Follow-Ups & Additional Symptoms */}
+                {adaptiveQuestions.length > 0 && (
+                  <section className="space-y-3" aria-label="Follow-up Questions">
+                    <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] pb-2">
+                      <ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+                      <div>
+                        <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)] tabular-nums">
+                          3. Adaptive Follow-Up Questions ({adaptiveQuestions.length})
+                        </h3>
+                        <p className="text-[11.5px] text-[var(--text-secondary)]">
+                          Triggered by your ratings above for extra clinical context.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      {adaptiveQuestions.map((q, idx) =>
+                        renderQuestionCard(q, idx, 'Follow-up')
+                      )}
+                    </div>
+                  </section>
                 )}
-              </button>
+
+                {/* Optional Free-Text / Voice Additional Symptoms */}
+                <section className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
+                  <h3 className="font-sans text-[14px] font-semibold text-[var(--text-primary)]">
+                    Additional Symptoms or Notes (Optional)
+                  </h3>
+                  {/* Hidden while viewing a completed read-only summary; reappears when editing */}
+                  {!isReadOnly && (
+                    <SymptomVoiceTextInput
+                      disabled={isReadOnly}
+                      onConfirmed={(confirmed) => {
+                        if (isReadOnly) return;
+                        if (!Array.isArray(confirmed) || confirmed.length === 0) return;
+                        const labels = Array.from(
+                          new Set(
+                            confirmed
+                              .map((item: any) =>
+                                typeof item === 'string'
+                                  ? item.trim()
+                                  : String(
+                                      item?.category_name ||
+                                        item?.name ||
+                                        item?.label ||
+                                        item?.category_code ||
+                                        ''
+                                    ).trim()
+                              )
+                              .filter(Boolean)
+                          )
+                        );
+                        if (labels.length === 0) return;
+                        const summaryLine = `Confirmed symptoms: ${labels.join(', ')}`;
+                        updateNotes((() => {
+                          const trimmed = notesRef.current.trim();
+                          if (!trimmed) return summaryLine;
+                          if (trimmed.includes(summaryLine)) return notesRef.current;
+                          return `${trimmed}\n${summaryLine}`;
+                        })());
+                      }}
+                    />
+                  )}
+                  <textarea
+                    disabled={isReadOnly}
+                    value={additionalNotes}
+                    onChange={(e) => updateNotes(e.target.value)}
+                    rows={2}
+                    placeholder={
+                      isReadOnly
+                        ? 'No additional notes were added for this check-in.'
+                        : 'Optional notes for your doctor...'
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default"
+                  />
+                </section>
+              </>
             )}
           </div>
+
+          {/* Pinned Footer Actions — single compact flex row on mobile */}
+          {!isLoading && (
+            <div
+              className="px-4 sm:px-6 pt-2.5 sm:pt-3.5 bg-[var(--surface-tint)] border-t border-[var(--border-hairline)] flex flex-row items-center justify-between gap-2 shrink-0"
+              style={{ paddingBottom: 'calc(0.625rem + env(safe-area-inset-bottom, 0px))' }}
+            >
+              {footerSecondaryButton}
+              {footerPrimaryButton}
+            </div>
+          )}
         </form>
       </div>
     </div>

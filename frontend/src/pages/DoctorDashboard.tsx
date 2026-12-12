@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -18,26 +18,62 @@ import { PatientProfileView } from '../components/doctor/PatientProfileView';
 import { ScheduleMeetingModal } from '../components/doctor/ScheduleMeetingModal';
 import { DoctorChatHub } from '../components/doctor/DoctorChatHub';
 import { DoctorSettingsView } from '../components/doctor/DoctorSettingsView';
+import { DoctorCommandPalette } from '../components/doctor/DoctorCommandPalette';
 import { DoctorBottomNav } from '../components/navigation/DoctorBottomNav';
 import {
   PortalNavigationShell,
   type PortalNavLayout,
   type PortalSidebarMode,
 } from '../components/navigation/PortalNavigationShell';
+import { useToast } from '../components/shared';
+import { useDoctorPreferences } from '../utils/doctorPreferences';
 
 interface DoctorDashboardProps {
   user: any;
+  onLogout?: () => void;
 }
 
-export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'patients' | 'consultations' | 'diagnostics' | 'messages' | 'settings'>('overview');
+type DoctorTabId = 'overview' | 'patients' | 'consultations' | 'diagnostics' | 'messages' | 'settings';
+
+const VALID_DOCTOR_TABS: DoctorTabId[] = [
+  'overview',
+  'patients',
+  'consultations',
+  'diagnostics',
+  'messages',
+  'settings',
+];
+
+function readDoctorHashState(): { tab: DoctorTabId; patientId: string | null } {
+  if (typeof window === 'undefined') return { tab: 'overview', patientId: null };
+  const hash = window.location.hash.replace(/^#/, '');
+  const params = new URLSearchParams(hash);
+  const rawTab = params.get('tab') as DoctorTabId | null;
+  const tab = rawTab && VALID_DOCTOR_TABS.includes(rawTab) ? rawTab : 'overview';
+  const patientId = params.get('patient') || null;
+  return { tab, patientId };
+}
+
+export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout }) => {
+  const toast = useToast();
+  const [prefs] = useDoctorPreferences();
+  const initialHash = readDoctorHashState();
+  const [activeTab, setActiveTabState] = useState<DoctorTabId>(initialHash.tab);
+  const [selectedPatientId, setSelectedPatientIdState] = useState<string | null>(initialHash.patientId);
+
   const [doctorProfile, setDoctorProfile] = useState<any | null>(null);
   const [overviewData, setOverviewData] = useState<any | null>(null);
   const [patients, setPatients] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [messageThreads, setMessageThreads] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+
+  // Single-key chord shortcut refs (`g` followed by destination key)
+  const gChordPendingRef = useRef(false);
+  const gChordTimerRef = useRef<number | null>(null);
 
   // Meeting modal state
   const [isMeetingModalOpen, setIsMeetingModalOpen] = useState(false);
@@ -47,103 +83,260 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
   const [directoryDrill, setDirectoryDrill] = useState<DoctorDrillDown | null>(null);
   const [consultDrillFilter, setConsultDrillFilter] = useState<string | undefined>(undefined);
 
-  // Navigation layout preferences (matching Patient Portal parity)
-  const [navLayout, setNavLayout] = useState<PortalNavLayout>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('menocare_doctor_nav_prefs') || '{}');
-      return saved.nav_layout === 'horizontal' ? 'horizontal' : 'vertical';
-    } catch {
-      return 'vertical';
+  const syncUrlHash = useCallback((tab: DoctorTabId, patientId: string | null) => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    if (patientId) {
+      params.set('patient', patientId);
+    } else if (tab !== 'overview') {
+      params.set('tab', tab);
     }
-  });
-  const [sidebarMode, setSidebarMode] = useState<PortalSidebarMode>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('menocare_doctor_nav_prefs') || '{}');
-      if (saved.sidebar_mode === 'compact' || saved.sidebar_mode === 'expanded') return saved.sidebar_mode;
-      return 'collapsible';
-    } catch {
-      return 'collapsible';
+    const nextHash = params.toString() ? `#${params.toString()}` : '';
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash || window.location.pathname + window.location.search);
     }
-  });
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+  }, []);
+
+  const setActiveTab = useCallback(
+    (tab: DoctorTabId, options?: { preserveDrill?: boolean }) => {
+      if (!options?.preserveDrill) {
+        setDirectoryDrill(null);
+        setConsultDrillFilter(undefined);
+      }
+      setActiveTabState(tab);
+      setSelectedPatientIdState(null);
+      syncUrlHash(tab, null);
+    },
+    [syncUrlHash]
+  );
+
+  const setSelectedPatientId = useCallback(
+    (pid: string | null) => {
+      setSelectedPatientIdState(pid);
+      syncUrlHash(activeTab, pid);
+    },
+    [activeTab, syncUrlHash]
+  );
+
+  // Global Cmd+K / Ctrl+K shortcut + Single-Key Desktop Shortcuts (`g o/p/c/l/m/s`) + Navbar trigger
+  useEffect(() => {
+    const clearGChord = () => {
+      gChordPendingRef.current = false;
+      if (gChordTimerRef.current !== null) {
+        window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        clearGChord();
+        setIsPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (!prefs.enableKeyboardShortcuts || isPaletteOpen || isMeetingModalOpen) {
+        clearGChord();
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) {
+        clearGChord();
+        return;
+      }
+
+      const target = e.target;
+      const isEditable =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          Boolean(target.closest('[contenteditable="true"]')));
+
+      if (isEditable) {
+        clearGChord();
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (gChordPendingRef.current) {
+        clearGChord();
+        const shortcutMap: Record<string, DoctorTabId> = {
+          o: 'overview',
+          p: 'patients',
+          c: 'consultations',
+          l: 'diagnostics',
+          m: 'messages',
+          s: 'settings',
+        };
+        const destination = shortcutMap[key];
+        if (destination) {
+          e.preventDefault();
+          setActiveTab(destination);
+        }
+        return;
+      }
+
+      if (key === 'g') {
+        gChordPendingRef.current = true;
+        if (gChordTimerRef.current !== null) {
+          window.clearTimeout(gChordTimerRef.current);
+        }
+        gChordTimerRef.current = window.setTimeout(() => {
+          gChordPendingRef.current = false;
+          gChordTimerRef.current = null;
+        }, 900);
+      }
+    };
+
+    const onCustomOpen = () => setIsPaletteOpen(true);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('menocare:open-command-palette', onCustomOpen);
+    return () => {
+      clearGChord();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('menocare:open-command-palette', onCustomOpen);
+    };
+  }, [prefs.enableKeyboardShortcuts, isPaletteOpen, isMeetingModalOpen, setActiveTab]);
+
+  // User-scoped navigation layout preferences (prevent leaking across clinician logins on shared devices).
+  // The auth payload exposes `id` (from /auth/me) or `user_id` (login token) depending on the entry path.
+  const navPrefsKey = `menocare_doctor_nav_prefs_${
+    user?.id || user?.user_id || user?.profile_id || 'default'
+  }`;
+
+  const readSavedNavPrefs = useCallback((storageKey: string) => {
     try {
-      const saved = JSON.parse(localStorage.getItem('menocare_doctor_nav_prefs') || '{}');
-      return Boolean(saved.collapsed);
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+      const layoutVal: PortalNavLayout = saved.nav_layout === 'horizontal' ? 'horizontal' : 'vertical';
+      const modeVal: PortalSidebarMode =
+        saved.sidebar_mode === 'compact' || saved.sidebar_mode === 'expanded'
+          ? saved.sidebar_mode
+          : 'collapsible';
+      const collapsedVal = saved.collapsed !== undefined ? Boolean(saved.collapsed) : true;
+      return { navLayout: layoutVal, sidebarMode: modeVal, isSidebarCollapsed: collapsedVal };
     } catch {
-      return false;
+      return {
+        navLayout: 'vertical' as PortalNavLayout,
+        sidebarMode: 'collapsible' as PortalSidebarMode,
+        isSidebarCollapsed: true,
+      };
     }
-  });
+  }, []);
+
+  const [navLayout, setNavLayout] = useState<PortalNavLayout>(() => readSavedNavPrefs(navPrefsKey).navLayout);
+  const [sidebarMode, setSidebarMode] = useState<PortalSidebarMode>(
+    () => readSavedNavPrefs(navPrefsKey).sidebarMode
+  );
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
+    () => readSavedNavPrefs(navPrefsKey).isSidebarCollapsed
+  );
+
+  useEffect(() => {
+    const loaded = readSavedNavPrefs(navPrefsKey);
+    setNavLayout(loaded.navLayout);
+    setSidebarMode(loaded.sidebarMode);
+    setIsSidebarCollapsed(loaded.isSidebarCollapsed);
+  }, [navPrefsKey, readSavedNavPrefs]);
 
   const handleNavPrefsChange = (next: { nav_layout?: PortalNavLayout; sidebar_mode?: PortalSidebarMode }) => {
     const updatedLayout = next.nav_layout ?? navLayout;
     const updatedMode = next.sidebar_mode ?? sidebarMode;
     setNavLayout(updatedLayout);
     setSidebarMode(updatedMode);
-    localStorage.setItem(
-      'menocare_doctor_nav_prefs',
-      JSON.stringify({ nav_layout: updatedLayout, sidebar_mode: updatedMode, collapsed: isSidebarCollapsed })
-    );
+    try {
+      localStorage.setItem(
+        navPrefsKey,
+        JSON.stringify({ nav_layout: updatedLayout, sidebar_mode: updatedMode, collapsed: isSidebarCollapsed })
+      );
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const handleToggleCollapse = () => {
-    setIsSidebarCollapsed((prev) => {
-      const next = !prev;
+    const next = !isSidebarCollapsed;
+    setIsSidebarCollapsed(next);
+    try {
       localStorage.setItem(
-        'menocare_doctor_nav_prefs',
-        JSON.stringify({ nav_layout: navLayout, sidebar_mode: sidebarMode, collapsed: next })
+        navPrefsKey,
+        JSON.stringify({ nav_layout: navLayout, sidebar_mode: 'collapsible', collapsed: next })
       );
-      return next;
-    });
+    } catch {
+      // ignore storage errors
+    }
+    if (sidebarMode === 'compact') {
+      setSidebarMode('collapsible');
+    }
   };
 
   const handleWidgetDrillDown = (target: DoctorDrillDown) => {
     if (target.tab === 'patients') {
       setDirectoryDrill(target);
-      setActiveTab('patients');
+      setConsultDrillFilter(undefined);
+      setActiveTab('patients', { preserveDrill: true });
     } else if (target.tab === 'consultations') {
+      setDirectoryDrill(null);
       setConsultDrillFilter(target.consultFilter || 'all');
-      setActiveTab('consultations');
+      setActiveTab('consultations', { preserveDrill: true });
     } else {
-      setActiveTab(target.tab as any);
+      setActiveTab(target.tab as DoctorTabId);
     }
   };
 
-  useEffect(() => {
-    loadAllData();
-  }, []);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [activeTab, selectedPatientId]);
-
-  const loadAllData = async () => {
-    setIsLoading(true);
+  const loadAllData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const [profRes, overviewRes, patientsRes, alertsRes, apptsRes] = await Promise.all([
+      const [profRes, overviewRes, patientsRes, alertsRes, apptsRes, threadsRes] = await Promise.all([
         api.getDoctorProfile().catch(() => null),
         api.getDoctorOverview().catch(() => null),
         api.listAuthorizedPatients().catch(() => []),
         api.listAlerts().catch(() => []),
         api.listAppointments().catch(() => []),
+        api.getMessageThreads().catch(() => []),
       ]);
       setDoctorProfile(profRes);
       setOverviewData(overviewRes);
       setPatients(patientsRes);
       setAlerts(alertsRes);
       setAppointments(apptsRes);
+      setMessageThreads(Array.isArray(threadsRes) ? threadsRes : []);
+      setDataVersion((v) => v + 1);
     } catch (err) {
       console.error(err);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
-  };
+  }, []);
+
+  const handleLiveSyncMutation = useCallback(() => {
+    void loadAllData(true);
+  }, [loadAllData]);
+
+  useEffect(() => {
+    void loadAllData();
+  }, [loadAllData]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    // Keep unread message badge synced when navigating between workspace views
+    api
+      .getMessageThreads()
+      .then((res) => {
+        if (Array.isArray(res)) setMessageThreads(res);
+      })
+      .catch(() => {});
+  }, [activeTab, selectedPatientId]);
 
   const handleAcknowledgeAlert = async (alertId: string) => {
     try {
       await api.acknowledgeAlert(alertId);
-      loadAllData();
+      toast.success('Observation marked reviewed');
+      void loadAllData(true);
     } catch (err: any) {
-      alert(err.message || 'Failed to acknowledge observation.');
+      toast.error('Review failed', err.message || 'Unable to acknowledge observation.');
     }
   };
 
@@ -153,42 +346,61 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
   };
 
   const criticalCount = alerts.filter(
-    (a) => a.severity_level === 'emergency' || a.severity_level === 'urgent'
+    (a) =>
+      !a.is_acknowledged_by_doctor &&
+      (a.severity_level === 'emergency' || a.severity_level === 'urgent')
   ).length;
+
+  const unreadMessagesCount = prefs.notifications.patientMessages
+    ? messageThreads.reduce((sum, thread) => {
+        if (!thread || thread.is_archived || thread.is_muted) return sum;
+        const count =
+          typeof thread.unread_count === 'number' && thread.unread_count > 0
+            ? thread.unread_count
+            : thread.marked_unread
+            ? 1
+            : 0;
+        return sum + count;
+      }, 0)
+    : 0;
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, badge: criticalCount > 0 ? criticalCount : null, badgeTone: 'alert' as const },
     { id: 'patients', label: 'Patients', icon: Users, badge: patients.length, badgeTone: 'neutral' as const },
     { id: 'consultations', label: 'Consultations', icon: Video, badge: overviewData?.today_appointments_count || null, badgeTone: 'neutral' as const },
     { id: 'diagnostics', label: 'Labs', icon: FlaskConical },
-    { id: 'messages', label: 'Messages', icon: MessageSquare },
+    { id: 'messages', label: 'Messages', icon: MessageSquare, badge: unreadMessagesCount > 0 ? unreadMessagesCount : null, badgeTone: 'alert' as const },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
-    <div className="w-full min-h-screen bg-[var(--page-bg)] text-[var(--text-primary)] pb-28 lg:pb-12">
+    <div className="w-full min-h-screen text-[var(--text-primary)] pb-24 lg:pb-8">
       <PortalNavigationShell
         navItems={navItems}
-        activeId={selectedPatientId ? '' : activeTab}
-        onSelect={(id) => {
-          setSelectedPatientId(null);
-          setActiveTab(id as any);
-        }}
+        activeId={selectedPatientId ? 'patients' : activeTab}
+        onSelect={(id) => setActiveTab(id as DoctorTabId)}
         navLayout={navLayout}
         sidebarMode={sidebarMode}
         isSidebarCollapsed={isSidebarCollapsed}
         onToggleCollapse={handleToggleCollapse}
+        user={user}
+        onLogout={onLogout}
+        showQuickJump
+        hideGlobalPrimaryAction={Boolean(selectedPatientId)}
         primaryAction={{
           label: 'Schedule Visit',
           icon: Calendar,
           onClick: () => openScheduleModal(),
         }}
-        ariaLabel="Doctor Workspace Navigation"
+        ariaLabel="Clinician Workspace Navigation"
       >
         {selectedPatientId ? (
           <PatientProfileView
             patientId={selectedPatientId}
             patientsList={patients}
+            refreshKey={dataVersion}
+            onMutated={handleLiveSyncMutation}
+            onAlertReviewed={handleLiveSyncMutation}
             onSelectPatient={(pid) => setSelectedPatientId(pid)}
             onBack={() => setSelectedPatientId(null)}
             onScheduleMeeting={(pid) => openScheduleModal(pid)}
@@ -205,10 +417,12 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
                 patients={patients}
                 appointments={appointments}
                 isLoading={isLoading}
+                refreshKey={dataVersion}
+                onMutated={handleLiveSyncMutation}
                 onSelectPatient={(pid) => setSelectedPatientId(pid)}
                 onAcknowledgeAlert={handleAcknowledgeAlert}
                 onOpenScheduleModal={(pid) => openScheduleModal(pid)}
-                onNavigateTab={(tab) => setActiveTab(tab as any)}
+                onNavigateTab={(tab) => setActiveTab(tab as DoctorTabId)}
                 onDrillDown={handleWidgetDrillDown}
               />
             )}
@@ -233,6 +447,9 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
             {activeTab === 'consultations' && (
               <ConsultationsHub
                 initialFilter={consultDrillFilter as any}
+                refreshKey={dataVersion}
+                onStatusChanged={handleLiveSyncMutation}
+                onMutated={handleLiveSyncMutation}
                 onSelectPatient={(pid) => setSelectedPatientId(pid)}
                 onOpenScheduleModal={(pid) => openScheduleModal(pid)}
               />
@@ -241,6 +458,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
             {activeTab === 'diagnostics' && (
               <DiagnosticsHub
                 patients={patients}
+                patientsLoading={isLoading}
+                onMutated={handleLiveSyncMutation}
                 onSelectPatient={(pid) => setSelectedPatientId(pid)}
               />
             )}
@@ -248,7 +467,10 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
             {activeTab === 'messages' && (
               <DoctorChatHub
                 patients={patients}
-                defaultPatientId={patients.length > 0 ? (patients[0].patient_id || patients[0].id) : null}
+                defaultPatientId={patients.length > 0 ? patients[0].patient_id || patients[0].id : null}
+                refreshKey={dataVersion}
+                onThreadRead={handleLiveSyncMutation}
+                onMutated={handleLiveSyncMutation}
                 onSelectPatient={(pid) => setSelectedPatientId(pid)}
               />
             )}
@@ -257,6 +479,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
               <DoctorSettingsView
                 user={user}
                 doctorProfile={doctorProfile}
+                patients={patients}
+                appointments={appointments}
                 navLayout={navLayout}
                 sidebarMode={sidebarMode}
                 onNavPrefsChange={handleNavPrefsChange}
@@ -267,6 +491,16 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
         )}
       </PortalNavigationShell>
 
+      {/* Quick Jump Command Palette (Cmd+K) */}
+      <DoctorCommandPalette
+        open={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        patients={patients}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+        onSelectPatient={(pid) => setSelectedPatientId(pid)}
+        onScheduleVisit={() => openScheduleModal()}
+      />
+
       {/* Schedule Meeting Modal */}
       {isMeetingModalOpen && (
         <ScheduleMeetingModal
@@ -275,18 +509,17 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user }) => {
           onClose={() => setIsMeetingModalOpen(false)}
           onScheduled={() => {
             setIsMeetingModalOpen(false);
-            loadAllData();
+            void loadAllData(true);
           }}
         />
       )}
 
-      {/* Mobile Bottom Navigation */}
+      {/* Unified 5-Slot Mobile Bottom Navigation + More Drawer */}
       <DoctorBottomNav
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setSelectedPatientId(null);
-          setActiveTab(tab);
-        }}
+        activeTab={selectedPatientId ? 'patients' : activeTab}
+        isViewingPatient={Boolean(selectedPatientId)}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onOpenSchedule={() => openScheduleModal()}
         criticalAlertsCount={criticalCount}
         patientsCount={patients.length}
         appointmentsCount={overviewData?.today_appointments_count || 0}

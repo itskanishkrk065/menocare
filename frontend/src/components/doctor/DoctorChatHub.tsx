@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   MessageSquare,
-  Send,
   ShieldCheck,
-  Check,
-  CheckCheck,
   ArrowLeft,
   Search,
   Plus,
@@ -14,47 +11,46 @@ import {
   VolumeX,
   Volume2,
   Mail,
-  Paperclip,
-  Smile,
-  FileText,
   X,
   ChevronDown,
   ChevronUp,
-  Copy,
-  Reply,
-  RotateCcw,
   User,
   ExternalLink,
-  AlertCircle,
-  Download,
-  Sparkles,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { ModalShell, MonogramAvatar, useToast } from '../shared';
+import {
+  MessageThread,
+  stripQuotePrefix,
+  type SharedMessageAttachment,
+  type SharedMessageItem,
+} from '../shared/messaging/MessageThread';
+import { MessageComposer } from '../shared/messaging/MessageComposer';
+import { useDoctorPreferences } from '../../utils/doctorPreferences';
 
 export interface DoctorChatHubProps {
   patients: any[];
   defaultPatientId?: string | null;
+  /** Monotonic counter bumped by the parent shell whenever shared data mutates. */
+  refreshKey?: number;
+  /** Called right after a thread is marked read so sidebar unread badges update immediately. */
+  onThreadRead?: () => void;
+  /** Called after any local mutation (message sent, thread pin/archive/mute) for live sync. */
+  onMutated?: () => void;
   onSelectPatient?: (patientId: string) => void;
   compactEmbedded?: boolean;
 }
 
 type InboxFilter = 'all' | 'unread' | 'priority' | 'pinned' | 'archived';
 
-interface AttachmentItem {
-  id: string;
-  file_name: string;
-  content_type: string;
-  file_size: number;
-  url: string;
-}
-
-interface ChatMessage {
+interface ChatMessage extends SharedMessageItem {
   id: string;
   sender_role: 'doctor' | 'patient' | string;
   message_text: string;
   is_read: boolean;
   created_at: string;
-  attachments?: AttachmentItem[];
+  attachments?: SharedMessageAttachment[];
+  _status?: 'sending' | 'failed';
   local_status?: 'sending' | 'failed';
   error_text?: string;
 }
@@ -74,22 +70,12 @@ interface ThreadSummary {
   last_message?: ChatMessage | null;
 }
 
-const QUICK_EMOJIS = ['👍', '🙏', '💚', '📋', '🩺', '💊', '📅', '✨'];
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 
-const CLINICAL_TEMPLATES = [
-  {
-    label: 'Check-in follow-up',
-    text: 'Thank you for logging your recent symptoms. Let’s review these trends at our upcoming consultation.',
-  },
-  {
-    label: 'Lab review ready',
-    text: 'I have reviewed your latest laboratory panel. Please let me know if you have any questions before our next visit.',
-  },
-  {
-    label: 'Medication guidance',
-    text: 'Please continue your current protocol as discussed and message here if you notice any new side effects.',
-  },
-];
+function formatStageLabel(stage?: string | null): string {
+  if (!stage) return 'Linked patient';
+  return stage.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 function formatShortTime(iso?: string | null): string {
   if (!iso) return '';
@@ -120,135 +106,56 @@ function formatInboxTimestamp(iso?: string | null): string {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-function formatDateSeparator(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (sameDay) return 'Today';
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (
-    d.getFullYear() === yesterday.getFullYear() &&
-    d.getMonth() === yesterday.getMonth() &&
-    d.getDate() === yesterday.getDate()
-  ) {
-    return 'Yesterday';
-  }
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-const AttachmentPreview: React.FC<{ att: AttachmentItem; isDoctor: boolean }> = ({ att, isDoctor }) => {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const isImage = att.content_type?.startsWith('image/');
-
-  useEffect(() => {
-    let active = true;
-    let createdUrl: string | null = null;
-    if (isImage) {
-      api
-        .fetchMessageAttachmentBlob(att.id)
-        .then((url) => {
-          if (active) {
-            createdUrl = url;
-            setBlobUrl(url);
-          } else {
-            URL.revokeObjectURL(url);
-          }
-        })
-        .catch(() => {});
-    }
-    return () => {
-      active = false;
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [att.id, isImage]);
-
-  const handleDownload = async () => {
-    try {
-      const url = blobUrl || (await api.fetchMessageAttachmentBlob(att.id));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = att.file_name;
-      a.click();
-      if (!blobUrl) setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      alert('Unable to download attachment.');
-    }
-  };
-
-  if (isImage && blobUrl) {
-    return (
-      <div className="mt-2 space-y-1">
-        <img
-          src={blobUrl}
-          alt={att.file_name}
-          className="max-h-52 rounded-xl object-cover border border-black/10"
-        />
-        <button
-          type="button"
-          onClick={handleDownload}
-          className={`inline-flex items-center gap-1 text-[11px] underline ${
-            isDoctor ? 'text-white/90' : 'text-[var(--primary)]'
-          }`}
-        >
-          <Download className="w-3 h-3" aria-hidden="true" />
-          <span>{att.file_name}</span>
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={handleDownload}
-      className={`mt-2 w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left text-xs border transition-colors ${
-        isDoctor
-          ? 'bg-white/10 border-white/20 text-white hover:bg-white/15'
-          : 'bg-[var(--surface-soft)] border-[var(--card-border)] text-[var(--text-primary)] hover:border-[var(--primary)]'
-      }`}
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <div className="min-w-0">
-          <div className="font-medium truncate">{att.file_name}</div>
-          <div className={`text-[10px] ${isDoctor ? 'text-white/75' : 'text-[var(--text-muted)]'}`}>
-            {formatFileSize(att.file_size)}
-          </div>
-        </div>
-      </div>
-      <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-    </button>
-  );
-};
-
 export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   patients = [],
   defaultPatientId,
+  refreshKey = 0,
+  onThreadRead,
+  onMutated,
   onSelectPatient,
   compactEmbedded = false,
 }) => {
+  const toast = useToast();
+  const [doctorPrefs] = useDoctorPreferences();
+  const chatTemplates = doctorPrefs.chatTemplates;
+
   const validPatients = useMemo(() => (patients || []).filter(Boolean), [patients]);
+  // Ref-backed copy lets `loadThreads` keep a stable identity, so roster refreshes from the parent
+  // shell never re-trigger a non-silent (flashing) inbox reload — live sync goes through `refreshKey`.
+  const validPatientsRef = useRef(validPatients);
+  validPatientsRef.current = validPatients;
 
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const threadsRef = useRef<ThreadSummary[]>(threads);
+  threadsRef.current = threads;
   const [threadsLoading, setThreadsLoading] = useState(!compactEmbedded);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(
     defaultPatientId || (validPatients.length > 0 ? validPatients[0].patient_id || validPatients[0].id || '' : '')
   );
+  const selectedPatientIdRef = useRef(selectedPatientId);
+  selectedPatientIdRef.current = selectedPatientId;
+
+  // Latest callback refs — async flows and polling intervals never capture stale handlers
+  const onThreadReadRef = useRef(onThreadRead);
+  onThreadReadRef.current = onThreadRead;
+  const onMutatedRef = useRef(onMutated);
+  onMutatedRef.current = onMutated;
+  // Monotonic request sequence: the latest thread load is the only one allowed to commit,
+  // so rapid thread switches can never render another patient's messages.
+  const msgReqSeqRef = useRef(0);
+  const revealFirstUnreadRef = useRef<string | null>(null);
+
+  // Sync selected patient if defaultPatientId prop updates
+  useEffect(() => {
+    if (defaultPatientId) {
+      setSelectedPatientId(defaultPatientId);
+    }
+  }, [defaultPatientId]);
 
   // Inbox Controls
   const [inboxSearch, setInboxSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
+  const [showAllPatientsSection, setShowAllPatientsSection] = useState(false);
   const [showNewMessageModal, setShowNewMessageModal] = useState(false);
   const [newMsgSearch, setNewMsgSearch] = useState('');
 
@@ -259,15 +166,12 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [showInChatSearch, setShowInChatSearch] = useState(false);
   const [inChatQuery, setInChatQuery] = useState('');
-  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   // Composer State
   const [inputText, setInputText] = useState('');
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [showToolsMenu, setShowToolsMenu] = useState(false);
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(defaultPatientId));
 
   // Contextual Patient Drawer (Collapsed by default)
@@ -280,62 +184,123 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
     alerts: true,
   });
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const headerMenuRef = useRef<HTMLDivElement | null>(null);
+  const failedFilesRef = useRef<Map<string, File>>(new Map());
 
-  const loadThreads = useCallback(async (silent = false) => {
-    if (compactEmbedded) return;
-    if (!silent) setThreadsLoading(true);
-    try {
-      const data = await api.getMessageThreads();
-      setThreads(Array.isArray(data) ? data : []);
-    } catch {
-      // Fallback to validPatients if threads endpoint fails
-      setThreads((prev) =>
-        prev.length > 0
-          ? prev
-          : validPatients.map((p) => ({
-              patient_id: p.patient_id || p.id,
-              full_name: p.full_name || 'Patient',
-              age: p.age ?? null,
-              straw_stage: p.straw_stage,
-              has_priority: Boolean(p.has_high_priority_alerts),
-              unacknowledged_alerts_count: p.unacknowledged_alerts_count ?? 0,
-              unread_count: 0,
-              last_message: null,
-            }))
-      );
-    } finally {
-      if (!silent) setThreadsLoading(false);
-    }
-  }, [compactEmbedded, validPatients]);
+  // Dismiss Header Options menu on click-outside or Escape
+  useEffect(() => {
+    if (!showHeaderMenu) return;
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target as Node)) {
+        setShowHeaderMenu(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowHeaderMenu(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [showHeaderMenu]);
+
+  const loadThreads = useCallback(
+    async (silent = false) => {
+      if (compactEmbedded) return;
+      if (!silent) setThreadsLoading(true);
+      try {
+        const data = await api.getMessageThreads();
+        setThreads(Array.isArray(data) ? data : []);
+      } catch {
+        setThreads((prev) =>
+          prev.length > 0
+            ? prev
+            : (validPatientsRef.current || []).map((p) => ({
+                patient_id: p.patient_id || p.id,
+                full_name: p.full_name || 'Patient',
+                age: p.age ?? null,
+                straw_stage: p.straw_stage,
+                has_priority: Boolean(p.has_high_priority_alerts),
+                unacknowledged_alerts_count: p.unacknowledged_alerts_count ?? 0,
+                unread_count: 0,
+                last_message: null,
+              }))
+        );
+      } finally {
+        if (!silent) setThreadsLoading(false);
+      }
+    },
+    [compactEmbedded]
+  );
 
   const loadMessagesForThread = useCallback(
     async (pid: string, silent = false) => {
       if (!pid) return;
-      if (!silent) setMessagesLoading(true);
+      const seq = ++msgReqSeqRef.current;
+      if (!silent) {
+        revealFirstUnreadRef.current = pid;
+        setMessagesLoading(true);
+      }
       try {
         const msgs: ChatMessage[] = await api.getMessages(pid);
-        setMessages(msgs);
+        // Superseded by a newer request (thread switch or a later poll) — discard entirely.
+        if (seq !== msgReqSeqRef.current) return;
+        const list = Array.isArray(msgs) ? msgs : [];
+        setMessages((prev) => {
+          const pendingLocal = prev.filter(
+            (m) =>
+              m._status === 'sending' ||
+              m._status === 'failed' ||
+              m.local_status === 'sending' ||
+              m.local_status === 'failed'
+          );
+          return pendingLocal.length > 0 && silent ? [...list, ...pendingLocal] : list;
+        });
 
-        const firstUnread = msgs.find((m) => m.sender_role === 'patient' && !m.is_read);
-        if (!silent) {
+        const firstUnread = list.find((m) => m.sender_role === 'patient' && !m.is_read);
+        if (revealFirstUnreadRef.current === pid) {
+          // Only the load that opened this thread decides the "first unread" divider
+          revealFirstUnreadRef.current = null;
           setFirstUnreadMsgId(firstUnread ? firstUnread.id : null);
         }
 
-        if (firstUnread && !compactEmbedded) {
-          await api.markMessagesRead(pid).catch(() => {});
-          setThreads((prev) =>
-            prev.map((t) =>
-              t.patient_id === pid ? { ...t, unread_count: 0, marked_unread: false } : t
-            )
+        const threadMarkedUnread =
+          !silent &&
+          threadsRef.current.some(
+            (t) => t.patient_id === pid && (t.unread_count > 0 || Boolean(t.marked_unread))
           );
+
+        if (firstUnread || threadMarkedUnread) {
+          api
+            .markMessagesRead(pid)
+            .then(() => {
+              onThreadReadRef.current?.();
+            })
+            .catch(() => {});
+          if (!compactEmbedded) {
+            setThreads((prev) =>
+              prev.map((t) =>
+                t.patient_id === pid ? { ...t, unread_count: 0, marked_unread: false } : t
+              )
+            );
+          }
         }
       } catch (err) {
-        console.error(err);
+        if (seq === msgReqSeqRef.current) console.error(err);
       } finally {
-        if (!silent) setMessagesLoading(false);
+        if (seq === msgReqSeqRef.current) {
+          setMessagesLoading(false);
+          if (revealFirstUnreadRef.current === pid) revealFirstUnreadRef.current = null;
+        }
       }
     },
     [compactEmbedded]
@@ -345,12 +310,28 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
     loadThreads();
   }, [loadThreads]);
 
+  // Cross-tab live sync: silently refresh threads (and the open conversation) when the parent bumps `refreshKey`
+  const lastRefreshKeyRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (compactEmbedded) return;
+    if (lastRefreshKeyRef.current === null) {
+      lastRefreshKeyRef.current = refreshKey;
+      return;
+    }
+    if (lastRefreshKeyRef.current === refreshKey) return;
+    lastRefreshKeyRef.current = refreshKey;
+    void loadThreads(true);
+    const pid = selectedPatientIdRef.current;
+    if (pid) void loadMessagesForThread(pid, true);
+  }, [refreshKey, compactEmbedded, loadThreads, loadMessagesForThread]);
+
   useEffect(() => {
     if (selectedPatientId) {
       setShowHeaderMenu(false);
       setShowInChatSearch(false);
       setInChatQuery('');
       setReplyTarget(null);
+      setPendingFile(null);
       loadMessagesForThread(selectedPatientId);
     }
   }, [selectedPatientId, loadMessagesForThread]);
@@ -365,18 +346,6 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
     }, 15000);
     return () => window.clearInterval(id);
   }, [loadThreads, loadMessagesForThread, selectedPatientId]);
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, selectedPatientId]);
-
-  // Auto-grow composer textarea
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 128)}px`;
-    }
-  }, [inputText]);
 
   // Load contextual patient details on demand when drawer opens
   useEffect(() => {
@@ -454,6 +423,34 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
     });
   }, [threads, inboxFilter, inboxSearch]);
 
+  // Split inbox threads into Active (has messages / unread / pinned) vs All Patients (zero messages)
+  const activeThreads = useMemo(
+    () =>
+      filteredThreads.filter(
+        (t) =>
+          Boolean(t.last_message) ||
+          t.unread_count > 0 ||
+          Boolean(t.marked_unread) ||
+          Boolean(t.is_pinned)
+      ),
+    [filteredThreads]
+  );
+
+  const zeroMessageThreads = useMemo(
+    () =>
+      filteredThreads.filter(
+        (t) =>
+          !t.last_message &&
+          t.unread_count === 0 &&
+          !t.marked_unread &&
+          !t.is_pinned
+      ),
+    [filteredThreads]
+  );
+
+  const isAllPatientsExpanded =
+    showAllPatientsSection || Boolean(inboxSearch.trim()) || activeThreads.length === 0;
+
   const handleUpdateThreadState = async (
     pid: string,
     patch: { is_pinned?: boolean; is_archived?: boolean; is_muted?: boolean; marked_unread?: boolean }
@@ -475,207 +472,374 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
         )
       );
       loadThreads(true);
+      // Archive / mute / mark-unread change the workspace unread badge — sync the parent immediately
+      onMutatedRef.current?.();
     } catch {
-      alert('Unable to update conversation preferences.');
+      toast.error('Unable to update conversation preferences.');
     }
   };
 
-  const executeSend = async (textToSend: string, fileToSend: File | null, retryTempId?: string) => {
-    if ((!textToSend.trim() && !fileToSend) || !selectedPatientId) return;
+  const handleSelectFile = (file: File | null) => {
+    if (!file) {
+      setPendingFile(null);
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      toast.warning('File too large', 'Attachments must be 10 MB or smaller.');
+      return;
+    }
+    setPendingFile(file);
+  };
 
-    const quotedPrefix =
-      replyTarget && !retryTempId
-        ? `> ${replyTarget.sender_role === 'doctor' ? 'You' : activeThread?.full_name || 'Patient'}: "${replyTarget.message_text.slice(0, 80)}${replyTarget.message_text.length > 80 ? '…' : ''}"\n\n`
-        : '';
+  const executeSend = async (
+    textToSend: string,
+    fileToSend?: File | null,
+    retryTempId?: string
+  ) => {
+    const resolvedFile =
+      fileToSend !== undefined
+        ? fileToSend
+        : retryTempId
+        ? failedFilesRef.current.get(retryTempId) || null
+        : null;
+
+    if ((!textToSend.trim() && !resolvedFile) || !selectedPatientId) return;
+
+    let quotedPrefix = '';
+    if (replyTarget && !retryTempId) {
+      const cleanPreview = stripQuotePrefix(replyTarget.message_text);
+      const authorLabel =
+        replyTarget.sender_role === 'doctor' ? 'You' : activeThread?.full_name || 'Patient';
+      quotedPrefix = `> ${authorLabel}: "${cleanPreview.slice(0, 80)}${
+        cleanPreview.length > 80 ? '…' : ''
+      }"\n\n`;
+    }
+
     const finalBody = `${quotedPrefix}${textToSend.trim()}`.trim();
-
     const tempId = retryTempId || `temp-${Date.now()}`;
     const optimisticMsg: ChatMessage = {
       id: tempId,
       sender_role: 'doctor',
-      message_text: finalBody || (fileToSend ? `Shared attachment: ${fileToSend.name}` : ''),
+      message_text: finalBody || (resolvedFile ? `Shared attachment: ${resolvedFile.name}` : ''),
       is_read: false,
       created_at: new Date().toISOString(),
+      _status: 'sending',
       local_status: 'sending',
     };
 
     if (retryTempId) {
-      setMessages((prev) => prev.map((m) => (m.id === retryTempId ? optimisticMsg : m)));
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === retryTempId ? { ...m, _status: 'sending', local_status: 'sending' } : m
+        )
+      );
     } else {
       setMessages((prev) => [...prev, optimisticMsg]);
+      setInputText('');
+      setPendingFile(null);
+      setReplyTarget(null);
+    }
+
+    if (resolvedFile) {
+      failedFilesRef.current.set(tempId, resolvedFile);
     }
 
     setIsSending(true);
     try {
-      const saved: ChatMessage = fileToSend
-        ? await api.sendMessageWithAttachment(selectedPatientId, finalBody, fileToSend)
+      const saved: ChatMessage = resolvedFile
+        ? await api.sendMessageWithAttachment(selectedPatientId, finalBody, resolvedFile)
         : await api.sendMessage({ patient_id: selectedPatientId, message_text: finalBody });
 
+      failedFilesRef.current.delete(tempId);
       setMessages((prev) => prev.map((m) => (m.id === tempId ? saved : m)));
-      if (!retryTempId) {
-        setInputText('');
-        setPendingFile(null);
-        setReplyTarget(null);
-      }
       setFirstUnreadMsgId(null);
       loadThreads(true);
+      onMutatedRef.current?.();
     } catch (err: any) {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === tempId
-            ? { ...m, local_status: 'failed', error_text: err?.message || 'Failed to send' }
+            ? {
+                ...m,
+                _status: 'failed',
+                local_status: 'failed',
+                error_text: err?.message || 'Failed to send',
+              }
             : m
         )
       );
+      toast.error('Message not sent', err?.message || 'Click Retry to try again.');
     } finally {
       setIsSending(false);
     }
   };
 
-  const handleComposerSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const handleComposerSend = () => {
     if (isSending || (!inputText.trim() && !pendingFile)) return;
     executeSend(inputText, pendingFile);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleComposerSubmit();
-    }
+  const handleCopyText = (text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
   };
 
-  const handleCopyMessage = async (msg: ChatMessage) => {
-    try {
-      await navigator.clipboard.writeText(msg.message_text);
-      setCopiedMsgId(msg.id);
-      setTimeout(() => setCopiedMsgId(null), 1500);
-    } catch {
-      // Clipboard fallback ignored
-    }
-  };
-
-  const inChatMatches = useMemo(() => {
+  const inChatMatchCount = useMemo(() => {
     const q = inChatQuery.trim().toLowerCase();
-    if (!q) return new Set<string>();
-    return new Set(
-      messages.filter((m) => m.message_text.toLowerCase().includes(q)).map((m) => m.id)
-    );
+    if (!q) return 0;
+    return messages.filter(
+      (m) =>
+        (m.message_text || '').toLowerCase().includes(q) ||
+        (m.attachments || []).some((a) => (a.file_name || '').toLowerCase().includes(q))
+    ).length;
   }, [messages, inChatQuery]);
 
   const contextData = selectedPatientId ? contextCache[selectedPatientId] : null;
+  // Context drawer "Priority Flags" shows only alerts still awaiting clinician review
+  const unacknowledgedContextAlerts = useMemo(
+    () => (activePatientRecord?.alerts || []).filter((al: any) => !al.is_acknowledged_by_doctor),
+    [activePatientRecord]
+  );
 
-  // Embedded single-thread mode (inside PatientProfileView)
+  const replyAuthorLabel = replyTarget
+    ? replyTarget.sender_role === 'doctor'
+      ? 'yourself'
+      : activeThread?.full_name || 'Patient'
+    : undefined;
+
+  const filteredModalPatients = useMemo(() => {
+    const q = newMsgSearch.trim().toLowerCase();
+    return validPatients.filter((p) => (p.full_name || '').toLowerCase().includes(q));
+  }, [validPatients, newMsgSearch]);
+
+  const renderThreadRow = (t: ThreadSummary, isZeroMessage = false) => {
+    const isSelected = selectedPatientId === t.patient_id;
+    const isUnread = t.unread_count > 0 || Boolean(t.marked_unread);
+    const previewText = t.last_message
+      ? `${t.last_message.sender_role === 'doctor' ? 'You: ' : ''}${stripQuotePrefix(
+          t.last_message.message_text
+        )}`
+      : formatStageLabel(t.straw_stage);
+
+    return (
+      <button
+        key={t.patient_id}
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => {
+          setSelectedPatientId(t.patient_id);
+          setMobileShowThread(true);
+        }}
+        className={`w-full min-h-[56px] text-left px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-soft)] ${
+          isSelected
+            ? 'bg-[var(--accent-wash)]'
+            : isUnread
+            ? 'bg-[var(--surface-tint)] hover:bg-[var(--surface-secondary)]'
+            : 'bg-transparent hover:bg-[var(--surface-tint)]'
+        }`}
+      >
+        <div className="relative shrink-0">
+          <MonogramAvatar name={t.full_name} size={isZeroMessage ? 'sm' : 'md'} active={isSelected} />
+          {t.has_priority && (
+            <span
+              title="Priority clinical attention flag"
+              className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--blush-strong)] ring-2 ring-[var(--card-bg)]"
+            />
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`text-[13.5px] truncate ${
+                isUnread || isSelected
+                  ? 'font-semibold text-[var(--text-primary)]'
+                  : 'font-medium text-[var(--text-primary)]'
+              }`}
+            >
+              {t.full_name}
+            </span>
+            {t.last_message?.created_at && (
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                {formatInboxTimestamp(t.last_message.created_at)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <p
+              className={`text-[12px] truncate ${
+                isUnread
+                  ? 'font-medium text-[var(--text-primary)]'
+                  : isZeroMessage
+                  ? 'text-[var(--text-muted)]'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              {previewText}
+            </p>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {t.is_muted && (
+                <VolumeX className="w-3 h-3 text-[var(--text-muted)]" aria-label="Muted" />
+              )}
+              {t.is_pinned && (
+                <Pin className="w-3 h-3 text-[var(--primary)]" aria-label="Pinned" />
+              )}
+              {isUnread && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[10px] font-semibold inline-flex items-center justify-center tabular-nums">
+                  {t.unread_count > 0 ? t.unread_count : '•'}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  // =========================================================================
+  // EMBEDDED SINGLE-THREAD MODE (inside PatientProfileView Messages tab)
+  // Full clinical parity: Search, Reply, Styled Quotes, Attachments, Templates, Emoji
+  // =========================================================================
   if (compactEmbedded) {
     return (
-      <div className="flex flex-col h-[540px] bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--card-border)] bg-[var(--surface-soft)] flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] font-semibold text-xs flex items-center justify-center">
-              {activeThread?.full_name?.charAt(0) || 'P'}
-            </div>
-            <div>
-              <div className="text-[14px] font-semibold text-[var(--text-primary)]">
+      <div className="mc-studio-card flex flex-col h-[540px] overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--card-bg)] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <MonogramAvatar name={activeThread?.full_name || 'Patient'} size="sm" />
+            <div className="min-w-0">
+              <div className="text-[14px] font-semibold text-[var(--text-primary)] truncate">
                 {activeThread?.full_name || 'Patient'}
               </div>
-              <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-[var(--primary)]" aria-hidden="true" />
+              <div className="text-[11.5px] text-[var(--text-muted)] flex items-center gap-1 truncate">
+                <ShieldCheck className="w-3 h-3 text-[var(--primary)] shrink-0" aria-hidden="true" />
                 <span>Private Clinical Channel</span>
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[var(--page-bg)]/50">
-          {messagesLoading ? (
-            <div className="text-center py-12 text-xs text-[var(--text-muted)]">Loading conversation…</div>
-          ) : messages.length === 0 ? (
-            <div className="text-center py-14 text-xs text-[var(--text-muted)] space-y-1">
-              <MessageSquare className="w-7 h-7 mx-auto opacity-40" aria-hidden="true" />
-              <p className="font-medium text-[var(--text-primary)]">No messages yet</p>
-              <p>Send a clinical note or follow-up below.</p>
-            </div>
-          ) : (
-            messages.map((m) => {
-              const isDoctor = m.sender_role === 'doctor';
-              return (
-                <div key={m.id} className={`flex flex-col ${isDoctor ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-[13.5px] leading-relaxed whitespace-pre-wrap ${
-                      isDoctor
-                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] rounded-br-sm'
-                        : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-primary)] rounded-bl-sm'
-                    }`}
-                  >
-                    {m.message_text}
-                    {m.attachments?.map((att) => (
-                      <AttachmentPreview key={att.id} att={att} isDoctor={isDoctor} />
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] mt-1 px-1 tabular-nums">
-                    <span>{formatShortTime(m.created_at)}</span>
-                    {isDoctor &&
-                      (m.local_status === 'sending' ? (
-                        <span>· Sending</span>
-                      ) : m.local_status === 'failed' ? (
-                        <span className="text-[var(--blush-text)]">· Failed</span>
-                      ) : m.is_read ? (
-                        <CheckCheck className="w-3.5 h-3.5 text-[var(--primary)]" aria-label="Read" />
-                      ) : (
-                        <Check className="w-3.5 h-3.5" aria-label="Sent" />
-                      ))}
-                  </div>
-                </div>
-              );
-            })
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        <form onSubmit={handleComposerSubmit} className="p-3 border-t border-[var(--card-border)] bg-[var(--card-bg)] flex items-end gap-2">
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            placeholder={`Message ${activeThread?.full_name || 'patient'}…`}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="flex-1 resize-none bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-xl px-3.5 py-2 text-[13.5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] max-h-32"
-          />
           <button
-            type="submit"
-            disabled={isSending || !inputText.trim()}
-            aria-label="Send message"
-            className="h-9 px-3.5 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
+            type="button"
+            onClick={() => {
+              setShowInChatSearch((prev) => {
+                if (prev) setInChatQuery('');
+                return !prev;
+              });
+            }}
+            aria-label="Search in conversation"
+            aria-expanded={showInChatSearch}
+            className={`h-8 w-8 rounded-full border flex items-center justify-center transition-colors shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
+              showInChatSearch
+                ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--primary)]'
+                : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
+            }`}
           >
-            <Send className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Send</span>
+            <Search className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-        </form>
+        </div>
+
+        {/* Collapsible In-Conversation Search Bar */}
+        {showInChatSearch && (
+          <div className="px-4 sm:px-5 py-2.5 bg-[var(--card-bg)] border-b border-[var(--border-hairline)] flex items-center gap-2 shrink-0">
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+            <input
+              type="text"
+              value={inChatQuery}
+              onChange={(e) => setInChatQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShowInChatSearch(false);
+                  setInChatQuery('');
+                }
+              }}
+              placeholder="Search messages in this thread…"
+              aria-label="Search messages in this thread"
+              autoFocus
+              className="flex-1 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+            {inChatQuery.trim() && (
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                {inChatMatchCount} match{inChatMatchCount === 1 ? '' : 'es'}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (inChatQuery) {
+                  setInChatQuery('');
+                } else {
+                  setShowInChatSearch(false);
+                }
+              }}
+              aria-label={inChatQuery ? 'Clear search' : 'Close conversation search'}
+              className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <MessageThread
+          messages={messages}
+          viewerRole="doctor"
+          isLoading={messagesLoading}
+          searchQuery={inChatQuery}
+          firstUnreadMsgId={firstUnreadMsgId}
+          threadKey={selectedPatientId}
+          className="bg-[var(--surface-panel)]"
+          onReply={(m) => setReplyTarget(m as ChatMessage)}
+          onRetry={(m) => executeSend(m.message_text, undefined, m.id)}
+          onCopy={handleCopyText}
+          emptyState={
+            <div className="text-center py-8 text-[12.5px] text-[var(--text-muted)] space-y-1.5">
+              <MessageSquare className="w-7 h-7 mx-auto opacity-35" aria-hidden="true" />
+              <p className="font-medium text-[var(--text-primary)]">No messages yet</p>
+              <p>Send a clinical note, attachment, or follow-up template below.</p>
+            </div>
+          }
+        />
+
+        <MessageComposer
+          value={inputText}
+          onChange={setInputText}
+          onSend={handleComposerSend}
+          isSending={isSending}
+          replyTo={replyTarget}
+          replyAuthorLabel={replyAuthorLabel}
+          onCancelReply={() => setReplyTarget(null)}
+          pendingFile={pendingFile}
+          onSelectFile={handleSelectFile}
+          onRemoveFile={() => setPendingFile(null)}
+          quickTemplates={chatTemplates}
+          quickTemplatesTitle="Clinical Templates"
+          enableEmoji
+          placeholder={`Message ${activeThread?.full_name || 'patient'}…`}
+        />
       </div>
     );
   }
 
   return (
     <div
-      className="bg-[var(--card-bg)] rounded-[20px] border border-[var(--card-border)] flex overflow-hidden h-[calc(100vh-190px)] min-h-[600px] max-h-[820px] relative font-sans"
-      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}
+      className="mc-studio-card flex overflow-hidden h-[calc(100dvh-160px)] min-h-[460px] lg:h-[calc(100dvh-148px)] lg:min-h-[580px] relative font-sans"
       data-purpose="clinical-messaging-centre"
     >
       {/* =================================================================== */}
       {/* PANE A: CONVERSATION INBOX                                          */}
       {/* =================================================================== */}
       <aside
-        className={`w-full lg:w-[320px] xl:w-[340px] shrink-0 border-r border-[var(--card-border)] bg-[var(--surface-soft)]/50 flex flex-col ${
+        className={`w-full lg:w-[320px] xl:w-[340px] shrink-0 border-r border-[var(--border-hairline)] bg-[var(--card-bg)] flex flex-col ${
           mobileShowThread ? 'hidden lg:flex' : 'flex'
         }`}
         aria-label="Conversation inbox"
       >
         {/* Inbox Header */}
-        <div className="p-4 pb-3 border-b border-[var(--card-border)] space-y-3 bg-[var(--card-bg)]">
+        <div className="p-5 pb-3.5 border-b border-[var(--border-hairline)] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h1 className="font-serif text-[25px] sm:text-[26px] font-normal tracking-[-0.015em] text-[var(--text-primary)] leading-none">
+              <h1 className="font-serif text-[26px] font-normal tracking-[-0.02em] text-[var(--text-primary)] leading-none">
                 Messages
               </h1>
               {totalUnreadCount > 0 && (
@@ -690,41 +854,45 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 setNewMsgSearch('');
                 setShowNewMessageModal(true);
               }}
-              className="h-8 px-3 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+              className="min-h-[40px] px-3.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>New</span>
             </button>
           </div>
 
-          {/* Search */}
+          {/* Search Input */}
           <div className="relative">
             <Search
-              className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="text"
               value={inboxSearch}
               onChange={(e) => setInboxSearch(e.target.value)}
-              placeholder="Search patients or messages…"
+              placeholder="Search conversations…"
               aria-label="Search conversations"
-              className="w-full h-9 pl-8 pr-8 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+              className="w-full min-h-[40px] lg:min-h-0 lg:h-9 pl-9 pr-8 rounded-full bg-[var(--input)] border border-[var(--border-subtle)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
             />
             {inboxSearch && (
               <button
                 type="button"
                 onClick={() => setInboxSearch('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="absolute right-1 lg:right-2.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 p-1.5 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
           {/* Compact Filter Strip */}
-          <div className="flex items-center gap-1 overflow-x-auto custom-scrollbar pb-0.5" role="tablist" aria-label="Inbox filters">
+          <div
+            className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-0.5"
+            role="tablist"
+            aria-label="Inbox filters"
+          >
             {(
               [
                 { id: 'all', label: 'All' },
@@ -742,10 +910,10 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setInboxFilter(f.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11.5px] font-medium whitespace-nowrap transition-colors ${
+                  className={`min-h-[36px] px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                     active
-                      ? 'bg-[var(--sage-fill)] text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tint)]'
                   }`}
                 >
                   {f.label}
@@ -755,101 +923,67 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
           </div>
         </div>
 
-        {/* Conversation List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[var(--card-border)]/70">
+        {/* Grouped Conversation List: Active + Collapsible All Patients */}
+        <div className="flex-1 overflow-y-auto">
           {threadsLoading ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading conversations…</div>
+            <div className="p-8 text-center text-[12.5px] text-[var(--text-muted)]">
+              Loading conversations…
+            </div>
           ) : filteredThreads.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[var(--text-muted)] space-y-1.5">
-              <MessageSquare className="w-6 h-6 mx-auto opacity-40" aria-hidden="true" />
+            <div className="p-8 text-center text-[12.5px] text-[var(--text-muted)] space-y-1.5">
+              <MessageSquare className="w-6 h-6 mx-auto opacity-35" aria-hidden="true" />
               <p className="font-medium text-[var(--text-primary)]">No matching conversations</p>
               <p>Try another filter or start a new message.</p>
             </div>
           ) : (
-            filteredThreads.map((t) => {
-              const isSelected = selectedPatientId === t.patient_id;
-              const isUnread = t.unread_count > 0 || Boolean(t.marked_unread);
-              const previewText = t.last_message
-                ? `${t.last_message.sender_role === 'doctor' ? 'You: ' : ''}${t.last_message.message_text}`
-                : 'No messages yet';
+            <div>
+              {/* ACTIVE CONVERSATIONS */}
+              {activeThreads.length > 0 && (
+                <div>
+                  <div className="px-4 pt-3.5 pb-1.5 flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
+                    <span>Active</span>
+                    <span className="tabular-nums">{activeThreads.length}</span>
+                  </div>
+                  <div className="divide-y divide-[var(--border-hairline)]">
+                    {activeThreads.map((t) => renderThreadRow(t, false))}
+                  </div>
+                </div>
+              )}
 
-              return (
-                <button
-                  key={t.patient_id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPatientId(t.patient_id);
-                    setMobileShowThread(true);
-                  }}
-                  className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors border-l-[3px] ${
-                    isSelected
-                      ? 'bg-[var(--card-bg)] border-l-[var(--primary)]'
-                      : isUnread
-                      ? 'bg-[var(--surface-soft)] border-l-transparent hover:bg-[var(--card-bg)]/70'
-                      : 'bg-transparent border-l-transparent hover:bg-[var(--card-bg)]/60'
-                  }`}
+              {/* COLLAPSIBLE ALL PATIENTS (Zero-Message Cohort) */}
+              {zeroMessageThreads.length > 0 && (
+                <div
+                  className={
+                    activeThreads.length > 0 ? 'border-t border-[var(--border-hairline)] mt-1' : ''
+                  }
                 >
-                  <div className="relative shrink-0">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-semibold ${
-                        isSelected
-                          ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                          : 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
-                      }`}
-                    >
-                      {t.full_name?.charAt(0) || 'P'}
-                    </div>
-                    {t.has_priority && (
-                      <span
-                        title="Priority clinical attention flag"
-                        className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[var(--blush-strong)] ring-2 ring-[var(--card-bg)]"
-                      />
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPatientsSection((v) => !v)}
+                    aria-expanded={isAllPatientsExpanded}
+                    className="w-full px-4 py-3 flex items-center justify-between text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring-soft)]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span>All Patients</span>
+                      <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                        {zeroMessageThreads.length}
+                      </span>
+                    </span>
+                    {isAllPatientsExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                     )}
-                  </div>
+                  </button>
 
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[13.5px] truncate ${
-                          isUnread || isSelected
-                            ? 'font-semibold text-[var(--text-primary)]'
-                            : 'font-medium text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {t.full_name}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                        {formatInboxTimestamp(t.last_message?.created_at)}
-                      </span>
+                  {isAllPatientsExpanded && (
+                    <div className="divide-y divide-[var(--border-hairline)]">
+                      {zeroMessageThreads.map((t) => renderThreadRow(t, true))}
                     </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <p
-                        className={`text-[12px] truncate ${
-                          isUnread ? 'font-medium text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {previewText}
-                      </p>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        {t.is_muted && (
-                          <VolumeX className="w-3 h-3 text-[var(--text-muted)]" aria-label="Muted" />
-                        )}
-                        {t.is_pinned && (
-                          <Pin className="w-3 h-3 text-[var(--primary)]" aria-label="Pinned" />
-                        )}
-                        {isUnread && (
-                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[10px] font-semibold inline-flex items-center justify-center tabular-nums">
-                            {t.unread_count > 0 ? t.unread_count : '•'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              );
-            })
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </aside>
@@ -858,7 +992,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
       {/* PANE B: ACTIVE CONVERSATION                                         */}
       {/* =================================================================== */}
       <section
-        className={`flex-1 min-w-0 flex flex-col bg-[var(--page-bg)]/35 ${
+        className={`flex-1 min-w-0 flex flex-col bg-[var(--surface-panel)] ${
           mobileShowThread ? 'flex' : 'hidden lg:flex'
         }`}
         aria-label="Active conversation"
@@ -866,24 +1000,22 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
         {activeThread ? (
           <>
             {/* Compact Conversation Header */}
-            <header className="px-4 sm:px-5 py-3 border-b border-[var(--card-border)] bg-[var(--card-bg)] flex items-center justify-between gap-3">
+            <header className="px-5 py-3.5 border-b border-[var(--border-hairline)] bg-[var(--card-bg)] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileShowThread(false)}
-                  className="lg:hidden p-2 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-[var(--text-primary)] shrink-0"
+                  className="lg:hidden min-w-[40px] min-h-[40px] lg:min-w-0 lg:min-h-0 lg:p-2 p-2 rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)] shrink-0 inline-flex items-center justify-center cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
                   aria-label="Back to inbox"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
 
-                <div className="w-9 h-9 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] font-semibold text-xs flex items-center justify-center shrink-0">
-                  {activeThread.full_name?.charAt(0) || 'P'}
-                </div>
+                <MonogramAvatar name={activeThread.full_name} size="md" />
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-[16px] sm:text-[17px] font-semibold text-[var(--text-primary)] truncate">
+                    <h3 className="text-[15.5px] font-semibold text-[var(--text-primary)] truncate">
                       {activeThread.full_name}
                     </h3>
                     {activeThread.is_pinned && (
@@ -893,32 +1025,32 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                       <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-                    <span>Secure Clinical Channel</span>
+                    <span>Secure Channel</span>
                     {activeThread.straw_stage && (
                       <>
-                        <span className="text-[var(--card-border)]">·</span>
-                        <span className="truncate">{activeThread.straw_stage}</span>
+                        <span className="text-[var(--border-strong)]">·</span>
+                        <span className="truncate">{formatStageLabel(activeThread.straw_stage)}</span>
                       </>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0 relative">
+              <div ref={headerMenuRef} className="flex items-center gap-1.5 shrink-0 relative">
                 <button
                   type="button"
                   onClick={() => setIsContextOpen((v) => !v)}
                   aria-expanded={isContextOpen}
-                  className={`h-8 px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 border transition-colors ${
+                  className={`h-8 min-h-[40px] lg:min-h-0 px-3.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                     isContextOpen
-                      ? 'bg-[var(--sage-fill)] border-[var(--primary)]/40 text-[var(--text-primary)]'
-                      : 'bg-[var(--surface-soft)] border-[var(--card-border)] text-[var(--text-primary)] hover:border-[var(--primary)]'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--primary)]'
+                      : 'border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:bg-[var(--surface-tint)]'
                   }`}
                 >
                   <User className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Patient Info</span>
+                  <span className="hidden sm:inline">Context</span>
                 </button>
 
                 <button
@@ -926,86 +1058,103 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                   onClick={() => setShowHeaderMenu((v) => !v)}
                   aria-label="Conversation options"
                   aria-expanded={showHeaderMenu}
-                  className="h-8 w-8 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  aria-haspopup="menu"
+                  className={`h-8 w-8 min-h-[40px] min-w-[40px] lg:min-h-0 lg:min-w-0 rounded-full border flex items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
+                    showHeaderMenu
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--primary)]'
+                      : 'border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
+                  }`}
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <MoreVertical className="w-4 h-4" aria-hidden="true" />
                 </button>
 
                 {showHeaderMenu && (
-                  <div className="absolute right-0 top-10 w-52 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-lg py-1.5 z-30 text-xs">
+                  <div
+                    role="menu"
+                    aria-label="Conversation options"
+                    className="absolute right-0 top-10 w-52 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-subtle)] shadow-warm-lg py-1.5 z-30 text-[12.5px] mc-animate-fade"
+                  >
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() => {
                         setShowHeaderMenu(false);
                         setShowInChatSearch((v) => !v);
                       }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)]"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] cursor-pointer"
                     >
-                      <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>Search in conversation</span>
                     </button>
                     {onSelectPatient && (
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={() => {
                           setShowHeaderMenu(false);
                           onSelectPatient(activeThread.patient_id);
                         }}
-                        className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)]"
+                        className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] cursor-pointer"
                       >
-                        <ExternalLink className="w-3.5 h-3.5 text-[var(--primary)]" />
-                        <span>Open full patient profile</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                        <span>Open patient chart</span>
                       </button>
                     )}
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() =>
                         handleUpdateThreadState(activeThread.patient_id, {
                           is_pinned: !activeThread.is_pinned,
                         })
                       }
-                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)]"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] cursor-pointer"
                     >
-                      <Pin className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <Pin className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>{activeThread.is_pinned ? 'Unpin conversation' : 'Pin conversation'}</span>
                     </button>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() =>
                         handleUpdateThreadState(activeThread.patient_id, {
                           is_muted: !activeThread.is_muted,
                         })
                       }
-                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)]"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] cursor-pointer"
                     >
                       {activeThread.is_muted ? (
-                        <Volume2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                        <Volume2 className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       ) : (
-                        <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                        <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       )}
                       <span>{activeThread.is_muted ? 'Unmute notifications' : 'Mute notifications'}</span>
                     </button>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() =>
                         handleUpdateThreadState(activeThread.patient_id, { marked_unread: true })
                       }
-                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)]"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] cursor-pointer"
                     >
-                      <Mail className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <Mail className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                       <span>Mark as unread</span>
                     </button>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() =>
                         handleUpdateThreadState(activeThread.patient_id, {
                           is_archived: !activeThread.is_archived,
                         })
                       }
-                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-soft)] flex items-center gap-2 text-[var(--text-primary)] border-t border-[var(--card-border)] mt-1 pt-2"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[var(--surface-secondary)] flex items-center gap-2 text-[var(--text-primary)] border-t border-[var(--border-hairline)] mt-1 pt-2 cursor-pointer"
                     >
-                      <Archive className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                      <span>{activeThread.is_archived ? 'Restore from archive' : 'Archive conversation'}</span>
+                      <Archive className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                      <span>
+                        {activeThread.is_archived ? 'Restore from archive' : 'Archive conversation'}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -1014,354 +1163,122 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
 
             {/* Collapsible In-Conversation Search Bar */}
             {showInChatSearch && (
-              <div className="px-4 py-2 bg-[var(--surface-soft)] border-b border-[var(--card-border)] flex items-center gap-2">
-                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <div className="px-5 py-2.5 bg-[var(--card-bg)] border-b border-[var(--border-hairline)] flex items-center gap-2 shrink-0">
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
                 <input
                   type="text"
                   value={inChatQuery}
                   onChange={(e) => setInChatQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setShowInChatSearch(false);
+                      setInChatQuery('');
+                    }
+                  }}
                   placeholder="Search messages in this thread…"
+                  aria-label="Search messages in this thread"
                   autoFocus
-                  className="flex-1 bg-transparent text-xs text-[var(--text-primary)] focus:outline-none"
+                  className="flex-1 bg-transparent text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
-                {inChatQuery && (
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                    {inChatMatches.size} match{inChatMatches.size === 1 ? '' : 'es'}
+                {inChatQuery.trim() && (
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                    {inChatMatchCount} match{inChatMatchCount === 1 ? '' : 'es'}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => {
-                    setShowInChatSearch(false);
-                    setInChatQuery('');
+                    if (inChatQuery) {
+                      setInChatQuery('');
+                    } else {
+                      setShowInChatSearch(false);
+                    }
                   }}
-                  aria-label="Close conversation search"
-                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  aria-label={inChatQuery ? 'Clear search' : 'Close conversation search'}
+                  className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             )}
 
-            {/* Message Timeline */}
-            <div className="flex-1 px-4 sm:px-6 py-5 overflow-y-auto">
-              {messagesLoading ? (
-                <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
-                  Loading conversation…
-                </div>
-              ) : messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center space-y-2 text-xs text-[var(--text-muted)]">
-                  <div className="w-12 h-12 rounded-full bg-[var(--sage-fill)] text-[var(--primary)] flex items-center justify-center">
-                    <MessageSquare className="w-5 h-5" />
-                  </div>
-                  <p className="text-[14px] font-medium text-[var(--text-primary)]">
-                    Start a clinical conversation with {activeThread.full_name}
+            {/* Shared Message Timeline (Styled Quote Blocks, Search Highlights, Copy Check, Attachments) */}
+            <MessageThread
+              messages={messages}
+              viewerRole="doctor"
+              isLoading={messagesLoading}
+              searchQuery={inChatQuery}
+              firstUnreadMsgId={firstUnreadMsgId}
+              threadKey={selectedPatientId}
+              className="sm:px-6"
+              onReply={(m) => setReplyTarget(m as ChatMessage)}
+              onRetry={(m) => executeSend(m.message_text, undefined, m.id)}
+              onCopy={handleCopyText}
+              emptyState={
+                <div className="flex flex-col items-center justify-center text-center space-y-2.5 text-[12.5px] text-[var(--text-muted)]">
+                  <MonogramAvatar name={activeThread.full_name} size="lg" />
+                  <p className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+                    Start a conversation with {activeThread.full_name}
                   </p>
-                  <p className="max-w-xs">
-                    Messages are encrypted in transit and linked directly to the patient’s chart.
+                  <p className="max-w-xs leading-relaxed">
+                    Encrypted messages linked directly to the patient’s chart.
                   </p>
                 </div>
-              ) : (
-                <div className="space-y-1">
-                  {messages.map((m, idx) => {
-                    const isDoctor = m.sender_role === 'doctor';
-                    const prev = idx > 0 ? messages[idx - 1] : null;
-                    const currDate = formatDateSeparator(m.created_at);
-                    const prevDate = prev ? formatDateSeparator(prev.created_at) : '';
-                    const showDateSep = currDate !== prevDate;
-                    const sameSenderAsPrev =
-                      !showDateSep && prev && prev.sender_role === m.sender_role;
-                    const isMatch = inChatMatches.has(m.id);
+              }
+            />
 
-                    return (
-                      <React.Fragment key={m.id}>
-                        {showDateSep && (
-                          <div className="flex justify-center py-3">
-                            <span className="px-3 py-1 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] font-medium text-[var(--text-secondary)]">
-                              {currDate}
-                            </span>
-                          </div>
-                        )}
-
-                        {firstUnreadMsgId === m.id && (
-                          <div className="flex items-center gap-3 py-2">
-                            <div className="flex-1 h-px bg-[var(--primary)]/30" />
-                            <span className="text-[11px] font-semibold text-[var(--primary)]">
-                              Unread messages
-                            </span>
-                            <div className="flex-1 h-px bg-[var(--primary)]/30" />
-                          </div>
-                        )}
-
-                        <div
-                          className={`group flex flex-col ${isDoctor ? 'items-end' : 'items-start'} ${
-                            sameSenderAsPrev ? 'mt-1' : 'mt-3.5'
-                          }`}
-                        >
-                          <div className={`flex items-end gap-1.5 max-w-[82%] sm:max-w-[74%] ${isDoctor ? 'flex-row-reverse' : 'flex-row'}`}>
-                            <div
-                              className={`px-3.5 py-2.5 rounded-[16px] text-[13.5px] leading-relaxed whitespace-pre-wrap break-words ${
-                                isDoctor
-                                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)] rounded-br-[4px]'
-                                  : 'bg-[var(--card-bg)] border border-[var(--card-border)] text-[var(--text-primary)] rounded-bl-[4px]'
-                              } ${isMatch ? 'ring-2 ring-[var(--butter-strong)]' : ''}`}
-                              style={{ boxShadow: '0 1px 2px rgba(60, 50, 30, 0.04)' }}
-                            >
-                              {m.message_text}
-                              {m.attachments?.map((att) => (
-                                <AttachmentPreview key={att.id} att={att} isDoctor={isDoctor} />
-                              ))}
-                            </div>
-
-                            {/* Subtle Hover Actions (Copy & Reply) */}
-                            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 pb-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setReplyTarget(m)}
-                                title="Reply"
-                                aria-label="Reply to message"
-                                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)]"
-                              >
-                                <Reply className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyMessage(m)}
-                                title="Copy message"
-                                aria-label="Copy message"
-                                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)]"
-                              >
-                                {copiedMsgId === m.id ? (
-                                  <Check className="w-3.5 h-3.5 text-[var(--primary)]" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] mt-1 px-1 tabular-nums">
-                            <span>{formatShortTime(m.created_at)}</span>
-                            {isDoctor && (
-                              <>
-                                {m.local_status === 'sending' ? (
-                                  <span>· Sending…</span>
-                                ) : m.local_status === 'failed' ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => executeSend(m.message_text, null, m.id)}
-                                    className="inline-flex items-center gap-1 text-[var(--blush-text)] font-medium hover:underline"
-                                  >
-                                    <RotateCcw className="w-3 h-3" />
-                                    <span>Failed · Retry</span>
-                                  </button>
-                                ) : m.is_read ? (
-                                  <span className="inline-flex items-center gap-0.5 text-[var(--primary)]" title="Read">
-                                    <CheckCheck className="w-3.5 h-3.5" aria-label="Read" />
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-0.5" title="Sent">
-                                    <Check className="w-3.5 h-3.5" aria-label="Sent" />
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </React.Fragment>
-                    );
-                  })}
-                  <div ref={messagesEndRef} />
-                </div>
-              )}
-            </div>
-
-            {/* WhatsApp-Inspired Bottom Composer */}
-            <div className="border-t border-[var(--card-border)] bg-[var(--card-bg)] p-3 sm:px-4 space-y-2 relative">
-              {/* Reply Quote Preview */}
-              {replyTarget && (
-                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-soft)] border-l-[3px] border-[var(--primary)] text-xs">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[var(--primary)]">
-                      Replying to {replyTarget.sender_role === 'doctor' ? 'yourself' : activeThread.full_name}
-                    </div>
-                    <div className="text-[var(--text-secondary)] truncate">{replyTarget.message_text}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setReplyTarget(null)}
-                    aria-label="Cancel reply"
-                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Pending Attachment Preview */}
-              {pendingFile && (
-                <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--sage-fill)]/60 border border-[var(--card-border)] text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Paperclip className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-                    <span className="font-medium text-[var(--text-primary)] truncate">{pendingFile.name}</span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                      ({formatFileSize(pendingFile.size)})
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPendingFile(null)}
-                    aria-label="Remove attachment"
-                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Emoji Picker Popover */}
-              {showEmojiPicker && (
-                <div className="absolute bottom-16 left-4 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl shadow-lg p-2 flex items-center gap-1 z-20">
-                  {QUICK_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      onClick={() => {
-                        setInputText((prev) => `${prev}${em}`);
-                        setShowEmojiPicker(false);
-                        textareaRef.current?.focus();
-                      }}
-                      className="w-8 h-8 rounded-lg hover:bg-[var(--surface-soft)] text-base flex items-center justify-center"
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Templates & Attachment Tools Popover */}
-              {showToolsMenu && (
-                <div className="absolute bottom-16 left-12 w-72 bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl shadow-lg p-2 space-y-1 z-20 text-xs">
-                  <div className="px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-[var(--primary)]" />
-                    <span>Quick Clinical Templates</span>
-                  </div>
-                  {CLINICAL_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.label}
-                      type="button"
-                      onClick={() => {
-                        setInputText((prev) => (prev ? `${prev} ${tpl.text}` : tpl.text));
-                        setShowToolsMenu(false);
-                        textareaRef.current?.focus();
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--surface-soft)] space-y-0.5"
-                    >
-                      <div className="font-semibold text-[var(--text-primary)]">{tpl.label}</div>
-                      <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2">{tpl.text}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <form onSubmit={handleComposerSubmit} className="flex items-end gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    if (file) setPendingFile(file);
-                    e.target.value = '';
-                  }}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowEmojiPicker((v) => !v);
-                    setShowToolsMenu(false);
-                  }}
-                  aria-label="Insert emoji"
-                  className="h-9 w-9 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] flex items-center justify-center shrink-0"
-                >
-                  <Smile className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Attach document or image"
-                  className="h-9 w-9 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] flex items-center justify-center shrink-0"
-                >
-                  <Paperclip className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowToolsMenu((v) => !v);
-                    setShowEmojiPicker(false);
-                  }}
-                  aria-label="Clinical response templates"
-                  className="h-9 w-9 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)] flex items-center justify-center shrink-0"
-                >
-                  <Sparkles className="w-4 h-4" />
-                </button>
-
-                <textarea
-                  ref={textareaRef}
-                  rows={1}
-                  placeholder={`Message ${activeThread.full_name}… (Enter to send, Shift+Enter for new line)`}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  className="flex-1 resize-none bg-[var(--surface-soft)] border border-[var(--card-border)] rounded-xl px-3.5 py-2 text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] max-h-32 leading-snug"
-                />
-
-                <button
-                  type="submit"
-                  disabled={isSending || (!inputText.trim() && !pendingFile)}
-                  aria-label="Send message"
-                  className="h-9 px-4 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 transition-opacity shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{isSending ? 'Sending…' : 'Send'}</span>
-                </button>
-              </form>
-            </div>
+            {/* Shared Multi-Line Clinical Composer (Preferences Templates + Emoji + Attachments + Reply) */}
+            <MessageComposer
+              value={inputText}
+              onChange={setInputText}
+              onSend={handleComposerSend}
+              isSending={isSending}
+              replyTo={replyTarget}
+              replyAuthorLabel={replyAuthorLabel}
+              onCancelReply={() => setReplyTarget(null)}
+              pendingFile={pendingFile}
+              onSelectFile={handleSelectFile}
+              onRemoveFile={() => setPendingFile(null)}
+              quickTemplates={chatTemplates}
+              quickTemplatesTitle="Clinical Templates"
+              enableEmoji
+              placeholder={`Message ${activeThread.full_name}…`}
+            />
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-xs text-[var(--text-muted)] space-y-2">
-            <MessageSquare className="w-8 h-8 opacity-40" />
-            <p className="text-[14px] font-medium text-[var(--text-primary)]">Select a patient conversation</p>
-            <p>Choose a thread from the inbox or start a new message.</p>
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-[12.5px] text-[var(--text-muted)] space-y-2">
+            <MessageSquare className="w-8 h-8 opacity-35" aria-hidden="true" />
+            <p className="text-[14.5px] font-semibold text-[var(--text-primary)]">
+              Select a conversation
+            </p>
+            <p>Choose a patient from the inbox or start a new message.</p>
           </div>
         )}
       </section>
 
       {/* =================================================================== */}
-      {/* PANE C: CONTEXTUAL PATIENT INFORMATION DRAWER (Collapsed by Default)*/}
+      {/* PANE C: CONTEXTUAL PATIENT DRAWER (Collapsed by Default)            */}
       {/* =================================================================== */}
       {isContextOpen && activeThread && (
         <aside
-          className="absolute inset-y-0 right-0 w-full sm:w-[320px] xl:static xl:w-[310px] shrink-0 border-l border-[var(--card-border)] bg-[var(--card-bg)] flex flex-col z-20 overflow-y-auto"
+          className="absolute inset-y-0 right-0 w-full sm:w-[310px] xl:static xl:w-[300px] shrink-0 border-l border-[var(--border-hairline)] bg-[var(--card-bg)] flex flex-col z-20 overflow-y-auto"
           aria-label="Patient clinical context"
         >
-          <div className="px-4 py-3.5 border-b border-[var(--card-border)] flex items-center justify-between">
+          <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
             <h4 className="text-[14px] font-semibold text-[var(--text-primary)]">Patient Context</h4>
             <button
               type="button"
               onClick={() => setIsContextOpen(false)}
-              aria-label="Close patient context drawer"
-              className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-soft)]"
+              aria-label="Close patient context"
+              className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="divide-y divide-[var(--card-border)] text-xs">
+          <div className="divide-y divide-[var(--border-hairline)] text-[12.5px]">
             {/* 1. Identity */}
             <div>
               <button
@@ -1369,25 +1286,29 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 onClick={() =>
                   setExpandedContextSections((p) => ({ ...p, identity: !p.identity }))
                 }
-                className="w-full px-4 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-soft)]/50"
+                aria-expanded={expandedContextSections.identity}
+                className="w-full px-5 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
               >
-                <span>Identity &amp; Stage</span>
+                <span>Identity</span>
                 {expandedContextSections.identity ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 )}
               </button>
               {expandedContextSections.identity && (
-                <div className="px-4 pb-3.5 space-y-1.5 text-[var(--text-secondary)]">
-                  <div className="font-semibold text-[13.5px] text-[var(--text-primary)]">
-                    {activeThread.full_name}
-                  </div>
-                  <div>
-                    Age: <strong className="text-[var(--text-primary)]">{activeThread.age != null ? `${activeThread.age} yrs` : 'Not recorded'}</strong>
-                  </div>
-                  <div>
-                    Stage: <strong className="text-[var(--primary)]">{activeThread.straw_stage || 'Not recorded'}</strong>
+                <div className="px-5 pb-4 space-y-2 text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-2.5">
+                    <MonogramAvatar name={activeThread.full_name} size="sm" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[13.5px] text-[var(--text-primary)] truncate">
+                        {activeThread.full_name}
+                      </div>
+                      <div className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
+                        {activeThread.age != null ? `${activeThread.age} yrs · ` : ''}
+                        {formatStageLabel(activeThread.straw_stage)}
+                      </div>
+                    </div>
                   </div>
                   <div className="font-mono text-[11px] text-[var(--text-muted)]">
                     MRN #{activeThread.patient_id.substring(0, 8).toUpperCase()}
@@ -1403,42 +1324,41 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 onClick={() =>
                   setExpandedContextSections((p) => ({ ...p, symptom: !p.symptom }))
                 }
-                className="w-full px-4 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-soft)]/50"
+                aria-expanded={expandedContextSections.symptom}
+                className="w-full px-5 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
               >
-                <span>Symptom Burden &amp; Check-In</span>
+                <span>Symptom Burden</span>
                 {expandedContextSections.symptom ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 )}
               </button>
               {expandedContextSections.symptom && (
-                <div className="px-4 pb-3.5 space-y-2 text-[var(--text-secondary)]">
+                <div className="px-5 pb-4 space-y-2 text-[var(--text-secondary)]">
                   {contextLoading && !contextData ? (
-                    <div className="text-[11px] text-[var(--text-muted)]">Loading clinical summary…</div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">Loading summary…</div>
                   ) : (
                     <>
-                      <div className="flex items-baseline justify-between">
-                        <span>30d Symptom Score</span>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span>30d Score</span>
                         <span className="font-semibold text-[var(--text-primary)] tabular-nums">
                           {contextData?.overview?.overall_summary?.avg_daily_burden != null
-                            ? `${contextData.overview.overall_summary.avg_daily_burden.toFixed(1)} / 24 (${contextData.overview.overall_summary.burden_tier})`
-                            : 'Insufficient data'}
+                            ? `${contextData.overview.overall_summary.avg_daily_burden.toFixed(1)} / 24`
+                            : '—'}
                         </span>
                       </div>
                       {contextData?.latestCheckin ? (
-                        <div className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] space-y-1">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-medium text-[var(--text-primary)]">
-                              Latest Check-In ({contextData.latestCheckin.date})
-                            </span>
-                            <span className="font-semibold">
-                              Peak {contextData.latestCheckin.max_severity}/4
-                            </span>
-                          </div>
+                        <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                          <span className="text-[var(--text-muted)]">
+                            Latest ({contextData.latestCheckin.date})
+                          </span>
+                          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                            Peak {contextData.latestCheckin.max_severity}/4
+                          </span>
                         </div>
                       ) : (
-                        <div className="text-[11px] text-[var(--text-muted)]">No recent check-ins</div>
+                        <div className="text-[11.5px] text-[var(--text-muted)]">No recent check-ins</div>
                       )}
                     </>
                   )}
@@ -1446,43 +1366,54 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
               )}
             </div>
 
-            {/* 3. Active Clinical Attention Flags */}
+            {/* 3. Active Priority Flags */}
             <div>
               <button
                 type="button"
                 onClick={() =>
                   setExpandedContextSections((p) => ({ ...p, alerts: !p.alerts }))
                 }
-                className="w-full px-4 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-soft)]/50"
+                aria-expanded={expandedContextSections.alerts}
+                className="w-full px-5 py-3 flex items-center justify-between font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-tint)] transition-colors cursor-pointer"
               >
-                <span>Clinical Attention Flags</span>
+                <span>Priority Flags</span>
+                {unacknowledgedContextAlerts.length > 0 && (
+                  <span className="ml-auto mr-2 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--blush-fill)] text-[var(--blush-text)] border border-[var(--urgent-border)] text-[10px] font-semibold inline-flex items-center justify-center tabular-nums">
+                    {unacknowledgedContextAlerts.length}
+                  </span>
+                )}
                 {expandedContextSections.alerts ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
                 )}
               </button>
               {expandedContextSections.alerts && (
-                <div className="px-4 pb-3.5 space-y-2">
-                  {(activePatientRecord?.alerts || []).length === 0 ? (
-                    <div className="text-[11px] text-[var(--text-muted)]">No active clinical flags.</div>
+                <div className="px-5 pb-4">
+                  {unacknowledgedContextAlerts.length === 0 ? (
+                    <div className="text-[12px] text-[var(--text-muted)]">No active flags awaiting review.</div>
                   ) : (
-                    (activePatientRecord?.alerts || []).slice(0, 3).map((al: any) => (
-                      <div
-                        key={al.id}
-                        className="p-2.5 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] flex items-start gap-2"
-                      >
-                        <AlertCircle className="w-3.5 h-3.5 text-[var(--blush-strong)] shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <div className="font-medium text-[var(--text-primary)] leading-snug">
-                            {al.condition_name}
+                    <ul className="divide-y divide-[var(--border-hairline)]">
+                      {unacknowledgedContextAlerts.slice(0, 3).map((al: any) => (
+                        <li
+                          key={al.id}
+                          className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium text-[var(--text-primary)] truncate">
+                              {al.condition_name}
+                            </span>
                           </div>
-                          <div className="text-[10.5px] uppercase font-semibold text-[var(--text-muted)] mt-0.5">
-                            {al.severity_level}
-                          </div>
-                        </div>
-                      </div>
-                    ))
+                          <span className="text-[11px] capitalize text-[var(--text-muted)] shrink-0">
+                            {String(al.severity_level || 'review').toLowerCase()}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
               )}
@@ -1490,14 +1421,14 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
           </div>
 
           {onSelectPatient && (
-            <div className="p-4 mt-auto border-t border-[var(--card-border)]">
+            <div className="p-4 mt-auto border-t border-[var(--border-hairline)]">
               <button
                 type="button"
                 onClick={() => onSelectPatient(activeThread.patient_id)}
-                className="w-full py-2 rounded-xl bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90"
+                className="w-full py-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
               >
-                <span>Open Full Patient Profile</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Full Chart</span>
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -1505,79 +1436,73 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* NEW MESSAGE MODAL                                                   */}
+      {/* NEW MESSAGE MODAL (Shared ModalShell: Escape, Scroll Lock, Scrim)   */}
       {/* =================================================================== */}
-      {showNewMessageModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="New clinical message">
-          <div className="w-full max-w-md bg-[var(--card-bg)] rounded-2xl border border-[var(--card-border)] shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[var(--card-border)] flex items-center justify-between">
-              <h3 className="text-[16px] font-semibold text-[var(--text-primary)]">New Message</h3>
-              <button
-                type="button"
-                onClick={() => setShowNewMessageModal(false)}
-                aria-label="Close modal"
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={newMsgSearch}
-                  onChange={(e) => setNewMsgSearch(e.target.value)}
-                  placeholder="Search linked patients…"
-                  autoFocus
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[var(--surface-soft)] border border-[var(--card-border)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
-                />
-              </div>
-
-              <div className="max-h-72 overflow-y-auto divide-y divide-[var(--card-border)]">
-                {validPatients
-                  .filter((p) =>
-                    (p.full_name || '').toLowerCase().includes(newMsgSearch.trim().toLowerCase())
-                  )
-                  .map((p) => {
-                    const pid = p.patient_id || p.id;
-                    const existing = threads.find((t) => t.patient_id === pid && t.last_message);
-                    return (
-                      <button
-                        key={pid}
-                        type="button"
-                        onClick={() => {
-                          setSelectedPatientId(pid);
-                          setMobileShowThread(true);
-                          setShowNewMessageModal(false);
-                        }}
-                        className="w-full text-left py-2.5 px-2 hover:bg-[var(--surface-soft)] rounded-xl flex items-center justify-between gap-2 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-[var(--sage-fill)] text-[var(--sage-text)] text-xs font-semibold flex items-center justify-center shrink-0">
-                            {p.full_name?.charAt(0) || 'P'}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">
-                              {p.full_name}
-                            </div>
-                            <div className="text-[11px] text-[var(--text-muted)] truncate">
-                              {p.straw_stage ? String(p.straw_stage).replace(/_/g, ' ') : 'Linked patient'}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-medium text-[var(--primary)] shrink-0">
-                          {existing ? 'Open thread' : 'Start chat'}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
+      <ModalShell
+        open={showNewMessageModal}
+        onClose={() => setShowNewMessageModal(false)}
+        title="New Message"
+        subtitle="Select a linked patient to open or start a secure conversation."
+        icon={<MessageSquare className="w-4 h-4" aria-hidden="true" />}
+        maxWidthClassName="max-w-md"
+        bodyClassName="p-5 space-y-3"
+      >
+        <div className="relative">
+          <Search
+            className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={newMsgSearch}
+            onChange={(e) => setNewMsgSearch(e.target.value)}
+            placeholder="Search linked patients…"
+            aria-label="Search linked patients"
+            autoFocus
+            className="w-full h-9 pl-9 pr-3 rounded-full bg-[var(--input)] border border-[var(--border-subtle)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
+          />
         </div>
-      )}
+
+        <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-hairline)]">
+          {filteredModalPatients.length === 0 ? (
+            <div className="py-8 text-center text-[12.5px] text-[var(--text-muted)]">
+              No matching linked patients found.
+            </div>
+          ) : (
+            filteredModalPatients.map((p) => {
+              const pid = p.patient_id || p.id;
+              const existing = threads.find((t) => t.patient_id === pid && t.last_message);
+              return (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPatientId(pid);
+                    setMobileShowThread(true);
+                    setShowNewMessageModal(false);
+                  }}
+                  className="w-full text-left py-2.5 px-2 hover:bg-[var(--surface-tint)] rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <MonogramAvatar name={p.full_name || 'Patient'} size="sm" />
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">
+                        {p.full_name}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate">
+                        {formatStageLabel(p.straw_stage)}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[11.5px] font-semibold text-[var(--primary)] shrink-0">
+                    {existing ? 'Open' : 'Start chat'}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </ModalShell>
     </div>
   );
 };

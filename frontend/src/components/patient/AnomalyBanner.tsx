@@ -3,6 +3,7 @@ import { Info, CheckCircle, ArrowRight, ChevronDown, ChevronUp, Bookmark } from 
 import { api } from '../../api/client';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';
 import { WhySeeingThisButton } from './WhySeeingThisButton';
+import { useToast } from '../shared';
 
 interface AnomalyBannerProps {
   alerts: any[];
@@ -141,6 +142,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
   isNew = false,
   onAppointmentBooked,
 }) => {
+  const toast = useToast();
   const [selectedAlert, setSelectedAlert] = useState<any | null>(null);
   const [requestedDate, setRequestedDate] = useState<string>('');
   const [reason, setReason] = useState<string>('');
@@ -169,13 +171,14 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
         reason: reason || 'Discuss recent symptom pattern',
       });
       setSuccessMsg('Your visit request was sent to your doctor.');
+      toast.success('Visit request sent to your doctor.');
       setTimeout(() => {
         setSelectedAlert(null);
         setSuccessMsg(null);
         onAppointmentBooked();
       }, 1500);
     } catch (err: any) {
-      alert(err.message || 'Failed to submit appointment request.');
+      toast.error(err?.message || 'Failed to submit appointment request.');
     } finally {
       setIsSubmitting(false);
     }
@@ -195,13 +198,12 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             onToggleCollapse();
           }
         }}
-        className="w-full rounded-2xl px-4 py-1.5 border flex items-center justify-between gap-3 cursor-pointer transition-colors min-h-[52px]"
+        className="w-full rounded-2xl px-4 py-1.5 border shadow-warm-sm flex items-center justify-between gap-3 cursor-pointer transition-colors min-h-[52px]"
         style={{
           backgroundColor: OVERVIEW_COLORS.peachFill,
           borderColor: OVERVIEW_COLORS.cardBorder,
           borderLeftWidth: '4px',
           borderLeftColor: OVERVIEW_COLORS.peachAccent,
-          boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -209,7 +211,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
           <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
             Pattern noticed: {copy.shortTitle}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] font-semibold text-[var(--text-primary)] shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] font-semibold text-[var(--text-primary)] shrink-0 tabular-nums">
             {alerts.length} {alerts.length === 1 ? 'notice' : 'notices'}
           </span>
           {isNew && (
@@ -231,13 +233,12 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
   return (
     <div id={panelId} className="space-y-3" role="region" aria-label="Important Health Observations">
       <div
-        className="rounded-2xl py-4 px-5 border transition-all duration-200 motion-reduce:transition-none space-y-2"
+        className="rounded-2xl py-4 px-5 border shadow-warm-sm transition-colors duration-200 motion-reduce:transition-none space-y-2"
         style={{
           backgroundColor: OVERVIEW_COLORS.peachFill,
           borderColor: OVERVIEW_COLORS.cardBorder,
           borderLeftWidth: '4px',
           borderLeftColor: OVERVIEW_COLORS.peachAccent,
-          boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)',
         }}
       >
         {/* Row 1: icon + title on left; ⓘ, Hide toggle, and Discuss button on right */}
@@ -246,7 +247,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             <div className="p-1.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shrink-0">
               <Info className="w-4 h-4" style={{ color: OVERVIEW_COLORS.blushText }} aria-hidden="true" />
             </div>
-            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+            <h3 className="font-sans text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               {copy.heading}
             </h3>
             {isNew && (
@@ -350,7 +351,7 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Discuss recent symptom pattern..."
+                  placeholder="e.g. Discuss recent symptom pattern…"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   className="w-full bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
@@ -359,8 +360,8 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
             </div>
 
             {successMsg ? (
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--primary)] bg-[#E4EFE6] p-2.5 rounded-xl border border-[#C7DFCD]">
-                <CheckCircle className="w-4 h-4" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sage-text)] bg-[var(--sage-fill)] p-2.5 rounded-xl border border-[var(--accent-border)]">
+                <CheckCircle className="w-4 h-4" aria-hidden="true" />
                 <span>{successMsg}</span>
               </div>
             ) : (
@@ -368,16 +369,16 @@ export const AnomalyBanner: React.FC<AnomalyBannerProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedAlert(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="px-3 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--accent-dark)] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors disabled:opacity-50"
                 >
-                  {isSubmitting ? 'Sending...' : 'Send Visit Request'}
+                  {isSubmitting ? 'Sending…' : 'Send Visit Request'}
                 </button>
               </div>
             )}

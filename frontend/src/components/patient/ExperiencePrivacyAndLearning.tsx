@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { ExperienceSettings, PersonalisationProfile } from '../../types/personalisation';
+import { formatDoctorDisplayName } from './MyCareCompanionView';
 
 const REPORT_SECTION_OPTIONS = [
   { id: 'summary', label: 'Current Health Summary' },
@@ -22,11 +23,10 @@ const REPORT_SECTION_OPTIONS = [
 ];
 
 const OPTIONAL_NAV_TABS = [
-  { id: 'symptoms_factors', label: 'Symptoms & Factors' },
   { id: 'calendar', label: 'Calendar & Meds' },
-  { id: 'telehealth', label: 'Care & Visits' },
+  { id: 'telehealth', label: 'Visits & Chat' },
   { id: 'insights', label: 'Insights' },
-  { id: 'journey', label: 'My Journey' },
+  { id: 'reports', label: 'Reports' },
 ];
 
 const LEARNING_TOPICS = [
@@ -139,13 +139,16 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
   return (
     <div className="space-y-6">
       {errorMsg && (
-        <div role="alert" className="p-3 rounded-xl bg-[var(--blush-fill)] text-[var(--blush-text)] text-xs font-medium">
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-[var(--blush-fill)] border border-[var(--urgent-border)] text-[var(--blush-text)] text-xs font-medium"
+        >
           {errorMsg}
         </div>
       )}
 
       {/* Stage 5A: Privacy & Sharing Controls */}
-      <section className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4">
+      <section className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
           <div>
@@ -163,7 +166,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
             <div className="font-semibold text-[var(--text-primary)]">Care Team Link</div>
             <div className="text-[var(--text-secondary)]">
               {profile?.linked_doctor_name
-                ? `Linked to ${profile.linked_doctor_name}. Only clinical assessments, labs, and explicitly shared items are visible.`
+                ? `Linked to ${formatDoctorDisplayName(profile.linked_doctor_name)}. Only clinical assessments, labs, and explicitly shared items are visible.`
                 : 'No clinician linked yet.'}
             </div>
           </div>
@@ -196,7 +199,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
       </section>
 
       {/* Stage 5B: Configurable Health Reports */}
-      <section className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4">
+      <section className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -213,9 +216,9 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
             <button
               type="button"
               onClick={onOpenReport}
-              className="h-9 px-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--primary)] hover:bg-[var(--sage-fill)]"
+              className="mc-press min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--primary)] hover:bg-[var(--sage-fill)] transition-colors cursor-pointer"
             >
-              Preview Report
+              <span>Preview Report</span>
             </button>
           )}
         </div>
@@ -226,7 +229,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
             return (
               <label
                 key={sec.id}
-                className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2 text-xs font-medium ${
+                className={`min-h-[44px] p-3 rounded-xl border cursor-pointer flex items-center gap-2 text-xs font-medium ${
                   checked
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
                     : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
@@ -245,7 +248,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
       </section>
 
       {/* Stage 6A: Custom Navigation */}
-      <section className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4">
+      <section className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Navigation className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -254,7 +257,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
                 Custom Navigation
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Show or hide optional top navigation tabs. Overview and My MenoCare always stay visible.
+                Show or hide optional top navigation tabs. Dashboard and Settings always stay visible.
               </p>
             </div>
           </div>
@@ -265,20 +268,20 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
               onChangeExp(resetExp);
               handleSave(resetExp);
             }}
-            className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+            className="mc-press min-h-[40px] px-3 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--surface-hover)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Restore Default Navigation</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {OPTIONAL_NAV_TABS.map((tab) => {
             const isVisible = !(expSettings.hidden_tabs || []).includes(tab.id);
             return (
               <label
                 key={tab.id}
-                className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2 text-xs font-medium ${
+                className={`min-h-[44px] p-3 rounded-xl border cursor-pointer flex items-center gap-2 text-xs font-medium ${
                   isVisible
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
                     : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
@@ -289,7 +292,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
                   checked={isVisible}
                   onChange={() => toggleHiddenTab(tab.id)}
                 />
-                <span className="truncate">{tab.label}</span>
+                <span className="min-w-0 whitespace-normal leading-tight">{tab.label}</span>
               </label>
             );
           })}
@@ -297,7 +300,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
       </section>
 
       {/* Stage 6B: Personalised Learning Centre */}
-      <section className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] space-y-4">
+      <section className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-4">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
           <div>
@@ -331,10 +334,10 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
                     type="button"
                     onClick={() => toggleTopic(topic.id)}
                     aria-pressed={isPreferred}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                    className={`mc-press shrink-0 min-h-[40px] sm:min-h-[36px] px-3 py-1 rounded-lg text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                       isPreferred
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)]'
+                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
+                        : 'bg-[var(--card-bg)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {isPreferred ? 'Following' : 'Follow'}
@@ -346,7 +349,8 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
                 <button
                   type="button"
                   onClick={() => setExpandedTopic(isOpen ? null : topic.id)}
-                  className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1"
+                  aria-expanded={isOpen}
+                  className="min-h-[40px] sm:min-h-[36px] px-1 -mx-1 rounded-md text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>{isOpen ? 'Less' : 'Read more'}</span>
                   {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -367,7 +371,7 @@ export const PrivacyAndLearningPanel: React.FC<PrivacyAndLearningPanelProps> = (
           type="button"
           disabled={saving}
           onClick={() => handleSave()}
-          className="h-11 px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold disabled:opacity-50"
+          className="mc-press min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-2 transition-colors cursor-pointer"
         >
           {saving ? 'Saving...' : 'Save Privacy & Experience'}
         </button>

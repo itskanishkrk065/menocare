@@ -12,11 +12,11 @@ export interface PaletteDefinition {
 export const OFFICIAL_PALETTES: PaletteDefinition[] = [
   {
     id: 'sage',
-    name: 'Sage & Botanical',
-    description: 'Calm botanical greens with warm oat cream and charcoal.',
-    swatches: ['#4D6B53', '#75896B', '#A7B99A', '#FAF5ED', '#E5DED2', '#302B27'],
-    chartSeries: ['#4D6B53', '#75896B', '#5C8288', '#B88940', '#8A6F9E', '#B56B58'],
-    darkChartSeries: ['#86B38F', '#A3BC97', '#7BB0B6', '#DFB468', '#B69ED0', '#DE9482'],
+    name: 'Editorial Eucalyptus',
+    description: 'Deep botanical eucalyptus with warm alabaster and clay accents.',
+    swatches: ['#1E4D44', '#6C9B91', '#D4653F', '#F7F6F2', '#E2E6E3', '#1B2422'],
+    chartSeries: ['#1E4D44', '#D4653F', '#3D8277', '#C78D3B', '#786B9E', '#B56B58'],
+    darkChartSeries: ['#56C2AD', '#EC8663', '#7BB0B6', '#DFB468', '#B69ED0', '#DE9482'],
   },
   {
     id: 'blush',

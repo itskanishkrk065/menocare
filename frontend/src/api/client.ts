@@ -38,6 +38,35 @@ export function clearAuthToken() {
   localStorage.removeItem('menocare_user');
 }
 
+const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.';
+
+/**
+ * Central 401 handling for authenticated endpoints.
+ *
+ * - `/auth/login` and `/auth/register` are public: a 401 there is simply bad credentials.
+ * - Otherwise the stored session is cleared and `menocare:session-expired` is dispatched so the
+ *   shell can return to LoginPage.
+ * - A response made with an older token never signs out a session that has since been replaced.
+ *
+ * Returns `true` when the session this request relied on is no longer valid.
+ */
+function handleUnauthorizedResponse(endpoint: string, requestToken: string | null): boolean {
+  const isPublicAuthEndpoint =
+    endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/register');
+  if (isPublicAuthEndpoint || !requestToken) return false;
+
+  const currentToken = getAuthToken();
+  if (currentToken && currentToken !== requestToken) return false;
+
+  if (currentToken === requestToken) {
+    clearAuthToken();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('menocare:session-expired'));
+    }
+  }
+  return true;
+}
+
 async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -59,6 +88,8 @@ async function apiRequest<T>(
   });
 
   if (!response.ok) {
+    const sessionExpired =
+      response.status === 401 && handleUnauthorizedResponse(endpoint, token);
     const errorBody = await response.json().catch(() => ({}));
     const detail =
       typeof errorBody.detail === 'string'
@@ -66,10 +97,28 @@ async function apiRequest<T>(
         : Array.isArray(errorBody.detail)
         ? errorBody.detail.map((e: any) => e?.msg || JSON.stringify(e)).join('; ')
         : null;
-    throw new Error(detail || `Request failed with status ${response.status}`);
+    throw new Error(
+      sessionExpired
+        ? SESSION_EXPIRED_MESSAGE
+        : detail || `Request failed with status ${response.status}`
+    );
   }
 
   return response.json();
+}
+
+/**
+ * Saves partial adaptive-session answers plus the optional free-text note, letting the backend
+ * recalculate adaptive follow-ups. Omitting `additionalNotes` preserves any note already stored.
+ */
+function saveAdaptiveSessionDraft(sessionId: string, answers: any, additionalNotes?: string) {
+  return apiRequest<any>(`/adaptive/session/${sessionId}/draft`, {
+    method: 'POST',
+    body: JSON.stringify({
+      answers,
+      ...(additionalNotes !== undefined ? { additional_notes: additionalNotes } : {}),
+    }),
+  });
 }
 
 export const api = {
@@ -82,6 +131,7 @@ export const api = {
   getPatientProfile: () => apiRequest<any>('/patients/profile'),
   linkDoctor: (practice_code: string) =>
     apiRequest<any>('/patients/link-doctor', { method: 'POST', body: JSON.stringify({ practice_code }) }),
+  unlinkDoctor: () => apiRequest<any>('/patients/unlink-doctor', { method: 'DELETE' }),
   getPersonalisation: () => apiRequest<PersonalisationProfile>('/patients/personalisation'),
   updatePersonalisation: (data: PersonalisationUpdatePayload) =>
     apiRequest<PersonalisationProfile>('/patients/personalisation', {
@@ -336,9 +386,43 @@ export const api = {
   // Reports & PDF
   generateSummary: (days: number = 30, patientId?: string) =>
     apiRequest<any>(`/reports/generate?days=${days}${patientId ? `&patient_id=${patientId}` : ''}`, { method: 'POST' }),
-  downloadPdfUrl: (days: number = 30, patientId?: string) => {
+  downloadClinicalPdfBlob: async (days: number = 30, patientId?: string): Promise<void> => {
     const token = getAuthToken();
-    return `${API_BASE}/reports/download-pdf?days=${days}${patientId ? `&patient_id=${patientId}` : ''}&token=${token}`;
+    const qs = new URLSearchParams({ days: String(days) });
+    if (patientId) qs.set('patient_id', patientId);
+    const endpoint = `/reports/download-pdf?${qs.toString()}`;
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const sessionExpired =
+        response.status === 401 && handleUnauthorizedResponse(endpoint, token);
+      const errorBody = await response.json().catch(() => ({}));
+      const detail = typeof errorBody.detail === 'string' ? errorBody.detail : null;
+      throw new Error(
+        sessionExpired
+          ? SESSION_EXPIRED_MESSAGE
+          : detail || `Failed to download clinical report (${response.status})`
+      );
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = `MenoCare_Clinical_Report_${days}d.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  },
+  /** @deprecated Disabled insecure query-string ?token= helper. Use api.downloadClinicalPdfBlob instead. */
+  downloadPdfUrl: (_days: number = 30, _patientId?: string): string => {
+    console.warn(
+      '[MenoCare] api.downloadPdfUrl is deprecated and disabled. Use api.downloadClinicalPdfBlob instead.'
+    );
+    throw new Error(
+      'downloadPdfUrl is disabled because query-string auth tokens are not supported. Use api.downloadClinicalPdfBlob instead.'
+    );
   },
 
   // Medications & Adherence
@@ -348,6 +432,8 @@ export const api = {
     apiRequest<any>('/medications/', { method: 'POST', body: JSON.stringify(data) }),
   toggleMedication: (medicationId: string) =>
     apiRequest<any>(`/medications/${medicationId}/toggle`, { method: 'POST' }),
+  deleteMedication: (medicationId: string) =>
+    apiRequest<any>(`/medications/${medicationId}`, { method: 'DELETE' }),
   getAdherenceStats: (patientId?: string) =>
     apiRequest<any>(`/medications/adherence${patientId ? `?patient_id=${patientId}` : ''}`),
 
@@ -358,10 +444,10 @@ export const api = {
     apiRequest<any>('/messages/', { method: 'POST', body: JSON.stringify(data) }),
   getMessageThreads: () =>
     apiRequest<any[]>('/messages/threads'),
-  markMessagesRead: (patientId: string) =>
+  markMessagesRead: (patientId?: string) =>
     apiRequest<{ status: string; patient_id: string }>('/messages/read', {
       method: 'POST',
-      body: JSON.stringify({ patient_id: patientId }),
+      body: JSON.stringify(patientId ? { patient_id: patientId } : {}),
     }),
   updateMessageThread: (
     patientId: string,
@@ -371,9 +457,9 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  sendMessageWithAttachment: (patientId: string, messageText: string, file: File) => {
+  sendMessageWithAttachment: (patientId: string | null | undefined, messageText: string, file: File) => {
     const form = new FormData();
-    form.append('patient_id', patientId);
+    if (patientId) form.append('patient_id', patientId);
     form.append('message_text', messageText);
     form.append('file', file);
     return apiRequest<any>('/messages/upload', {
@@ -383,10 +469,14 @@ export const api = {
   },
   fetchMessageAttachmentBlob: async (attachmentId: string): Promise<string> => {
     const token = getAuthToken();
-    const res = await fetch(`${API_BASE}/messages/attachments/${attachmentId}`, {
+    const endpoint = `/messages/attachments/${attachmentId}`;
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    if (!res.ok) throw new Error('Failed to load attachment');
+    if (!res.ok) {
+      const sessionExpired = res.status === 401 && handleUnauthorizedResponse(endpoint, token);
+      throw new Error(sessionExpired ? SESSION_EXPIRED_MESSAGE : 'Failed to load attachment');
+    }
     const blob = await res.blob();
     return URL.createObjectURL(blob);
   },
@@ -398,14 +488,27 @@ export const api = {
   // Adaptive Assessments Engine
   getAdaptiveQuestionBank: () =>
     apiRequest<any>('/adaptive/questions/bank'),
-  getDailyAdaptiveSession: (targetDate?: string) =>
-    apiRequest<any>(`/adaptive/session/daily${targetDate ? `?target_date=${targetDate}` : ''}`),
-  saveSessionDraft: (sessionId: string, answers: any) =>
-    apiRequest<any>(`/adaptive/session/${sessionId}/draft`, { method: 'POST', body: JSON.stringify({ answers }) }),
-  completeAdaptiveSession: (sessionId: string, finalAnswers: any, timeToCompleteSeconds: number = 60) =>
+  /** Pass `getLocalTodayISO()` as `targetDate` so the session follows the device's calendar day. */
+  getDailyAdaptiveSession: (targetDate?: string) => {
+    const qs = targetDate ? `?target_date=${encodeURIComponent(targetDate)}` : '';
+    return apiRequest<any>(`/adaptive/session/daily${qs}`);
+  },
+  saveSessionDraft: saveAdaptiveSessionDraft,
+  /** Alias of `saveSessionDraft`. */
+  saveAdaptiveDraft: saveAdaptiveSessionDraft,
+  completeAdaptiveSession: (
+    sessionId: string,
+    finalAnswers: any,
+    timeToCompleteSeconds: number = 60,
+    additionalNotes?: string
+  ) =>
     apiRequest<any>(`/adaptive/session/${sessionId}/complete`, {
       method: 'POST',
-      body: JSON.stringify({ final_answers: finalAnswers, time_to_complete_seconds: timeToCompleteSeconds }),
+      body: JSON.stringify({
+        final_answers: finalAnswers,
+        time_to_complete_seconds: timeToCompleteSeconds,
+        ...(additionalNotes ? { additional_notes: additionalNotes } : {}),
+      }),
     }),
   getRotationStatus: () =>
     apiRequest<any>('/adaptive/rotation/status'),

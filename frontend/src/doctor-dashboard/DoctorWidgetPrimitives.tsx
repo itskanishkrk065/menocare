@@ -1,29 +1,80 @@
 import React from 'react';
 import { AlertCircle, ArrowRight } from 'lucide-react';
+import type { StudioCardFinish } from '../components/shared';
+
+export type DoctorWidgetFinish = StudioCardFinish;
+
+const VALID_FINISHES = new Set<DoctorWidgetFinish>([
+  'default',
+  'sage',
+  'sand',
+  'terracotta',
+  'eucalyptus',
+]);
+
+export function resolveWidgetFinish(
+  appearance?: Record<string, any> | null,
+  fallback: DoctorWidgetFinish = 'default'
+): DoctorWidgetFinish {
+  const raw = appearance?.finish;
+  if (typeof raw === 'string' && VALID_FINISHES.has(raw as DoctorWidgetFinish)) {
+    return raw as DoctorWidgetFinish;
+  }
+  return fallback;
+}
 
 interface DoctorWidgetSurfaceProps {
   children: React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
   interactive?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
+  finish?: DoctorWidgetFinish;
+  appearance?: Record<string, any> | null;
 }
 
 /**
- * Standardised MenoCare widget container using shared tonal surface,
- * consistent 18–22px geometry, hairline border, and restrained elevation.
+ * Standardised MenoCare Studio widget container using `.mc-studio-card`
+ * (rounded-[24px], whisper border, soft ambient depth, generous p-6 rhythm)
+ * with calibrated Light/Dark surface finishes.
  */
 export const DoctorWidgetSurface: React.FC<DoctorWidgetSurfaceProps> = ({
   children,
   className = '',
+  style,
   interactive = false,
   onClick,
   ariaLabel,
+  finish = 'default',
+  appearance,
 }) => {
-  const baseClasses = `bg-[var(--mc-surface)] rounded-[18px] border border-[var(--mc-border)] p-5 h-full flex flex-col justify-between gap-3.5 font-sans ${
+  const resolvedFinish = resolveWidgetFinish(appearance, finish);
+  const finishClass = resolvedFinish !== 'default' ? `mc-finish-${resolvedFinish}` : '';
+
+  const eucalyptusVars: React.CSSProperties | undefined =
+    resolvedFinish === 'eucalyptus'
+      ? ({
+          '--text-primary': 'var(--text-on-accent)',
+          '--text-secondary': 'color-mix(in srgb, var(--text-on-accent) 78%, transparent)',
+          '--text-muted': 'color-mix(in srgb, var(--text-on-accent) 68%, transparent)',
+          '--surface-secondary': 'color-mix(in srgb, var(--text-on-accent) 14%, transparent)',
+          '--surface-tint': 'color-mix(in srgb, var(--text-on-accent) 12%, transparent)',
+          '--surface-soft': 'color-mix(in srgb, var(--text-on-accent) 14%, transparent)',
+          '--mc-studio-border': 'color-mix(in srgb, var(--text-on-accent) 20%, transparent)',
+          '--border-hairline': 'color-mix(in srgb, var(--text-on-accent) 20%, transparent)',
+          '--border-subtle': 'color-mix(in srgb, var(--text-on-accent) 24%, transparent)',
+          '--card-border': 'color-mix(in srgb, var(--text-on-accent) 22%, transparent)',
+        } as React.CSSProperties)
+      : undefined;
+
+  const mergedStyle: React.CSSProperties | undefined =
+    eucalyptusVars || style ? { ...eucalyptusVars, ...style } : undefined;
+
+  const baseClasses = `mc-studio-card ${finishClass} rounded-[24px] p-6 h-full flex flex-col justify-between gap-4 font-sans ${
     interactive
-      ? 'w-full text-left hover:border-[var(--mc-eucalyptus)] motion-safe:transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mc-forest)]/40'
-      : ''
+      ? 'mc-studio-card-interactive group w-full text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]'
+      : 'hover:shadow-[var(--mc-studio-shadow-hover)]'
   } ${className}`;
 
   if (interactive && onClick) {
@@ -32,8 +83,8 @@ export const DoctorWidgetSurface: React.FC<DoctorWidgetSurfaceProps> = ({
         type="button"
         onClick={onClick}
         aria-label={ariaLabel}
+        style={mergedStyle}
         className={baseClasses}
-        style={{ boxShadow: 'var(--mc-shadow-card)' }}
       >
         {children}
       </button>
@@ -43,7 +94,7 @@ export const DoctorWidgetSurface: React.FC<DoctorWidgetSurfaceProps> = ({
   return (
     <div
       className={baseClasses}
-      style={{ boxShadow: 'var(--mc-shadow-card)' }}
+      style={mergedStyle}
       aria-label={ariaLabel}
     >
       {children}
@@ -61,8 +112,8 @@ interface DoctorWidgetHeaderProps {
 }
 
 /**
- * Predictable widget header: title + optional subtitle on the left,
- * optional contextual icon well or control on the right.
+ * Minimal Studio widget header: crisp 15px Figtree title, quiet optional
+ * subtitle only when non-empty, and subtle trailing icon or action slot.
  */
 export const DoctorWidgetHeader: React.FC<DoctorWidgetHeaderProps> = ({
   title,
@@ -72,19 +123,22 @@ export const DoctorWidgetHeader: React.FC<DoctorWidgetHeaderProps> = ({
   action,
   leadingDot,
 }) => {
+  const cleanSubtitle = subtitle?.trim();
   const iconToneClass =
     iconTone === 'alert'
       ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
       : iconTone === 'warning'
       ? 'bg-[var(--butter-fill)] text-[var(--butter-text)]'
       : iconTone === 'sage'
-      ? 'bg-[var(--mc-surface-sage)] text-[var(--mc-forest)]'
-      : 'bg-[var(--mc-surface-secondary)] text-[var(--mc-forest)]';
+      ? 'bg-[var(--accent-soft)] text-[var(--primary)]'
+      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)]';
 
   return (
-    <div className="flex items-start justify-between gap-3 w-full">
+    <div
+      className={`flex ${cleanSubtitle ? 'items-start' : 'items-center'} justify-between gap-3 w-full`}
+    >
       <div className="min-w-0">
-        <h3 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--mc-text)] flex items-center gap-1.5 leading-snug">
+        <h3 className="font-sans text-[15px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] flex items-center gap-2 leading-snug">
           {leadingDot && (
             <span
               className="w-2 h-2 rounded-full shrink-0"
@@ -94,9 +148,9 @@ export const DoctorWidgetHeader: React.FC<DoctorWidgetHeaderProps> = ({
           )}
           <span className="truncate">{title}</span>
         </h3>
-        {subtitle && (
-          <p className="text-[12px] text-[var(--mc-text-muted)] mt-0.5 leading-snug tabular-nums truncate">
-            {subtitle}
+        {cleanSubtitle && (
+          <p className="text-[12px] text-[var(--text-muted)] mt-0.5 leading-snug tabular-nums truncate">
+            {cleanSubtitle}
           </p>
         )}
       </div>
@@ -105,7 +159,7 @@ export const DoctorWidgetHeader: React.FC<DoctorWidgetHeaderProps> = ({
         <div className="shrink-0">{action}</div>
       ) : icon ? (
         <span
-          className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${iconToneClass}`}
+          className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${iconToneClass}`}
           aria-hidden="true"
         >
           {icon}
@@ -120,9 +174,9 @@ interface DoctorWidgetActionLinkProps {
 }
 
 export const DoctorWidgetActionLink: React.FC<DoctorWidgetActionLinkProps> = ({ label }) => (
-  <span className="text-[12px] font-semibold text-[var(--mc-forest)] inline-flex items-center gap-1 shrink-0">
+  <span className="text-[12px] font-medium text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors inline-flex items-center gap-1 shrink-0">
     <span>{label}</span>
-    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+    <ArrowRight className="w-3.5 h-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
   </span>
 );
 
@@ -139,21 +193,21 @@ export const DoctorWidgetState: React.FC<DoctorWidgetStateProps> = ({
 }) => {
   if (kind === 'loading') {
     return (
-      <div className="py-8 flex items-center justify-center text-[12px] text-[var(--mc-text-muted)] animate-pulse">
+      <div className="py-8 flex items-center justify-center text-[12px] text-[var(--text-muted)] animate-pulse">
         {message}
       </div>
     );
   }
   if (kind === 'error') {
     return (
-      <div className="py-6 px-4 rounded-[12px] bg-[var(--blush-fill)]/40 text-center space-y-2 text-[12px]">
+      <div className="py-6 px-4 rounded-xl bg-[var(--blush-fill)] border border-[var(--urgent-border)] text-center space-y-2 text-[12px]">
         <AlertCircle className="w-5 h-5 text-[var(--blush-text)] mx-auto" aria-hidden="true" />
         <p className="text-[var(--blush-text)] font-medium">{message}</p>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="px-3 py-1 rounded-[8px] bg-[var(--mc-surface)] text-[var(--mc-text)] font-semibold border border-[var(--mc-border)]"
+            className="px-3 py-1 rounded-lg bg-[var(--card-bg)] text-[var(--text-primary)] font-semibold border border-[var(--border-hairline)] hover:border-[var(--border-subtle)] transition-colors cursor-pointer"
           >
             Retry
           </button>
@@ -162,7 +216,7 @@ export const DoctorWidgetState: React.FC<DoctorWidgetStateProps> = ({
     );
   }
   return (
-    <div className="py-8 px-4 rounded-[12px] bg-[var(--mc-surface-secondary)]/60 flex items-center justify-center text-center text-[12px] text-[var(--mc-text-muted)]">
+    <div className="py-8 px-4 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] flex items-center justify-center text-center text-[12px] text-[var(--text-muted)]">
       {message}
     </div>
   );

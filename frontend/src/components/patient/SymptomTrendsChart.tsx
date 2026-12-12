@@ -14,6 +14,15 @@ import type {
   SymptomRankingItem,
   TimeSeriesPoint,
 } from '../../types/patientOverview';
+import {
+  SegmentedControl,
+  MENO_TOOLTIP_CONTENT_STYLE,
+  MENO_TOOLTIP_LABEL_STYLE,
+  MENO_TOOLTIP_ITEM_STYLE,
+  MENO_GRID_PROPS,
+  MENO_AXIS_TICK,
+} from '../shared';
+import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 
 export interface SymptomTrendsChartProps {
   overview?: PatientOverviewResponse;
@@ -42,11 +51,6 @@ const LEGACY_SYMPTOM_LIST = [
   { code: 'PS_AX', name: 'Anxiety & Tension' },
   { code: 'PH_FT', name: 'Fatigue & Low Energy' },
 ];
-
-function getLocalTodayISO(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 function formatShortDate(isoDate: string): string {
   const parts = isoDate.split('-');
@@ -152,7 +156,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
 
   if (!overview && (!chartsData || !chartsData.time_series_data)) {
     return (
-      <div className="bg-[var(--card-bg)] rounded-[22px] p-5 border border-[var(--card-border)] text-center text-xs text-[var(--text-secondary)]">
+      <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm text-center text-xs text-[var(--text-secondary)]">
         No symptom data recorded yet.
       </div>
     );
@@ -173,10 +177,10 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
   const windowOptions = overview ? [7, 30, 60, 90] : [30, 90, 180];
 
   return (
-    <div className="bg-[var(--card-bg)] rounded-[22px] p-5 sm:p-6 border border-[var(--card-border)] space-y-4 h-full" style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.05)' }}>
+    <div className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4 h-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+          <h3 className="font-sans text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             Individual Symptom Trajectory
           </h3>
           {shortInterpretation && (
@@ -185,20 +189,14 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
         </div>
 
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-[var(--surface-soft)] p-0.5 rounded-xl border border-[var(--card-border)] self-start">
-            {windowOptions.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => onWindowChange(d)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums ${
-                  days === d ? 'bg-[var(--primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<number>
+            options={windowOptions.map((d) => ({ value: d, label: `${d}d` }))}
+            value={days}
+            onChange={(d) => onWindowChange(d)}
+            ariaLabel="Symptom trajectory timeframe"
+            size="sm"
+            className="self-start"
+          />
         )}
       </div>
 
@@ -216,7 +214,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border motion-safe:transition-colors ${
                 isSelected
                   ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
-                  : 'bg-[var(--surface-soft)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
+                  : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
               }`}
             >
               {s.name}
@@ -228,7 +226,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       {/* Chart Canvas */}
       <div className="h-60 sm:h-64 w-full">
         {!hasEnoughPoints ? (
-          <div className="h-full flex flex-col items-center justify-center rounded-xl bg-[var(--surface-soft)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)] space-y-1">
+          <div className="h-full flex flex-col items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)] space-y-1">
             <span className="font-semibold text-[var(--text-primary)]">
               {recordedSeries.length === 0
                 ? `No observations recorded for ${activeItem?.name || 'this symptom'} in the last ${days} days.`
@@ -241,13 +239,13 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={recordedSeries} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+              <CartesianGrid {...MENO_GRID_PROPS} />
               <XAxis
                 dataKey="ts"
                 type="number"
                 scale="time"
                 domain={['dataMin', 'dataMax']}
-                tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
+                tick={MENO_AXIS_TICK}
                 tickLine={false}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
                 minTickGap={48}
@@ -256,7 +254,7 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               <YAxis
                 domain={[0, 4]}
                 ticks={SEVERITY_TICKS}
-                tick={{ fontSize: 11, fill: 'var(--chart-axis)' }}
+                tick={MENO_AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
                 width={74}
@@ -269,13 +267,9 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                   const lvl = SEVERITY_LABELS[Math.round(Number(value))];
                   return [`${value} / 4${lvl ? ` (${lvl})` : ''}`, name];
                 }}
-                contentStyle={{
-                  backgroundColor: 'var(--chart-tooltip-bg)',
-                  color: 'var(--chart-tooltip-text)',
-                  borderColor: 'var(--chart-grid)',
-                  borderRadius: '10px',
-                  fontSize: '11px',
-                }}
+                contentStyle={MENO_TOOLTIP_CONTENT_STYLE}
+                labelStyle={MENO_TOOLTIP_LABEL_STYLE}
+                itemStyle={MENO_TOOLTIP_ITEM_STYLE}
               />
               {activeItem?.prev_avg_intensity_across_assessed !== null &&
                 activeItem?.prev_avg_intensity_across_assessed !== undefined && (

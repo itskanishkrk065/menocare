@@ -7,13 +7,19 @@ export interface PageComponentItem {
   order: number;
   width_units: number;
   height_units?: number;
+  size?: 'S' | 'M' | 'L';
   size_preset?: 'S' | 'M' | 'L' | 'custom';
+  orientation?: 'horizontal' | 'vertical';
+  view?: 'chart' | 'summary';
+  x?: number;
+  y?: number;
   config: Record<string, any>;
 }
 
 export interface PageLayoutResponse {
   version: number;
   page_id: string;
+  layout_mode?: 'grid' | 'free';
   is_default: boolean;
   items: PageComponentItem[];
 }

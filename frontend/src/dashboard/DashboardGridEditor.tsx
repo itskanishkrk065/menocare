@@ -25,7 +25,7 @@ import {
   X,
   RotateCcw,
   Check,
-  Sparkles,
+  ClipboardCheck,
   Undo2,
   Redo2,
 } from 'lucide-react';
@@ -70,6 +70,7 @@ import {
   clampDimensions,
   getEffectiveWidthUnits,
   getResizeConstraint,
+  snapXPctToColumn,
   GRID_COLUMNS,
   HEIGHT_UNIT_PX,
   heightUnitsToPx,
@@ -137,7 +138,7 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
   };
 
   const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     opacity: isDragging ? 0.65 : 1,
     zIndex: isDragging || isResizing ? 30 : undefined,
@@ -226,35 +227,70 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
+  const draftRef = useRef<DashboardLayout>(draft);
+  // Single source of truth for undo/redo history reads. Handlers compute the next state from these
+  // refs *outside* of state-updater callbacks: React 18 StrictMode double-invokes updater functions,
+  // and nested setState calls inside an updater would enqueue duplicate history entries.
+  const undoStackRef = useRef<DashboardLayout[]>(undoStack);
+  const redoStackRef = useRef<DashboardLayout[]>(redoStack);
+
+  // Mirror committed state into the refs (kept in an effect so abandoned renders never leak ahead)
+  useEffect(() => {
+    undoStackRef.current = undoStack;
+    redoStackRef.current = redoStack;
+    draftRef.current = draft;
+  }, [undoStack, redoStack, draft]);
+
   const commitDraft = (updater: (prev: DashboardLayout) => DashboardLayout) => {
-    setDraft((prev) => {
-      const next = updater(prev);
-      if (next !== prev) {
-        setUndoStack((u) => [...u.slice(-19), prev]);
-        setRedoStack([]);
-      }
-      return next;
-    });
+    const prev = draftRef.current;
+    const next = updater(prev);
+    if (next === prev) return;
+    const nextPast = [...undoStackRef.current.slice(-19), prev];
+    undoStackRef.current = nextPast;
+    redoStackRef.current = [];
+    draftRef.current = next;
+    setDraft(next);
+    setUndoStack(nextPast);
+    setRedoStack([]);
   };
 
   const handleUndo = () => {
-    setUndoStack((u) => {
-      if (u.length === 0) return u;
-      const previous = u[u.length - 1];
-      setRedoStack((r) => [...r, draft]);
-      setDraft(previous);
-      return u.slice(0, -1);
-    });
+    const past = undoStackRef.current;
+    const future = redoStackRef.current;
+    const present = draftRef.current;
+    if (past.length === 0) return;
+
+    const previous = past[past.length - 1];
+    const nextPast = past.slice(0, -1);
+    const nextFuture = [...future, present];
+
+    // Advance the refs synchronously so two rapid undos in the same tick never replay the same step
+    undoStackRef.current = nextPast;
+    redoStackRef.current = nextFuture;
+    draftRef.current = previous;
+
+    setDraft(previous);
+    setUndoStack(nextPast);
+    setRedoStack(nextFuture);
   };
 
   const handleRedo = () => {
-    setRedoStack((r) => {
-      if (r.length === 0) return r;
-      const next = r[r.length - 1];
-      setUndoStack((u) => [...u, draft]);
-      setDraft(next);
-      return r.slice(0, -1);
-    });
+    const past = undoStackRef.current;
+    const future = redoStackRef.current;
+    const present = draftRef.current;
+    if (future.length === 0) return;
+
+    const nextLayout = future[future.length - 1];
+    const nextFuture = future.slice(0, -1);
+    const nextPast = [...past, present];
+
+    undoStackRef.current = nextPast;
+    redoStackRef.current = nextFuture;
+    draftRef.current = nextLayout;
+
+    setDraft(nextLayout);
+    setUndoStack(nextPast);
+    setRedoStack(nextFuture);
   };
 
   const hasUnsavedChanges =
@@ -297,18 +333,22 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     if (!editMode) {
       setSelectedItemId(null);
       setLiveResize(null);
+      setFreeDrag(null);
+      draftRef.current = layout;
+      setDraft(layout);
     }
-  }, [editMode]);
+  }, [editMode, layout]);
 
   useEffect(() => {
     anchorHeightsRef.current = {};
-  }, [layout]);
+  }, [layout, layoutMode, effectiveEditMode]);
 
-  // Measure card heights and canvas width accurately via functional state updater (no stale closure)
+  // Measure card heights and canvas/grid width accurately via functional state updater
   useEffect(() => {
     const updateMeasurements = () => {
-      if (canvasRef.current && canvasRef.current.offsetWidth > 0) {
-        const w = Math.round(canvasRef.current.getBoundingClientRect().width);
+      const containerEl = canvasRef.current || gridRef.current;
+      if (containerEl && containerEl.offsetWidth > 0) {
+        const w = Math.round(containerEl.getBoundingClientRect().width);
         setCanvasWidthPx((prev) => (prev === w ? prev : w));
       }
       setMeasuredHeights((prev) => {
@@ -336,49 +376,70 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(updateMeasurements);
     if (canvasRef.current) ro.observe(canvasRef.current);
+    if (gridRef.current) ro.observe(gridRef.current);
     Object.values(cardRefs.current).forEach((el) => {
       if (el) ro.observe(el);
     });
     return () => ro.disconnect();
   }, [activeLayout.items, layoutMode, effectiveEditMode, ctx.isOverviewLoading]);
 
-  const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 220;
+  const getCardHeight = (id: string) => measuredHeights[id] || cardRefs.current[id]?.offsetHeight || 200;
 
-  // Dynamic delta-based reflow: expands downward on expand, reclaims space upward on collapse, zero drift
+  // Dynamic delta-based reflow: live pinned reflow during drag/resize, zero overlap, zero edit-mode drift
   const resolvedFreePositions = useMemo(() => {
     if (layoutMode !== 'free') return {} as Record<string, { x: number; y: number }>;
-    const liveOverrides = liveResize
-      ? {
-          [liveResize.id]: {
-            leftPct: liveResize.leftPct,
-            topPx: liveResize.topPx,
-            widthPct: liveResize.widthPct,
-            heightPx: liveResize.heightPx,
-          },
-        }
-      : undefined;
+    const liveOverrides: Record<
+      string,
+      { leftPct?: number; topPx?: number; widthPct?: number; heightPx?: number }
+    > = {};
+    if (liveResize) {
+      liveOverrides[liveResize.id] = {
+        leftPct: liveResize.leftPct,
+        topPx: liveResize.topPx,
+        widthPct: liveResize.widthPct,
+        heightPx: liveResize.heightPx,
+      };
+    } else if (freeDrag) {
+      liveOverrides[freeDrag.id] = {
+        leftPct: freeDrag.x,
+        topPx: freeDrag.y,
+      };
+    }
     return resolveFreeReflow({
       items: activeLayout.items.slice(fixedTopCount),
       measuredHeights,
       anchorHeights: anchorHeightsRef.current,
       containerWidthPx: canvasWidthPx,
       gapPx: 12,
-      pinnedId: liveResize?.id,
-      liveOverrides,
+      pinnedId: liveResize?.id || freeDrag?.id,
+      skipAnchorShift: effectiveEditMode,
+      liveOverrides: Object.keys(liveOverrides).length > 0 ? liveOverrides : undefined,
     });
-  }, [activeLayout.items, layoutMode, measuredHeights, canvasWidthPx, liveResize]);
+  }, [activeLayout.items, fixedTopCount, layoutMode, measuredHeights, canvasWidthPx, liveResize, freeDrag, effectiveEditMode]);
+
+  const getEffectiveFreePos = (item: DashboardLayoutItem): { x: number; y: number } => {
+    const resolved = resolvedFreePositions[item.instance_id];
+    if (resolved) return resolved;
+    return {
+      x: typeof item.x === 'number' ? item.x : 0,
+      y: typeof item.y === 'number' ? item.y : 0,
+    };
+  };
 
   const getOtherRects = (items: DashboardLayoutItem[], excludeId: string): CanvasRect[] => {
     return items
       .slice(fixedTopCount)
       .filter((it) => it.instance_id !== excludeId)
-      .map((it) => ({
-        id: it.instance_id,
-        leftPct: typeof it.x === 'number' ? it.x : 0,
-        widthPct: getItemWidthPct(it),
-        topPx: typeof it.y === 'number' ? it.y : 0,
-        heightPx: getCardHeight(it.instance_id),
-      }));
+      .map((it) => {
+        const pos = getEffectiveFreePos(it);
+        return {
+          id: it.instance_id,
+          leftPct: pos.x,
+          widthPct: getItemWidthPct(it),
+          topPx: pos.y,
+          heightPx: getCardHeight(it.instance_id),
+        };
+      });
   };
 
   const handleResizeStart = (
@@ -411,8 +472,9 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         : typeof item.height_units === 'number'
           ? heightUnitsToPx(item.height_units)
           : getCardHeight(item.instance_id);
-    const origLeftPct = typeof item.x === 'number' ? item.x : 0;
-    const origTopPx = typeof item.y === 'number' ? item.y : 0;
+    const effectivePos = getEffectiveFreePos(item);
+    const origLeftPct = effectivePos.x;
+    const origTopPx = effectivePos.y;
 
     const targetEl = e.currentTarget as HTMLElement | null;
     if (targetEl?.setPointerCapture) {
@@ -573,7 +635,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           return {
             ...prev,
             items: updatedItems.map((it, idx) =>
-              idx >= 2 && reflowed[it.instance_id]
+              idx >= fixedTopCount && reflowed[it.instance_id]
                 ? { ...it, x: reflowed[it.instance_id].x, y: reflowed[it.instance_id].y }
                 : it
             ),
@@ -652,7 +714,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         return {
           ...prev,
           items: updatedItems.map((it, idx) =>
-            idx >= 2 && reflowed[it.instance_id]
+            idx >= fixedTopCount && reflowed[it.instance_id]
               ? { ...it, x: reflowed[it.instance_id].x, y: reflowed[it.instance_id].y }
               : it
           ),
@@ -677,24 +739,29 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
   const handleSetLayoutMode = (nextMode: 'grid' | 'free') => {
     if (nextMode === layoutMode) return;
+    anchorHeightsRef.current = {};
     if (nextMode === 'free') {
       const currentHeights: Record<string, number> = {};
       draft.items.forEach((it) => {
         currentHeights[it.instance_id] = getCardHeight(it.instance_id);
       });
+      const ordered = enforceProtectedOrder(draft.items);
+      const measuredW =
+        canvasRef.current?.offsetWidth || gridRef.current?.offsetWidth || canvasWidthPx;
       const initialized = initializeFreePositions(
-        enforceProtectedOrder(draft.items),
+        ordered,
         currentHeights,
-        canvasRef.current?.offsetWidth || canvasWidthPx,
-        16
+        measuredW,
+        12,
+        fixedTopCount
       );
-      setDraft((prev) => ({
+      commitDraft((prev) => ({
         ...prev,
         layout_mode: 'free',
         items: initialized,
       }));
     } else {
-      setDraft((prev) => ({
+      commitDraft((prev) => ({
         ...prev,
         layout_mode: 'grid',
       }));
@@ -704,59 +771,147 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const handleFreePointerDown = (e: React.PointerEvent, item: DashboardLayoutItem) => {
     if (!effectiveEditMode || layoutMode !== 'free' || liveResize) return;
     if (e.button !== 0) return;
-    const containerW = canvasRef.current?.offsetWidth || canvasWidthPx || 1120;
+    // Do not hijack clicks on interactive buttons/inputs/resize handles inside the card
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea, [data-resize-handle="true"]')) {
+      return;
+    }
+
+    const canvasEl = canvasRef.current;
+    if (!canvasEl) return;
+    const containerW = Math.max(canvasEl.getBoundingClientRect().width || canvasWidthPx || 1120, 320);
     const startClientX = e.clientX;
     const startClientY = e.clientY;
-    const origX = typeof item.x === 'number' ? item.x : 0;
-    const origY = typeof item.y === 'number' ? item.y : 0;
+    const { x: origX, y: origY } = getEffectiveFreePos(item);
     const widthPct = getItemWidthPct(item);
     const heightPx = getCardHeight(item.instance_id);
-    const others = getOtherRects(draft.items, item.instance_id);
     const maxX = Math.max(0, 100 - widthPct);
 
+    // Grab offset relative to canvas top-left so scrolling while dragging keeps widget glued to cursor
+    const startCanvasRect = canvasEl.getBoundingClientRect();
+    const grabOffsetXPx = startClientX - startCanvasRect.left - (origX / 100) * containerW;
+    const grabOffsetYPx = startClientY - startCanvasRect.top - origY;
+
+    const others = getOtherRects(draft.items, item.instance_id);
+    let hasMoved = false;
+    let dragRaf: number | null = null;
+    let latestPos = { x: origX, y: origY, hasOverlap: false };
+
     const computeCandidate = (clientX: number, clientY: number) => {
-      const dxPct = ((clientX - startClientX) / Math.max(containerW, 320)) * 100;
-      const dyPx = clientY - startClientY;
-      const candX = Math.max(0, Math.min(maxX, origX + dxPct));
-      const candY = Math.max(0, origY + dyPx);
+      const liveRect = canvasEl.getBoundingClientRect();
+      const liveW = Math.max(liveRect.width || containerW, 320);
+      const rawLeftPx = clientX - liveRect.left - grabOffsetXPx;
+      const rawTopPx = clientY - liveRect.top - grabOffsetYPx;
+      const rawXPct = Math.max(0, Math.min(maxX, (rawLeftPx / liveW) * 100));
+      const rawYPx = Math.max(0, rawTopPx);
+
+      const candX = snapToGrid ? snapXPctToColumn(rawXPct, maxX) : Number(rawXPct.toFixed(2));
+      const candY = snapToGrid ? Math.max(0, Math.round(rawYPx / 12) * 12) : Math.round(rawYPx);
+
       const overlap = hasAnyOverlap(
         { id: item.instance_id, leftPct: candX, widthPct, topPx: candY, heightPx },
         others,
-        containerW,
+        liveW,
         12
       );
-      return { candX, candY, overlap };
+      return { candX, candY, overlap, liveW };
+    };
+
+    const cleanup = () => {
+      if (dragRaf !== null) {
+        cancelAnimationFrame(dragRaf);
+        dragRaf = null;
+      }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+
+    const onCancel = () => {
+      cleanup();
+      setFreeDrag(null);
+    };
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        onCancel();
+      }
     };
 
     const onMove = (ev: PointerEvent) => {
+      const movedDist = Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY);
+      if (!hasMoved && movedDist < 5) return;
+      if (!hasMoved) {
+        hasMoved = true;
+        setSelectedItemId(item.instance_id);
+      }
+      ev.preventDefault();
       const { candX, candY, overlap } = computeCandidate(ev.clientX, ev.clientY);
-      setFreeDrag({ id: item.instance_id, x: candX, y: candY, hasOverlap: overlap });
+      latestPos = { x: candX, y: candY, hasOverlap: overlap };
+      if (dragRaf === null) {
+        dragRaf = requestAnimationFrame(() => {
+          dragRaf = null;
+          setFreeDrag({
+            id: item.instance_id,
+            x: latestPos.x,
+            y: latestPos.y,
+            hasOverlap: latestPos.hasOverlap,
+          });
+        });
+      }
     };
 
     const onUp = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      const { candX, candY } = computeCandidate(ev.clientX, ev.clientY);
-      const resolved = resolveNonOverlappingPosition({
-        candidateXPct: candX,
-        candidateYPx: candY,
-        widthPct,
-        heightPx,
-        others,
-        containerWidthPx: containerW,
+      cleanup();
+      if (!hasMoved) {
+        setFreeDrag(null);
+        return;
+      }
+      const { candX, candY, liveW } = computeCandidate(ev.clientX, ev.clientY);
+      // Pin dropped widget where the user placed it and smoothly reflow colliding neighbours downward
+      const freeSlice = draft.items.slice(fixedTopCount).map((it) => {
+        if (it.instance_id === item.instance_id) {
+          return { ...it, x: candX, y: candY };
+        }
+        const eff = getEffectiveFreePos(it);
+        return { ...it, x: eff.x, y: eff.y };
+      });
+      const reflowed = resolveFreeReflow({
+        items: freeSlice,
+        measuredHeights,
+        anchorHeights: measuredHeights,
+        containerWidthPx: liveW,
         gapPx: 12,
+        pinnedId: item.instance_id,
+        skipAnchorShift: true,
+        liveOverrides: {
+          [item.instance_id]: { leftPct: candX, topPx: candY },
+        },
       });
       setFreeDrag(null);
-      setDraft((prev) => ({
+      anchorHeightsRef.current = { ...measuredHeights };
+      commitDraft((prev) => ({
         ...prev,
-        items: prev.items.map((it) =>
-          it.instance_id === item.instance_id ? { ...it, x: resolved.x, y: resolved.y } : it
-        ),
+        items: prev.items.map((it, idx) => {
+          if (idx < fixedTopCount) return it;
+          const nextPos = reflowed[it.instance_id];
+          if (!nextPos) return it;
+          return {
+            ...it,
+            x: Number(nextPos.x.toFixed(2)),
+            y: Math.round(nextPos.y),
+          };
+        }),
       }));
     };
 
-    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    window.addEventListener('keydown', onKeyDown);
   };
 
   const sensors = useSensors(
@@ -765,6 +920,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   );
 
   const enforceProtectedOrder = (items: DashboardLayoutItem[]): DashboardLayoutItem[] => {
+    if (fixedTopCount <= 0) return items;
     const greeting = items.find((i) => i.component_id === 'greeting_today');
     const status = items.find((i) => i.component_id === 'current_health_status');
     const rest = items.filter(
@@ -780,26 +936,30 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    setDraft((prev) => {
+    commitDraft((prev) => {
       const oldIdx = prev.items.findIndex((i) => i.instance_id === active.id);
       const newIdx = prev.items.findIndex((i) => i.instance_id === over.id);
-      if (oldIdx < 2 || newIdx < 2) return prev; // keep greeting & current status protected at 0 and 1
+      if (oldIdx < fixedTopCount || newIdx < fixedTopCount) return prev;
       const moved = arrayMove(prev.items, oldIdx, newIdx);
       return { ...prev, items: enforceProtectedOrder(moved) };
     });
   };
 
   const handleMove = (idx: number, delta: -1 | 1) => {
-    setDraft((prev) => {
+    commitDraft((prev) => {
       const target = idx + delta;
-      if (idx < 2 || target < 2 || target >= prev.items.length) return prev;
+      if (idx < fixedTopCount || target < fixedTopCount || target >= prev.items.length) return prev;
       const moved = arrayMove(prev.items, idx, target);
       return { ...prev, items: enforceProtectedOrder(moved) };
     });
   };
 
   const handleStartEdit = () => {
-    setDraft(JSON.parse(JSON.stringify(layout)));
+    const cloned = JSON.parse(JSON.stringify(layout)) as DashboardLayout;
+    draftRef.current = cloned;
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    setDraft(cloned);
     setUndoStack([]);
     setRedoStack([]);
     setDraftPreset(experienceSettings.active_preset || 'complete');
@@ -810,6 +970,9 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
   };
 
   const handleCancel = () => {
+    draftRef.current = layout;
+    undoStackRef.current = [];
+    redoStackRef.current = [];
     setDraft(layout);
     setUndoStack([]);
     setRedoStack([]);
@@ -824,8 +987,29 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     setSaving(true);
     setErrorMsg(null);
     try {
-      const normalized = { ...draft, items: enforceProtectedOrder(draft.items) };
+      const orderedItems = enforceProtectedOrder(draft.items);
+      // Materialize currently rendered free-canvas positions so what the user sees is saved 1:1
+      const bakedItems =
+        draft.layout_mode === 'free'
+          ? orderedItems.map((it, idx) => {
+              if (idx < fixedTopCount) return it;
+              const pos = resolvedFreePositions[it.instance_id];
+              if (!pos) return it;
+              return {
+                ...it,
+                x: Number(pos.x.toFixed(2)),
+                y: Math.round(pos.y),
+              };
+            })
+          : orderedItems;
+
+      const normalized: DashboardLayout = {
+        ...draft,
+        layout_mode: draft.layout_mode === 'free' ? 'free' : 'grid',
+        items: bakedItems,
+      };
       await onSaveLayout(normalized);
+      anchorHeightsRef.current = {};
       if (onUpdateExperienceSettings) {
         await onUpdateExperienceSettings({
           ...experienceSettings,
@@ -833,6 +1017,10 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
           visibility_rules: draftVisibility,
         });
       }
+      draftRef.current = normalized;
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      setDraft(normalized);
       setUndoStack([]);
       setRedoStack([]);
       setEditMode(false);
@@ -851,7 +1039,12 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
     setErrorMsg(null);
     try {
       const reset = await onResetLayout();
+      draftRef.current = reset;
+      undoStackRef.current = [];
+      redoStackRef.current = [];
       setDraft(reset);
+      setUndoStack([]);
+      setRedoStack([]);
       setConfirmResetOpen(false);
       setEditMode(false);
       setPreviewMode(false);
@@ -875,7 +1068,8 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       view: entry.defaultView,
       config: { ...entry.defaultConfig },
     };
-    setDraft((prev) => {
+    // Routed through commitDraft so adding a widget is recorded in undo history
+    commitDraft((prev) => {
       let nextItem = baseItem;
       if (prev.layout_mode === 'free') {
         const others = getOtherRects(prev.items, instanceId);
@@ -935,7 +1129,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             <button
               type="button"
               onClick={handleStartEdit}
-              className="h-9 px-3.5 rounded-[11px] bg-[var(--mc-surface)] border border-[var(--mc-border)] text-[12px] font-semibold text-[var(--mc-text)] hover:bg-[var(--mc-surface-secondary)] inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 rounded-[11px] bg-[var(--mc-surface)] border border-[var(--mc-border)] text-[12px] font-semibold text-[var(--mc-text)] hover:bg-[var(--mc-surface-secondary)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               style={{ boxShadow: 'var(--mc-shadow-card)' }}
             >
               <LayoutGrid className="w-3.5 h-3.5 text-[var(--mc-forest)]" aria-hidden="true" />
@@ -943,7 +1137,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             </button>
           </div>
         ) : (
-          <div className="w-full rounded-2xl p-3 bg-[var(--sage-fill)] border border-[var(--primary)]/50 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <div className="w-full rounded-2xl p-3 bg-[var(--sage-fill)] border border-[var(--accent-border)] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[var(--text-primary)]">
@@ -981,7 +1175,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   onClick={() => setIsPresetOpen(true)}
                   className="min-h-[38px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <ClipboardCheck className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
                   <span>Presets</span>
                 </button>
               )}
@@ -991,7 +1185,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   disabled={undoStack.length === 0}
                   onClick={handleUndo}
                   aria-label="Undo layout change"
-                  className="min-h-[34px] px-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1"
+                  className="min-h-[36px] min-w-[36px] px-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -1000,7 +1194,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   disabled={redoStack.length === 0}
                   onClick={handleRedo}
                   aria-label="Redo layout change"
-                  className="min-h-[34px] px-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1"
+                  className="min-h-[36px] min-w-[36px] px-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -1015,7 +1209,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   onClick={() => handleSetLayoutMode('grid')}
                   aria-pressed={layoutMode === 'grid'}
                   className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${layoutMode === 'grid'
-                    ? 'bg-[var(--primary)] text-white'
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
@@ -1027,7 +1221,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   onClick={() => handleSetLayoutMode('free')}
                   aria-pressed={layoutMode === 'free'}
                   className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${layoutMode === 'free'
-                    ? 'bg-[var(--primary)] text-white'
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                 >
@@ -1075,7 +1269,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -1118,6 +1312,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
       {layoutMode === 'free' ? (
         <div className="space-y-4">
           {/* Protected Top Cards (always full width at top) */}
+          {fixedTopCount > 0 && (
           <div className="space-y-4">
             {activeLayout.items.slice(0, fixedTopCount).map((item) => {
               const entry = activeRegistry[item.component_id];
@@ -1130,10 +1325,13 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                     editMode={effectiveEditMode}
                     isFirstFixed
                     onChangeSize={(sz) => {
-                      setDraft((prev) => ({
+                      const nextW = presetToWidthUnits(sz, item.orientation);
+                      commitDraft((prev) => ({
                         ...prev,
                         items: prev.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
+                          it.instance_id === item.instance_id
+                            ? { ...it, size: sz, size_preset: sz, width_units: nextW }
+                            : it
                         ),
                       }));
                     }}
@@ -1146,6 +1344,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               );
             })}
           </div>
+          )}
 
           {/* Mobile fallback stack (< 768px) */}
           <div className="space-y-4 md:hidden">
@@ -1159,16 +1358,19 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                     item={item}
                     editMode={effectiveEditMode}
                     onChangeSize={(sz) => {
-                      setDraft((prev) => ({
+                      // Mobile fallback stack: commit through draft history so size changes are undoable
+                      commitDraft((prev) => ({
                         ...prev,
                         items: prev.items.map((it) =>
-                          it.instance_id === item.instance_id ? { ...it, size: sz } : it
+                          it.instance_id === item.instance_id
+                            ? { ...it, size: sz, size_preset: sz, width_units: presetToWidthUnits(sz, it.orientation) }
+                            : it
                         ),
                       }));
                     }}
                     onRemove={() => {
                       if (entry.required) return;
-                      setDraft((prev) => ({
+                      commitDraft((prev) => ({
                         ...prev,
                         items: prev.items.filter((it) => it.instance_id !== item.instance_id),
                       }));
@@ -1262,18 +1464,15 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         minHeight: liveMinHeightPx ? `${liveMinHeightPx}px` : undefined,
                         zIndex: isDraggingThis || isResizingThis ? 40 : 10,
                       }}
-                      className={`absolute select-none ${isDraggingThis || Boolean(liveResize)
-                        ? 'transition-none'
-                        : 'transition-[left,top,width] duration-150 ease-out'
-                        } ${isDraggingThis ? 'opacity-95' : ''} ${
-                          isDraggingThis && freeDrag?.hasOverlap
-                            ? 'ring-2 ring-amber-500 rounded-2xl'
-                            : ''
-                        }`}
+                      className={`absolute select-none ${effectiveEditMode ? 'touch-none cursor-grab active:cursor-grabbing' : ''} ${
+                        isDraggingThis || Boolean(liveResize)
+                          ? 'transition-none'
+                          : 'transition-[left,top,width] duration-150 ease-out'
+                      } ${isDraggingThis ? 'opacity-95 shadow-warm-lg ring-2 ring-[var(--ring-soft)] rounded-2xl' : ''}`}
                     >
-                      {isDraggingThis && freeDrag?.hasOverlap && (
-                        <div className="absolute -top-7 left-2 z-50 px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-semibold shadow">
-                          Will adjust to avoid overlap
+                      {isDraggingThis && (
+                        <div className="absolute -top-7 left-2 z-50 px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] text-[11px] font-semibold shadow-warm-sm">
+                          {freeDrag?.hasOverlap ? 'Neighbours shifting to make space' : 'Drop to place here'}
                         </div>
                       )}
                       <ComponentWrapper
@@ -1290,60 +1489,79 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                         onChangeSize={(sz) => {
                           const newWidthUnits = presetToWidthUnits(sz, item.orientation);
                           const newWidthPct = widthUnitsToPct(newWidthUnits);
-                          const others = getOtherRects(draft.items, item.instance_id);
-                          const resolved = resolveNonOverlappingPosition({
-                            candidateXPct: typeof item.x === 'number' ? item.x : 0,
-                            candidateYPx: typeof item.y === 'number' ? item.y : 0,
-                            widthPct: newWidthPct,
-                            heightPx: getCardHeight(item.instance_id),
-                            others,
+                          const curPos = getEffectiveFreePos(item);
+                          const clampedX = Number(Math.max(0, Math.min(100 - newWidthPct, curPos.x)).toFixed(2));
+                          const freeSlice = draft.items.slice(fixedTopCount).map((it) => {
+                            const eff = getEffectiveFreePos(it);
+                            if (it.instance_id === item.instance_id) {
+                              return { ...it, size: sz, width_units: newWidthUnits, size_preset: sz, x: clampedX, y: curPos.y };
+                            }
+                            return { ...it, x: eff.x, y: eff.y };
+                          });
+                          const reflowed = resolveFreeReflow({
+                            items: freeSlice,
+                            measuredHeights,
+                            anchorHeights: measuredHeights,
                             containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
                             gapPx: 12,
+                            pinnedId: item.instance_id,
+                            skipAnchorShift: true,
+                            liveOverrides: {
+                              [item.instance_id]: { leftPct: clampedX, topPx: curPos.y, widthPct: newWidthPct },
+                            },
                           });
                           commitDraft((prev) => ({
                             ...prev,
-                            items: prev.items.map((it) =>
-                              it.instance_id === item.instance_id
-                                ? {
-                                    ...it,
-                                    size: sz,
-                                    width_units: newWidthUnits,
-                                    height_units: it.height_units,
-                                    size_preset: sz,
-                                    x: resolved.x,
-                                    y: resolved.y,
-                                  }
-                                : it
-                            ),
+                            items: prev.items.map((it, idx) => {
+                              if (idx < fixedTopCount) return it;
+                              const nextPos = reflowed[it.instance_id];
+                              const base =
+                                it.instance_id === item.instance_id
+                                  ? { ...it, size: sz, width_units: newWidthUnits, size_preset: sz }
+                                  : it;
+                              return nextPos
+                                ? { ...base, x: Number(nextPos.x.toFixed(2)), y: Math.round(nextPos.y) }
+                                : base;
+                            }),
                           }));
                         }}
                         onChangeOrientation={(ori) => {
                           const newWidthUnits = presetToWidthUnits(item.size, ori);
                           const newWidthPct = widthUnitsToPct(newWidthUnits);
-                          const others = getOtherRects(draft.items, item.instance_id);
-                          const resolved = resolveNonOverlappingPosition({
-                            candidateXPct: typeof item.x === 'number' ? item.x : 0,
-                            candidateYPx: typeof item.y === 'number' ? item.y : 0,
-                            widthPct: newWidthPct,
-                            heightPx: getCardHeight(item.instance_id),
-                            others,
+                          const curPos = getEffectiveFreePos(item);
+                          const clampedX = Number(Math.max(0, Math.min(100 - newWidthPct, curPos.x)).toFixed(2));
+                          const freeSlice = draft.items.slice(fixedTopCount).map((it) => {
+                            const eff = getEffectiveFreePos(it);
+                            if (it.instance_id === item.instance_id) {
+                              return { ...it, orientation: ori, width_units: newWidthUnits, size_preset: it.size, x: clampedX, y: curPos.y };
+                            }
+                            return { ...it, x: eff.x, y: eff.y };
+                          });
+                          const reflowed = resolveFreeReflow({
+                            items: freeSlice,
+                            measuredHeights,
+                            anchorHeights: measuredHeights,
                             containerWidthPx: canvasRef.current?.offsetWidth || canvasWidthPx,
                             gapPx: 12,
+                            pinnedId: item.instance_id,
+                            skipAnchorShift: true,
+                            liveOverrides: {
+                              [item.instance_id]: { leftPct: clampedX, topPx: curPos.y, widthPct: newWidthPct },
+                            },
                           });
                           commitDraft((prev) => ({
                             ...prev,
-                            items: prev.items.map((it) =>
-                              it.instance_id === item.instance_id
-                                ? {
-                                    ...it,
-                                    orientation: ori,
-                                    width_units: newWidthUnits,
-                                    size_preset: it.size,
-                                    x: resolved.x,
-                                    y: resolved.y,
-                                  }
-                                : it
-                            ),
+                            items: prev.items.map((it, idx) => {
+                              if (idx < fixedTopCount) return it;
+                              const nextPos = reflowed[it.instance_id];
+                              const base =
+                                it.instance_id === item.instance_id
+                                  ? { ...it, orientation: ori, width_units: newWidthUnits, size_preset: it.size }
+                                  : it;
+                              return nextPos
+                                ? { ...base, x: Number(nextPos.x.toFixed(2)), y: Math.round(nextPos.y) }
+                                : base;
+                            }),
                           }));
                         }}
                         onRemove={() => {
@@ -1376,12 +1594,14 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
             strategy={rectSortingStrategy}
           >
             <div ref={gridRef} className="grid grid-cols-12 grid-flow-dense gap-4 items-start">
-              {activeLayout.items.map((item) => {
+              {activeLayout.items.map((item, itemIdx) => {
                 const entry = activeRegistry[item.component_id];
                 if (!entry) return null;
                 const isProtectedTop =
-                  item.component_id === 'greeting_today' ||
-                  item.component_id === 'current_health_status';
+                  fixedTopCount > 0 &&
+                  (itemIdx < fixedTopCount ||
+                    item.component_id === 'greeting_today' ||
+                    item.component_id === 'current_health_status');
                 const entryReq = Boolean(entry.required);
                 const visRule = (editMode ? draftVisibility : experienceSettings.visibility_rules)?.[item.instance_id];
                 const visCheck = isComponentVisibleForRule(item, visRule, ctx, isProtectedTop || entryReq);
@@ -1520,17 +1740,25 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         onSave={(instanceId, vw, cfg, visRule, ori, sz) => {
           commitDraft((prev) => ({
             ...prev,
-            items: prev.items.map((it) =>
-              it.instance_id === instanceId
-                ? {
-                    ...it,
-                    view: vw,
-                    config: cfg,
-                    ...(ori ? { orientation: ori } : {}),
-                    ...(sz ? { size: sz } : {}),
-                  }
-                : it
-            ),
+            items: prev.items.map((it) => {
+              if (it.instance_id !== instanceId) return it;
+              const nextOri = ori || it.orientation || 'horizontal';
+              const nextSize = sz || it.size;
+              const sizeOrOriChanged = Boolean(sz && sz !== it.size) || Boolean(ori && ori !== it.orientation);
+              return {
+                ...it,
+                view: vw,
+                config: cfg,
+                orientation: nextOri,
+                size: nextSize,
+                ...(sizeOrOriChanged
+                  ? {
+                      width_units: presetToWidthUnits(nextSize, nextOri),
+                      size_preset: nextSize,
+                    }
+                  : {}),
+              };
+            }),
           }));
           if (visRule) {
             setDraftVisibility((prev) => ({ ...prev, [instanceId]: visRule }));
@@ -1553,12 +1781,12 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
 
       {confirmResetOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl">
-            <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
+          <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-warm-xl">
+            <h3 className="font-sans text-[16px] font-semibold text-[var(--text-primary)]">
               {DASHBOARD_STRINGS.editor.restoreDefault}
             </h3>
             <p className="text-sm text-[var(--text-secondary)]">
@@ -1568,14 +1796,14 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmResetOpen(false)}
-                className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold"
+                className="h-10 px-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReset}
-                className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold"
+                className="h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors"
               >
                 Restore Default
               </button>

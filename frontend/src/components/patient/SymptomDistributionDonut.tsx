@@ -2,6 +2,11 @@ import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import type { DistributionGroupItem } from '../../types/patientOverview';
 import { OVERVIEW_COLORS, SYMPTOM_GROUP_COLORS } from '../../theme/overviewTokens';
+import {
+  MENO_TOOLTIP_CONTENT_STYLE,
+  MENO_TOOLTIP_LABEL_STYLE,
+  MENO_TOOLTIP_ITEM_STYLE,
+} from '../shared';
 
 interface SymptomDistributionDonutProps {
   distribution: DistributionGroupItem[];
@@ -28,12 +33,9 @@ export const SymptomDistributionDonut: React.FC<SymptomDistributionDonutProps> =
   const topGroup = nonZero.length > 0 ? nonZero[0] : null;
 
   return (
-    <div
-      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] flex flex-col justify-between h-full space-y-3"
-      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
-    >
+    <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between h-full space-y-3">
       <div>
-        <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+        <h3 className="font-sans text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
           Where your symptoms are concentrated
         </h3>
         <p className="text-xs text-[var(--text-secondary)]">
@@ -74,18 +76,15 @@ export const SymptomDistributionDonut: React.FC<SymptomDistributionDonutProps> =
                     `${props?.payload?.share_pct ?? 0}% of logged intensity`,
                     FRIENDLY_GROUP_NAME[name] || name,
                   ]}
-                  contentStyle={{
-                    backgroundColor: OVERVIEW_COLORS.cardBg,
-                    borderColor: OVERVIEW_COLORS.cardBorder,
-                    borderRadius: '10px',
-                    fontSize: '11px',
-                  }}
+                  contentStyle={MENO_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={MENO_TOOLTIP_LABEL_STYLE}
+                  itemStyle={MENO_TOOLTIP_ITEM_STYLE}
                 />
               </PieChart>
             </ResponsiveContainer>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
-              <span className="font-serif text-xl font-bold text-[var(--text-primary)] tabular-nums">
+              <span className="font-sans text-xl font-semibold text-[var(--text-primary)] tabular-nums">
                 {topGroup ? `${topGroup.share_pct}%` : '—'}
               </span>
               <span className="text-[10px] text-[var(--text-secondary)] font-medium">

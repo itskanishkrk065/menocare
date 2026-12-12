@@ -49,10 +49,19 @@ export function applyVisualPreferences(prefs: Partial<VisualPreferences>, persis
   };
 
   const root = document.documentElement;
-  root.setAttribute('data-theme', resolveEffectiveTheme(merged.appearance_mode));
+  const effectiveTheme = resolveEffectiveTheme(merged.appearance_mode);
+  root.setAttribute('data-theme', effectiveTheme);
+  root.classList.toggle('dark', effectiveTheme === 'dark');
   root.setAttribute('data-accent', merged.accent_palette);
   root.setAttribute('data-text-scale', merged.text_scale);
   root.setAttribute('data-density', merged.display_density);
+
+  // Sync browser chrome theme-color with active canvas
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    const computedBg = getComputedStyle(root).getPropertyValue('--page-bg').trim();
+    metaTheme.setAttribute('content', computedBg || (effectiveTheme === 'dark' ? '#0E1513' : '#F7F6F2'));
+  }
 
   const osReduced =
     typeof window !== 'undefined' &&

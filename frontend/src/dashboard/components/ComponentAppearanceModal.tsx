@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Palette, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Check, Palette, RotateCcw, Sparkles, X } from 'lucide-react';
 import {
   DEFAULT_COMPONENT_APPEARANCE,
   getAppearanceContainerStyle,
@@ -15,12 +15,46 @@ import {
   type VisualEmphasisOption,
 } from '../componentAppearance';
 
+export type StudioSurfaceFinishOption = 'default' | 'sage' | 'sand' | 'terracotta' | 'eucalyptus';
+
+type ExtendedComponentAppearance = ComponentAppearanceConfig & {
+  finish?: StudioSurfaceFinishOption;
+};
+
+const STUDIO_FINISH_OPTIONS: Array<{
+  id: StudioSurfaceFinishOption;
+  label: string;
+  swatchClass: string;
+}> = [
+  { id: 'default', label: 'Luminous White', swatchClass: 'bg-[var(--card-bg)] border border-[var(--card-border)]' },
+  { id: 'sage', label: 'Botanical Sage', swatchClass: 'mc-finish-sage border border-[var(--accent-border)]' },
+  { id: 'sand', label: 'Warm Sand', swatchClass: 'mc-finish-sand border border-[var(--card-border)]' },
+  { id: 'terracotta', label: 'Soft Terracotta', swatchClass: 'mc-finish-terracotta border border-[var(--card-border)]' },
+  { id: 'eucalyptus', label: 'Deep Eucalyptus', swatchClass: 'mc-finish-eucalyptus border border-transparent' },
+];
+
+const VALID_FINISH_OPTIONS = new Set<StudioSurfaceFinishOption>([
+  'default',
+  'sage',
+  'sand',
+  'terracotta',
+  'eucalyptus',
+]);
+
+function extractFinish(raw?: (Partial<ComponentAppearanceConfig> & { finish?: unknown }) | null): StudioSurfaceFinishOption | undefined {
+  const f = raw?.finish;
+  if (typeof f === 'string' && VALID_FINISH_OPTIONS.has(f as StudioSurfaceFinishOption)) {
+    return f as StudioSurfaceFinishOption;
+  }
+  return undefined;
+}
+
 interface ComponentAppearanceModalProps {
   isOpen: boolean;
   componentTitle: string;
-  initialAppearance?: Partial<ComponentAppearanceConfig> | null;
+  initialAppearance?: (Partial<ComponentAppearanceConfig> & { finish?: StudioSurfaceFinishOption }) | null;
   onClose: () => void;
-  onApply: (next: ComponentAppearanceConfig) => void;
+  onApply: (next: ExtendedComponentAppearance) => void;
 }
 
 export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> = ({
@@ -33,20 +67,39 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
   const [cfg, setCfg] = useState<ComponentAppearanceConfig>(() =>
     normalizeAppearanceConfig(initialAppearance)
   );
+  const [finish, setFinish] = useState<StudioSurfaceFinishOption | undefined>(() =>
+    extractFinish(initialAppearance)
+  );
 
   useEffect(() => {
     if (isOpen) {
       setCfg(normalizeAppearanceConfig(initialAppearance));
+      setFinish(extractFinish(initialAppearance));
     }
   }, [isOpen, initialAppearance]);
 
   if (!isOpen) return null;
 
+  const activeFinish: StudioSurfaceFinishOption = finish ?? 'default';
+  const finishClass = activeFinish !== 'default' ? `mc-finish-${activeFinish}` : '';
   const previewStyle = getAppearanceContainerStyle(cfg);
+  const previewEucalyptusVars: React.CSSProperties | undefined =
+    activeFinish === 'eucalyptus'
+      ? ({
+          '--text-primary': 'var(--text-on-accent)',
+          '--text-secondary': 'color-mix(in srgb, var(--text-on-accent) 82%, transparent)',
+        } as React.CSSProperties)
+      : undefined;
   const contrastWarning =
     cfg.borderColorMode === 'custom' ? getCustomColorContrastWarning(cfg.customBorderColor) : null;
   const canApply =
     cfg.borderColorMode !== 'custom' || isValidHexColor(cfg.customBorderColor);
+
+  const handleApply = () => {
+    const payload: ExtendedComponentAppearance =
+      finish !== undefined ? { ...cfg, finish } : { ...cfg };
+    onApply(payload);
+  };
 
   return (
     <div
@@ -55,7 +108,7 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
       aria-modal="true"
       aria-label={`Style ${componentTitle}`}
     >
-      <div className="w-full max-w-lg rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-lg rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto mc-animate-modal">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Palette className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -70,23 +123,23 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
             type="button"
             onClick={onClose}
             aria-label="Close appearance editor"
-            className="p-2 rounded-xl bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="p-2 rounded-xl bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Live Mini Preview */}
-        <div className="p-4 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)]">
+        <div className="p-4 rounded-2xl bg-[var(--page-bg)] border border-[var(--card-border)]">
           <div className="text-[11px] font-semibold text-[var(--text-secondary)] mb-2">
             Live Preview
           </div>
           <div
-            className="p-3.5 bg-[var(--card-bg)] border border-[var(--card-border)] transition-all"
-            style={previewStyle}
+            className={`p-4 rounded-[20px] bg-[var(--card-bg)] border border-[var(--card-border)] transition-all ${finishClass}`}
+            style={{ ...previewEucalyptusVars, ...previewStyle }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-serif text-sm font-semibold text-[var(--text-primary)]">
+              <span className="font-sans text-sm font-semibold text-[var(--text-primary)]">
                 {componentTitle}
               </span>
               {cfg.highlight && (
@@ -99,6 +152,53 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
             <p className="text-xs text-[var(--text-secondary)] mt-1">
               Dimensions and clinical data remain unchanged.
             </p>
+          </div>
+        </div>
+
+        {/* Studio Surface Finish */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-[var(--text-primary)] block">
+              Studio Surface Finish
+            </label>
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {STUDIO_FINISH_OPTIONS.find((o) => o.id === activeFinish)?.label}
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Studio Surface Finish">
+            {STUDIO_FINISH_OPTIONS.map((opt) => {
+              const selected = activeFinish === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setFinish(opt.id)}
+                  className={`group flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition-all cursor-pointer ${
+                    selected
+                      ? 'border-[var(--primary)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-border)]'
+                      : 'border-[var(--card-border)] bg-[var(--surface-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                >
+                  <span
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shadow-warm-xs transition-transform group-hover:scale-105 ${opt.swatchClass}`}
+                  >
+                    {selected && (
+                      <Check
+                        className={`w-3.5 h-3.5 ${
+                          opt.id === 'eucalyptus' ? 'text-[var(--text-on-accent)]' : 'text-[var(--primary)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                  <span className="text-[10.5px] font-semibold text-[var(--text-primary)] text-center leading-tight">
+                    {opt.label.split(' ')[1] || opt.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -332,8 +432,11 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
         <div className="flex items-center justify-between pt-2 border-t border-[var(--card-border)]">
           <button
             type="button"
-            onClick={() => setCfg({ ...DEFAULT_COMPONENT_APPEARANCE })}
-            className="px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5"
+            onClick={() => {
+              setCfg({ ...DEFAULT_COMPONENT_APPEARANCE });
+              setFinish(undefined);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reset Appearance</span>
@@ -342,15 +445,15 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-secondary)] text-xs font-semibold text-[var(--text-secondary)]"
+              className="px-3.5 py-1.5 rounded-xl bg-[var(--surface-secondary)] text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               disabled={!canApply}
-              onClick={() => onApply(cfg)}
-              className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold disabled:opacity-40"
+              onClick={handleApply}
+              className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
             >
               Apply Style
             </button>
