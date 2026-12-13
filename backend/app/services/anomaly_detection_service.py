@@ -6,6 +6,7 @@ isolated spikes from persistent clinical changes, and provides evidence-backed f
 """
 
 import math
+import statistics
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,8 @@ from sqlalchemy import select
 from backend.app.models import (
     ClinicalTrendAnomaly, Assessment, Response, BleedingRecord, PatientProfile
 )
+from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.eligibility import is_backfilled_completion
 from backend.app.analytics.overview_summary import (
     CODE_ALIASES,
     NON_SYMPTOM_CORE_CODES,
@@ -36,10 +39,13 @@ def _display_name_for_code(code: str) -> str:
 class AnomalyDetectionService:
     """Interpretable statistical anomaly detection engine for longitudinal symptom trajectories."""
 
-    DETECTION_VERSION: str = "stat_zscore_v1"
+    DETECTION_VERSION: str = "robust_mad_v3"
     MIN_OBSERVATION_DAYS: int = 10  # Minimum distinct recording days needed to establish baseline
+    MIN_BASELINE_WINDOW_DAYS: int = 7  # Minimum baseline observations inside bounded comparison window
+    MAX_BASELINE_LOOKBACK_DAYS: int = 60  # Never fall back to stale >60-day historical baselines
     MAX_RECENCY_DAYS: int = 7  # Latest observation must be within 7 days of detection_date
-    MAX_CONSECUTIVE_GAP_DAYS: int = 4  # Max calendar gap between entries for sustained shift
+    MAX_CONSECUTIVE_GAP_DAYS: int = 4  # Max calendar gap between consecutive entries for sustained shift
+    MAX_RECENT_CLUSTER_SPAN_DAYS: int = 5  # Max total span across recent 3-day cluster
     DEDUP_COOLDOWN_DAYS: int = 7
 
     @classmethod
@@ -115,8 +121,10 @@ class AnomalyDetectionService:
             except ValueError:
                 continue
 
-            # Ignore future-dated records beyond detection_date
+            # Ignore future-dated records and backfilled (>72h late) records for acute trend anomalies
             if d_str > detection_iso:
+                continue
+            if is_backfilled_completion(parsed_d, rec.get("completed_at")):
                 continue
 
             canonical_code = CODE_ALIASES.get(str(raw_code), str(raw_code))
@@ -133,8 +141,9 @@ class AnomalyDetectionService:
             # Insufficient baseline data: do not fabricate false-positive anomalies
             return []
 
-        # Window cutoff
-        cutoff_date = (detection_date - timedelta(days=comparison_period_days)).isoformat()
+        # Bounded baseline window cutoff (at least comparison_period_days, capped at MAX_BASELINE_LOOKBACK_DAYS)
+        lookback_days = min(cls.MAX_BASELINE_LOOKBACK_DAYS, max(comparison_period_days, 30))
+        cutoff_date = (detection_date - timedelta(days=lookback_days)).isoformat()
 
         for code, date_map in by_symptom_date.items():
             entries = [date_map[d] for d in sorted(date_map.keys())]
@@ -149,10 +158,10 @@ class AnomalyDetectionService:
             if (detection_date - latest_entry_date).days > cls.MAX_RECENCY_DAYS:
                 continue
 
+            # Bounded baseline only: NEVER silently fall back to stale 4-month-old entries
             baseline_entries = [e for e in entries[:-3] if e["date"] >= cutoff_date]
-            if len(baseline_entries) < 5:
-                # Use all earlier entries if 30-day window is sparse
-                baseline_entries = entries[:-3]
+            if len(baseline_entries) < cls.MIN_BASELINE_WINDOW_DAYS:
+                continue
 
             baseline_values = [float(e["intensity"]) for e in baseline_entries]
             recent_values = [float(e["intensity"]) for e in recent_entries]
@@ -163,24 +172,36 @@ class AnomalyDetectionService:
             recent_avg = sum(recent_values) / len(recent_values)
             delta = recent_avg - mean_b
 
+            # Robust Median + MAD modified z-score shared with AnomalyAlertEngine
+            robust = AnomalyAlertEngine._robust_spike_metrics(baseline_values, recent_values)
+            if robust is None:
+                continue
+            b_med, r_med, r_delta, mod_z = robust
+            baseline_stats["median"] = round(b_med, 2)
+
             sym_name = _display_name_for_code(code)
 
-            # Verify calendar spacing for persistent shift (<= 4 days between consecutive entries)
+            # Verify calendar spacing for persistent shift (<= 4d step gap and <= 5d cluster span)
             recent_dates = [e["parsed_date"] for e in recent_entries]
-            is_calendar_consecutive = len(recent_dates) >= 3 and all(
-                (recent_dates[i] - recent_dates[i - 1]).days <= cls.MAX_CONSECUTIVE_GAP_DAYS
-                for i in range(1, len(recent_dates))
+            cluster_span = (recent_dates[-1] - recent_dates[0]).days if len(recent_dates) >= 2 else 0
+            is_calendar_consecutive = (
+                len(recent_dates) >= 3
+                and cluster_span <= cls.MAX_RECENT_CLUSTER_SPAN_DAYS
+                and all(
+                    (recent_dates[i] - recent_dates[i - 1]).days <= cls.MAX_CONSECUTIVE_GAP_DAYS
+                    for i in range(1, len(recent_dates))
+                )
             )
 
-            # 1. Check for PERSISTENT SHIFT: elevated severity sustained across >=3 consecutive observations
+            # 1. PERSISTENT SHIFT: elevated severity sustained across >=3 clustered observations
             is_sustained_elevation = (
                 is_calendar_consecutive
                 and all(v >= (mean_b + 1.5) for v in recent_values)
                 and recent_avg >= 2.5
+                and mod_z >= AnomalyAlertEngine.SPIKE_MIN_MODIFIED_Z
             )
 
             if is_sustained_elevation:
-                # Never fabricate z_score = delta when baseline variance is zero
                 z_score = round((recent_avg - mean_b) / std_b, 2) if std_b > 0 else None
                 anomalies.append({
                     "patient_id": patient_id,
@@ -193,8 +214,10 @@ class AnomalyDetectionService:
                     },
                     "current_observation": {
                         "observed_recent_mean": round(recent_avg, 2),
+                        "observed_recent_median": round(r_med, 2),
                         "delta": round(delta, 2),
                         "z_score": z_score,
+                        "modified_z": round(mod_z, 2),
                         "consecutive_elevated_days": len(recent_values),
                         "is_persistent": True,
                     },
@@ -209,27 +232,37 @@ class AnomalyDetectionService:
                         for e in recent_entries
                     ],
                 })
-            # 2. Check for ACUTE SPIKE: recent single jump with delta >= 2.5
-            elif recent_values and recent_values[-1] >= 3 and (recent_values[-1] - mean_b) >= 2.5:
-                acute_val = recent_values[-1]
+            # 2. SUSTAINED 2-DAY ESCALATION (eliminates single-day isolated spike false positives)
+            elif (
+                len(recent_entries) >= 2
+                and (recent_dates[-1] - recent_dates[-2]).days <= cls.MAX_CONSECUTIVE_GAP_DAYS
+                and recent_values[-1] >= 3.0
+                and recent_values[-2] >= 3.0
+                and r_delta >= AnomalyAlertEngine.SPIKE_MIN_DELTA
+                and mod_z >= AnomalyAlertEngine.SPIKE_MIN_MODIFIED_Z
+            ):
+                two_day_avg = round((recent_values[-1] + recent_values[-2]) / 2.0, 2)
                 anomalies.append({
                     "patient_id": patient_id,
-                    "observation_type": f"{code.lower()}_acute_spike",
+                    "observation_type": f"{code.lower()}_acute_escalation",
                     "detection_date": detection_date,
                     "comparison_period_days": comparison_period_days,
                     "historical_baseline": baseline_stats,
                     "current_observation": {
-                        "observed_value": acute_val,
-                        "delta": round(acute_val - mean_b, 2),
+                        "observed_value": two_day_avg,
+                        "delta": round(two_day_avg - mean_b, 2),
+                        "modified_z": round(mod_z, 2),
                         "is_persistent": False,
                     },
                     "detection_method_version": cls.DETECTION_VERSION,
                     "reason_for_flagging": (
-                        f"Acute spike in {sym_name}: reported intensity {acute_val} on {recent_entries[-1]['date']} "
-                        f"(baseline: {mean_b:.1f}, delta: +{acute_val - mean_b:.1f})."
+                        f"Sustained 2-day escalation in {sym_name}: averaged {two_day_avg:.1f}/4 across "
+                        f"{recent_entries[-2]['date']} and {recent_entries[-1]['date']} "
+                        f"(baseline median: {b_med:.1f}, modified z: {mod_z:.1f})."
                     ),
                     "relevant_source_records": [
-                        {"date": recent_entries[-1]["date"], "intensity": acute_val, "code": code}
+                        {"date": e["date"], "intensity": e["intensity"], "code": code}
+                        for e in recent_entries[-2:]
                     ],
                 })
 

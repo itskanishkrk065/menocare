@@ -15,7 +15,7 @@ Pure-Python, deterministic module governing:
      30-day eligibility threshold.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 import math
 from typing import Any, Dict, List, Optional
 
@@ -154,6 +154,45 @@ def parse_valid_intensity(raw_intensity: Any) -> Optional[float]:
     return val
 
 
+# --- Backfill ("parking-lot") guard -------------------------------------------------
+# A check-in submitted more than 72h after its assessment date is a recalled/backfilled day.
+# At most MAX_BACKFILLED_DAYS_TOWARD_GATE of them count toward the 30-day gate, so 30 days of
+# history cannot be entered in one afternoon to unlock chronic screening on Day 1.
+BACKFILL_MAX_LAG_HOURS = 72
+MAX_BACKFILLED_DAYS_TOWARD_GATE = 3
+# Legacy imports (including the seeded demo cohort, whose completed_at reflects seed-run time)
+# completed before the guard took effect are grandfathered as prospective observations.
+BACKFILL_GUARD_EFFECTIVE_AT = datetime(2026, 12, 14, tzinfo=timezone.utc)
+
+
+def _parse_completed_datetime(raw: Any) -> Optional[datetime]:
+    if isinstance(raw, datetime):
+        return raw if raw.tzinfo is not None else raw.replace(tzinfo=timezone.utc)
+    if isinstance(raw, str) and raw.strip():
+        text = raw.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+    return None
+
+
+def is_backfilled_completion(assessment_date: Optional[date], completed_at: Any) -> bool:
+    """True when a check-in was submitted >72h after its assessment date (and post-guard)."""
+    if assessment_date is None:
+        return False
+    completed = _parse_completed_datetime(completed_at)
+    if completed is None or completed < BACKFILL_GUARD_EFFECTIVE_AT:
+        return False
+    submitted_for = datetime.combine(
+        assessment_date, datetime.min.time(), tzinfo=completed.tzinfo
+    )
+    return (completed - submitted_for) > timedelta(hours=BACKFILL_MAX_LAG_HOURS)
+
+
 def evaluate_observation_eligibility(
     daily_records: List[Dict[str, Any]],
     today: Optional[date] = None,
@@ -181,6 +220,8 @@ def evaluate_observation_eligibility(
     by_date_submissions: Dict[str, Dict[str, Dict[str, float]]] = {}
     by_date_submission_order: Dict[str, List[str]] = {}
     dates_with_assessment_id: set[str] = set()
+    flat_completed_at: Dict[str, Any] = {}
+    submission_completed_at: Dict[str, Dict[str, Any]] = {}
 
     for record in daily_records or []:
         if not isinstance(record, dict):
@@ -208,10 +249,15 @@ def evaluate_observation_eligibility(
                 by_date_submissions[date_key][aid_key] = {}
                 by_date_submission_order.setdefault(date_key, []).append(aid_key)
             by_date_submissions[date_key][aid_key][canon_code] = intensity
+            if record.get("completed_at") is not None:
+                submission_completed_at.setdefault(date_key, {})[aid_key] = record.get("completed_at")
         else:
             by_date_flat.setdefault(date_key, {})[canon_code] = intensity
+            if record.get("completed_at") is not None:
+                flat_completed_at[date_key] = record.get("completed_at")
 
     by_date: Dict[str, Dict[str, float]] = {}
+    by_date_completed_at: Dict[str, Any] = {}
     all_seen_dates = set(by_date_flat.keys()) | set(by_date_submissions.keys())
     for date_key in all_seen_dates:
         if date_key in dates_with_assessment_id and date_key in by_date_submission_order:
@@ -220,8 +266,10 @@ def evaluate_observation_eligibility(
             day_scores = by_date_submissions[date_key][latest_aid]
             if day_scores:
                 by_date[date_key] = day_scores
+                by_date_completed_at[date_key] = submission_completed_at.get(date_key, {}).get(latest_aid)
         elif date_key in by_date_flat and by_date_flat[date_key]:
             by_date[date_key] = by_date_flat[date_key]
+            by_date_completed_at[date_key] = flat_completed_at.get(date_key)
 
     sorted_valid_dates: List[str] = []
     sorted_incomplete_dates: List[str] = []
@@ -236,14 +284,24 @@ def evaluate_observation_eligibility(
     valid_days = len(sorted_valid_dates)
     incomplete_days = len(sorted_incomplete_dates)
     total_logged_days = valid_days + incomplete_days
-    days_remaining = max(0, req_days - valid_days)
-    progress_pct = round(min(100.0, (valid_days / req_days) * 100.0), 1) if req_days > 0 else 100.0
-    is_eligible = valid_days >= req_days
+
+    # Backfill guard: recalled days (submitted >72h late) count toward the gate only up to a cap.
+    backfilled_dates = [
+        d for d in sorted_valid_dates
+        if is_backfilled_completion(parse_record_date(d), by_date_completed_at.get(d))
+    ]
+    backfilled_days = len(backfilled_dates)
+    prospective_days = valid_days - backfilled_days
+    gate_count = prospective_days + min(backfilled_days, MAX_BACKFILLED_DAYS_TOWARD_GATE)
+
+    days_remaining = max(0, req_days - gate_count)
+    progress_pct = round(min(100.0, (gate_count / req_days) * 100.0), 1) if req_days > 0 else 100.0
+    is_eligible = gate_count >= req_days
 
     if is_eligible:
         eligibility_status = "eligible"
         message = (
-            f"Eligible for clinical pattern screening: {valid_days} complete observation day(s) "
+            f"Eligible for clinical pattern screening: {gate_count} qualifying observation day(s) "
             f"recorded (minimum {req_days} complete days met)."
         )
     elif valid_days == 0 and incomplete_days > 0:
@@ -253,23 +311,34 @@ def evaluate_observation_eligibility(
             f"(all 6 core symptoms recorded). You have {incomplete_days} incomplete logged day(s) "
             f"and 0 complete days so far; {days_remaining} more complete days are needed."
         )
+    elif backfilled_days > MAX_BACKFILLED_DAYS_TOWARD_GATE and not is_eligible:
+        eligibility_status = "insufficient_data"
+        message = (
+            f"Clinical pattern screening requires {req_days} complete observation days logged as you go. "
+            f"{gate_count} of {req_days} qualifying day(s) recorded ({days_remaining} remaining; "
+            f"{backfilled_days} back-filled day(s) beyond the first {MAX_BACKFILLED_DAYS_TOWARD_GATE} excluded)."
+        )
     else:
         eligibility_status = "insufficient_data"
         if incomplete_days > 0:
             message = (
                 f"Clinical pattern screening requires {req_days} complete observation days. "
-                f"{valid_days} of {req_days} complete days recorded ({days_remaining} remaining; "
+                f"{gate_count} of {req_days} complete days recorded ({days_remaining} remaining; "
                 f"{incomplete_days} incomplete day(s) excluded)."
             )
         else:
             message = (
                 f"Clinical pattern screening requires {req_days} complete observation days. "
-                f"{valid_days} of {req_days} complete days recorded ({days_remaining} remaining)."
+                f"{gate_count} of {req_days} complete days recorded ({days_remaining} remaining)."
             )
 
     return {
         "required_observation_days": req_days,
         "valid_observation_days": valid_days,
+        "prospective_valid_observation_days": prospective_days,
+        "backfilled_valid_observation_days": backfilled_days,
+        "gate_count_observation_days": gate_count,
+        "backfilled_dates": backfilled_dates,
         "incomplete_observation_days": incomplete_days,
         "total_logged_days": total_logged_days,
         "days_remaining": days_remaining,

@@ -10,41 +10,18 @@ from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models import (
     User, PatientProfile, DoctorProfile, ClinicalReport, Assessment, Response,
-    BleedingRecord, LabReport, LabAnalyte, PatientDoctorAccess, AuditLog
+    BleedingRecord, LabReport, LabAnalyte, PatientDoctorAccess, AuditLog, PatientMedication,
 )
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.canonical_score import (
+    compute_canonical_symptom_score,
+    evaluate_eligibility_snapshot,
+)
+from backend.app.analytics.cycle_predictor import predict_next_period
 from backend.app.analytics.overview_summary import CODE_ALIASES, normalize_question_code
-try:
-    from backend.app.analytics.eligibility import evaluate_observation_eligibility
-except ImportError:  # pragma: no cover - fallback if eligibility module is not yet loaded
-    def evaluate_observation_eligibility(
-        daily_records: List[Dict[str, Any]],
-        required_days: int = 30,
-    ) -> Dict[str, Any]:
-        valid_dates = set()
-        for rec in daily_records or []:
-            d = rec.get("date")
-            if not d:
-                continue
-            code = rec.get("question_code")
-            if not code:
-                continue
-            canon, is_known = normalize_question_code(str(code))
-            if is_known and canon is not None and rec.get("intensity") is not None:
-                valid_dates.add(str(d)[:10])
-        valid_count = len(valid_dates)
-        remaining = max(0, required_days - valid_count)
-        is_eligible = valid_count >= required_days
-        return {
-            "valid_observation_days": valid_count,
-            "required_observation_days": required_days,
-            "remaining_observation_days": remaining,
-            "is_eligible": is_eligible,
-            "progress_pct": round(min(100.0, (valid_count / required_days) * 100.0), 1) if required_days > 0 else 100.0,
-            "status": "eligible" if is_eligible else "collecting_data",
-        }
+from backend.app.analytics.eligibility import evaluate_observation_eligibility
 from backend.app.services.ai_summarizer import AISummarizationGateway
 from backend.app.services.pdf_generator import ClinicalPDFGenerator
 from backend.app.api.deps import get_current_user
@@ -163,15 +140,25 @@ async def _compile_deterministic_payload(
         for b in b_res.scalars().all()
     ]
 
-    # 3. Verified Labs (chronologically ordered so latest verified reading wins per analyte)
+    # 3. Verified Labs (chronologically ordered WITH report_date & unit for SI normalization & TTL)
     l_res = await db.execute(
-        select(LabAnalyte)
+        select(LabAnalyte, LabReport.report_date, LabReport.created_at)
         .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
         .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
-        .order_by(LabReport.report_date.asc(), LabReport.created_at.asc())
+        .order_by(LabReport.report_date.asc().nulls_first(), LabReport.created_at.asc())
     )
-    verified_labs_objs = l_res.scalars().all()
-    verified_labs_dict = {l.analyte_name: l.numeric_value for l in verified_labs_objs}
+    lab_rows = l_res.all()
+    verified_labs_dict = {l.analyte_name: l.numeric_value for l, _, _ in lab_rows}
+    lab_observations = [
+        {
+            "analyte_name": l.analyte_name,
+            "numeric_value": l.numeric_value,
+            "unit": l.unit,
+            "report_date": r_date,
+            "created_at": c_at,
+        }
+        for l, r_date, c_at in lab_rows
+    ]
     lab_markers_summary = [
         {
             "analyte_name": l.analyte_name,
@@ -180,13 +167,14 @@ async def _compile_deterministic_payload(
             "flag": l.flag,
             "reference_range_low": l.reference_range_low,
             "reference_range_high": l.reference_range_high,
+            "report_date": str(r_date) if r_date else None,
         }
-        for l in verified_labs_objs
+        for l, r_date, _ in lab_rows
     ]
 
-    # 4. ALL-TIME responses (chronologically ordered) for 30-day differential eligibility & red flags
+    # 4. ALL-TIME responses (chronologically ordered) for eligibility, canonical score & red flags
     all_resp_res = await db.execute(
-        select(Response, Assessment.assessment_date)
+        select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
         .join(Assessment, Response.assessment_id == Assessment.id)
         .where(Assessment.patient_id == patient.id)
         .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
@@ -197,23 +185,49 @@ async def _compile_deterministic_payload(
             "intensity": r.Response.intensity,
             "notes": r.Response.notes,
             "date": str(r.assessment_date),
+            "assessment_id": r.id,
+            "completed_at": r.completed_at,
         }
         for r in all_resp_res.all()
     ]
-    eligibility = evaluate_observation_eligibility(all_daily_records_dict)
+    eligibility = evaluate_eligibility_snapshot(all_daily_records_dict)
+
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    merged_meds: List[Any] = list(meds_res.scalars().all()) + list(patient.current_medications or [])
 
     patient_age = datetime.now(timezone.utc).year - patient.birth_year
     surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
     amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
 
-    screenings = DifferentialScreeningEngine.evaluate_patient_differential(
+    canonical_score = compute_canonical_symptom_score(
+        all_daily_records_dict,
+        lifetime_complete_days=eligibility["gate_count_observation_days"],
+    )
+    cycle_prediction = predict_next_period(
+        bleeding_records=bleeding_dicts,
+        straw_stage=patient.straw_stage,
+        patient_age=patient_age,
+        surgical_history=surg,
+        active_medications=merged_meds,
+        amenorrhea_days=amenorrhea_days,
+    )
+
+    screenings, clinical_context = DifferentialScreeningEngine.evaluate_patient_differential_with_context(
         patient_age=patient_age,
         straw_stage=patient.straw_stage,
         daily_records=all_daily_records_dict,
         bleeding_records=bleeding_dicts,
         verified_labs=verified_labs_dict,
-        total_recorded_days=eligibility["valid_observation_days"],
+        total_recorded_days=eligibility["gate_count_observation_days"],
         amenorrhea_days=amenorrhea_days,
+        lab_observations=lab_observations,
+        surgical_history=surg,
+        active_medications=merged_meds,
     )
 
     # Surface ALL Tier A red flags (RED_PMB, RED_CHEST, RED_DVT, RED_PSYCH) via AnomalyAlertEngine
@@ -226,8 +240,11 @@ async def _compile_deterministic_payload(
         daily_records=all_daily_records_dict,
         bleeding_records=bleeding_dicts,
         verified_labs=verified_labs_dict,
-        total_recorded_days=eligibility["valid_observation_days"],
+        total_recorded_days=eligibility["gate_count_observation_days"],
         amenorrhea_days=amenorrhea_days,
+        lab_observations=lab_observations,
+        surgical_history=surg,
+        active_medications=merged_meds,
     )
     active_red_flags = [
         {
@@ -246,7 +263,10 @@ async def _compile_deterministic_payload(
         "evaluation_window_days": days,
         "adherence_rate_pct": adherence,
         "total_recorded_days": len(set(recorded_dates)),
+        "canonical_symptom_score": canonical_score,
+        "cycle_prediction": cycle_prediction,
         "diagnostic_eligibility": eligibility,
+        "clinical_context": clinical_context,
         "symptom_trends": symptom_trends,
         "differential_screenings": screenings,
         "active_red_flags": active_red_flags,

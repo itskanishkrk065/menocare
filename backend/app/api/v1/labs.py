@@ -12,7 +12,7 @@ from sqlalchemy.orm import selectinload
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models import (
-    User, PatientProfile, LabReport, LabAnalyte, AuditLog,
+    User, PatientProfile, LabReport, LabAnalyte, AuditLog, PatientMedication,
     PatientDoctorAccess, DoctorProfile, Assessment, Response, BleedingRecord, AnomalyAlert
 )
 from backend.app.schemas import LabReportResponse, VerifyLabReportRequest
@@ -273,16 +273,25 @@ async def verify_lab_report(
     )
     await db.commit()
 
-    # Re-evaluate anomalies with ALL verified lab data (including prior verified reports)
+    # Re-evaluate anomalies with ALL verified lab data (chronological, with unit & report_date)
     all_labs_res = await db.execute(
-        select(LabAnalyte)
+        select(LabAnalyte, LabReport.report_date, LabReport.created_at)
         .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
         .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
-        .order_by(LabReport.report_date.asc(), LabReport.created_at.asc())
+        .order_by(LabReport.report_date.asc().nulls_first(), LabReport.created_at.asc())
     )
-    verified_labs_dict = {
-        lab.analyte_name: lab.numeric_value for lab in all_labs_res.scalars().all()
-    }
+    lab_rows = all_labs_res.all()
+    verified_labs_dict = {lab.analyte_name: lab.numeric_value for lab, _, _ in lab_rows}
+    lab_observations = [
+        {
+            "analyte_name": lab.analyte_name,
+            "numeric_value": lab.numeric_value,
+            "unit": lab.unit,
+            "report_date": r_date,
+            "created_at": c_at,
+        }
+        for lab, r_date, c_at in lab_rows
+    ]
 
     doc_link_res = await db.execute(
         select(PatientDoctorAccess)
@@ -295,7 +304,7 @@ async def verify_lab_report(
 
     # Fetch daily symptoms and bleeding
     hist_resp_res = await db.execute(
-        select(Response, Assessment.assessment_date)
+        select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
         .join(Assessment, Response.assessment_id == Assessment.id)
         .where(Assessment.patient_id == patient.id)
         .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
@@ -306,6 +315,8 @@ async def verify_lab_report(
             "intensity": r.Response.intensity,
             "notes": r.Response.notes,
             "date": str(r.assessment_date),
+            "assessment_id": r.id,
+            "completed_at": r.completed_at,
         }
         for r in hist_resp_res.all()
     ]
@@ -314,7 +325,7 @@ async def verify_lab_report(
     hist_bleeding_res = await db.execute(
         select(BleedingRecord)
         .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.asc())
+        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
     )
     bleeding_dicts = [
         {
@@ -327,6 +338,14 @@ async def verify_lab_report(
         }
         for b in hist_bleeding_res.scalars().all()
     ]
+
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    merged_meds = list(meds_res.scalars().all()) + list(patient.current_medications or [])
 
     surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
     amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
@@ -342,40 +361,21 @@ async def verify_lab_report(
         verified_labs=verified_labs_dict,
         total_recorded_days=unique_dates,
         amenorrhea_days=amenorrhea_days,
+        lab_observations=lab_observations,
+        surgical_history=surg,
+        active_medications=merged_meds,
     )
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-    recent_alerts_res = await db.execute(
-        select(AnomalyAlert).where(
-            AnomalyAlert.patient_id == patient.id,
-            AnomalyAlert.created_at >= cutoff,
-        )
+    existing_alerts_res = await db.execute(
+        select(AnomalyAlert).where(AnomalyAlert.patient_id == patient.id)
     )
-    recent_alerts = recent_alerts_res.scalars().all()
-    recent_unack_codes = {
-        a.condition_code
-        for a in recent_alerts
-        if a.condition_code and not a.is_acknowledged_by_patient
-    }
-    recent_any_codes = {
-        a.condition_code
-        for a in recent_alerts
-        if a.condition_code
-    }
+    filtered_alerts = AnomalyAlertEngine.filter_with_hysteresis_and_cooldown(
+        detected_alerts,
+        existing_alerts_res.scalars().all(),
+    )
 
-    seen_codes: set[str] = set()
     created_alerts = []
-    for alert_data in detected_alerts:
-        code = alert_data.get("condition_code")
-        is_emergency = str(alert_data.get("severity_level") or "").lower() == "emergency"
-        if code:
-            if code in seen_codes:
-                continue
-            if code in recent_unack_codes:
-                continue
-            if not is_emergency and code in recent_any_codes:
-                continue
-            seen_codes.add(code)
+    for alert_data in filtered_alerts:
         db.add(AnomalyAlert(**alert_data))
         created_alerts.append(alert_data)
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 from backend.app.core.database import get_db
 from backend.app.models import (
     User, PatientProfile, Assessment, Response, BleedingRecord, AnomalyAlert,
-    PatientDoctorAccess, DoctorProfile, LabReport, LabAnalyte, AuditLog
+    PatientDoctorAccess, DoctorProfile, LabReport, LabAnalyte, AuditLog, PatientMedication,
 )
 from backend.app.schemas import DailyCheckInRequest, BaselineMRSRequest
 from backend.app.clinical.instruments import (
@@ -138,9 +138,9 @@ async def submit_daily_check_in(
     doctor_id = doc_link.doctor_id if doc_link else None
     doctor_name = doc_link.doctor.user.full_name if doc_link and doc_link.doctor and doc_link.doctor.user else None
 
-    # Fetch longitudinal historical daily records
+    # Fetch longitudinal historical daily records (including assessment_id & completed_at for backfill guard)
     hist_resp_res = await db.execute(
-        select(Response, Assessment.assessment_date)
+        select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
         .join(Assessment, Response.assessment_id == Assessment.id)
         .where(Assessment.patient_id == patient.id)
         .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
@@ -152,6 +152,8 @@ async def submit_daily_check_in(
             "intensity": r.Response.intensity,
             "notes": r.Response.notes,
             "date": str(r.assessment_date),
+            "assessment_id": r.id,
+            "completed_at": r.completed_at,
         }
         for r in all_responses
     ]
@@ -160,7 +162,7 @@ async def submit_daily_check_in(
     hist_bleeding_res = await db.execute(
         select(BleedingRecord)
         .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.asc())
+        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
     )
     all_bleeding = hist_bleeding_res.scalars().all()
     bleeding_dicts = [
@@ -175,20 +177,38 @@ async def submit_daily_check_in(
         for b in all_bleeding
     ]
 
-    # Fetch verified labs ordered chronologically so latest verified reading wins per analyte
+    # Fetch verified labs chronologically WITH unit & report_date for SI normalization & TTL
     labs_res = await db.execute(
-        select(LabAnalyte)
+        select(LabAnalyte, LabReport.report_date, LabReport.created_at)
         .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
         .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
-        .order_by(LabReport.report_date.asc(), LabReport.created_at.asc())
+        .order_by(LabReport.report_date.asc().nulls_first(), LabReport.created_at.asc())
     )
-    all_labs = labs_res.scalars().all()
-    verified_labs_dict = {l.analyte_name: l.numeric_value for l in all_labs}
+    lab_rows = labs_res.all()
+    verified_labs_dict = {l.analyte_name: l.numeric_value for l, _, _ in lab_rows}
+    lab_observations = [
+        {
+            "analyte_name": l.analyte_name,
+            "numeric_value": l.numeric_value,
+            "unit": l.unit,
+            "report_date": r_date,
+            "created_at": c_at,
+        }
+        for l, r_date, c_at in lab_rows
+    ]
+
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    merged_meds: List[Any] = list(meds_res.scalars().all()) + list(patient.current_medications or [])
 
     surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
     amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
 
-    # Evaluate anomalies with temporal gating
+    # Evaluate anomalies with 3-axis temporal gating, lab normalization, & confounder guards
     unique_dates = len({r["date"] for r in daily_records_dict if r.get("date")})
     detected_alerts = AnomalyAlertEngine.check_for_anomalies(
         patient_id=patient.id,
@@ -201,40 +221,22 @@ async def submit_daily_check_in(
         verified_labs=verified_labs_dict,
         total_recorded_days=unique_dates,
         amenorrhea_days=amenorrhea_days,
+        lab_observations=lab_observations,
+        surgical_history=surg,
+        active_medications=merged_meds,
     )
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-    recent_alerts_res = await db.execute(
-        select(AnomalyAlert).where(
-            AnomalyAlert.patient_id == patient.id,
-            AnomalyAlert.created_at >= cutoff,
-        )
+    existing_alerts_res = await db.execute(
+        select(AnomalyAlert).where(AnomalyAlert.patient_id == patient.id)
     )
-    recent_alerts = recent_alerts_res.scalars().all()
-    recent_unack_codes = {
-        a.condition_code
-        for a in recent_alerts
-        if a.condition_code and not a.is_acknowledged_by_patient
-    }
-    recent_any_codes = {
-        a.condition_code
-        for a in recent_alerts
-        if a.condition_code
-    }
+    existing_alerts = existing_alerts_res.scalars().all()
+    filtered_alerts = AnomalyAlertEngine.filter_with_hysteresis_and_cooldown(
+        detected_alerts,
+        existing_alerts,
+    )
 
-    seen_codes: set[str] = set()
     created_alerts = []
-    for alert_data in detected_alerts:
-        code = alert_data.get("condition_code")
-        is_emergency = str(alert_data.get("severity_level") or "").lower() == "emergency"
-        if code:
-            if code in seen_codes:
-                continue
-            if code in recent_unack_codes:
-                continue
-            if not is_emergency and code in recent_any_codes:
-                continue
-            seen_codes.add(code)
+    for alert_data in filtered_alerts:
         alert_obj = AnomalyAlert(**alert_data)
         db.add(alert_obj)
         created_alerts.append(alert_data)

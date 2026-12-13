@@ -40,12 +40,14 @@ class DeterministicAnalyticsEngine:
     def compute_moving_averages(
         time_series: List[Dict[str, Any]],
         window_sizes: Sequence[int] = (7, 30),
+        min_periods_map: Optional[Dict[int, int]] = None,
     ) -> List[Dict[str, Any]]:
         """Computes simple moving averages over longitudinal daily observations.
 
         Preserves chronological order and computes trailing SMA over available observation
         points within each calendar window without artificially forward-filling missing days with 0.
         Deduplicates same-day entries (keeping the latest) and skips None/NaN intensities.
+        Pass `min_periods_map={7: 3, 30: 10}` to require minimum observation density per window.
         """
         if not time_series:
             return []
@@ -88,7 +90,8 @@ class DeterministicAnalyticsEngine:
         if not valid_windows:
             valid_windows = [7, 30]
         for w in valid_windows:
-            df[f"sma_{w}"] = df["intensity"].rolling(f"{w}D", min_periods=1).mean().round(2)
+            mp = max(1, int(min_periods_map.get(w, 1))) if min_periods_map else 1
+            df[f"sma_{w}"] = df["intensity"].rolling(f"{w}D", min_periods=mp).mean().round(2)
 
         df = df.reset_index()
         df["date"] = df["date"].dt.strftime("%Y-%m-%d")
@@ -99,6 +102,66 @@ class DeterministicAnalyticsEngine:
                 if isinstance(val, float) and (math.isnan(val) or math.isinf(val)):
                     rec[key] = None
         return records
+
+    @staticmethod
+    def compute_calendar_ewma(
+        time_series: List[Dict[str, Any]],
+        half_life_days: float = 10.0,
+    ) -> List[Dict[str, Any]]:
+        """Computes calendar-time Exponentially Weighted Moving Average over irregular observations.
+
+        For each observed point t_k, updates:
+            alpha_k = 1 - 2^(-(t_k - t_{k-1}) / half_life_days)
+            ewma_k  = alpha_k * y_k + (1 - alpha_k) * ewma_{k-1}
+        Handles arbitrary missing-day gaps without distorting weights or imputing zeros.
+        """
+        if not time_series or half_life_days <= 0:
+            return []
+
+        parsed_by_date: Dict[date, Dict[str, Any]] = {}
+        for item in time_series:
+            if not isinstance(item, dict) or item.get("date") is None:
+                continue
+            raw_val = item.get("intensity")
+            if raw_val is None or isinstance(raw_val, bool):
+                continue
+            try:
+                fval = float(raw_val)
+            except (TypeError, ValueError):
+                continue
+            if math.isnan(fval) or math.isinf(fval):
+                continue
+            raw_d = item["date"]
+            if isinstance(raw_d, datetime):
+                d_obj = raw_d.date()
+            elif isinstance(raw_d, date):
+                d_obj = raw_d
+            else:
+                try:
+                    d_obj = date.fromisoformat(str(raw_d)[:10])
+                except ValueError:
+                    continue
+            parsed_by_date[d_obj] = {**item, "date": d_obj.isoformat(), "intensity": fval}
+
+        if not parsed_by_date:
+            return []
+
+        out: List[Dict[str, Any]] = []
+        prev_d: Optional[date] = None
+        ewma_val: Optional[float] = None
+        for d_obj in sorted(parsed_by_date.keys()):
+            row = dict(parsed_by_date[d_obj])
+            y = float(row["intensity"])
+            if ewma_val is None or prev_d is None:
+                ewma_val = y
+            else:
+                dt_days = max(1, (d_obj - prev_d).days)
+                decay = 2.0 ** (-dt_days / float(half_life_days))
+                ewma_val = (1.0 - decay) * y + decay * ewma_val
+            prev_d = d_obj
+            row["ewma"] = round(ewma_val, 2)
+            out.append(row)
+        return out
 
     @staticmethod
     def mann_kendall_trend_test(values: List[float]) -> Dict[str, Any]:
@@ -278,3 +341,206 @@ class DeterministicAnalyticsEngine:
             "strength": strength,
             "clinical_disclaimer": "Correlation does not imply physiological causation.",
         }
+
+    @staticmethod
+    def modified_mann_kendall_trend_test(
+        values: List[Any],
+        dates: Optional[List[Any]] = None,
+        *,
+        min_n: int = 10,
+        min_span_days: int = 14,
+        mcid_per_30d: float = 0.4,
+    ) -> Dict[str, Any]:
+        """Hamed & Rao (1998) autocorrelation-adjusted Mann-Kendall + Theil-Sen slope + MCID.
+
+        Addresses serial autocorrelation in daily symptom tracking (which inflates naive
+        Mann-Kendall false-positive trends 3-5x) and requires both statistical significance
+        (p < 0.05) AND Minimum Clinically Important Difference (|slope_per_30d| >= mcid_per_30d).
+        """
+        paired: List[Tuple[float, float]] = []
+        if dates is not None and len(dates) == len(values):
+            parsed_pairs: List[Tuple[date, float]] = []
+            for raw_d, raw_v in zip(dates, values):
+                if raw_v is None or isinstance(raw_v, bool):
+                    continue
+                try:
+                    fv = float(raw_v)
+                except (TypeError, ValueError):
+                    continue
+                if math.isnan(fv) or math.isinf(fv):
+                    continue
+                if isinstance(raw_d, datetime):
+                    d_obj = raw_d.date()
+                elif isinstance(raw_d, date):
+                    d_obj = raw_d
+                else:
+                    try:
+                        d_obj = date.fromisoformat(str(raw_d)[:10])
+                    except ValueError:
+                        continue
+                parsed_pairs.append((d_obj, fv))
+            parsed_pairs.sort(key=lambda pair: pair[0])
+            if not parsed_pairs:
+                return {
+                    "trend": "insufficient_data",
+                    "p_value": 1.0,
+                    "raw_p_value": 1.0,
+                    "s_statistic": 0,
+                    "z_score": 0.0,
+                    "theil_sen_slope_per_30d": 0.0,
+                    "meets_mcid": False,
+                    "effective_sample_size": 0.0,
+                    "span_days": 0,
+                    "confidence": "low",
+                }
+            d0 = parsed_pairs[0][0]
+            span_days = (parsed_pairs[-1][0] - d0).days
+            paired = [(float((d - d0).days), v) for d, v in parsed_pairs]
+        else:
+            clean_v: List[float] = []
+            for raw_v in values:
+                if raw_v is None or isinstance(raw_v, bool):
+                    continue
+                try:
+                    fv = float(raw_v)
+                except (TypeError, ValueError):
+                    continue
+                if math.isnan(fv) or math.isinf(fv):
+                    continue
+                clean_v.append(fv)
+            paired = [(float(i), v) for i, v in enumerate(clean_v)]
+            span_days = max(0, len(paired) - 1)
+
+        n = len(paired)
+        if n < min_n or span_days < min_span_days:
+            return {
+                "trend": "insufficient_data",
+                "p_value": 1.0,
+                "raw_p_value": 1.0,
+                "s_statistic": 0,
+                "z_score": 0.0,
+                "theil_sen_slope_per_30d": 0.0,
+                "meets_mcid": False,
+                "effective_sample_size": float(n),
+                "span_days": span_days,
+                "confidence": "low",
+            }
+
+        t_arr = np.array([p[0] for p in paired], dtype=float)
+        y_arr = np.array([p[1] for p in paired], dtype=float)
+
+        # Kendall's S and Theil-Sen median slope (in units per calendar day)
+        s = 0
+        slopes: List[float] = []
+        for k in range(n - 1):
+            for j in range(k + 1, n):
+                dy = y_arr[j] - y_arr[k]
+                if dy > 0:
+                    s += 1
+                elif dy < 0:
+                    s -= 1
+                dt = t_arr[j] - t_arr[k]
+                if dt > 0:
+                    slopes.append(float(dy / dt))
+
+        sen_slope_per_day = float(np.median(slopes)) if slopes else 0.0
+        slope_per_30d = round(sen_slope_per_day * 30.0, 2)
+
+        # Standard tie-corrected variance of S
+        _, counts = np.unique(y_arr, return_counts=True)
+        ties_term = float(np.sum(counts * (counts - 1) * (2 * counts + 5)))
+        var_s = (n * (n - 1) * (2 * n + 5) - ties_term) / 18.0
+        if var_s <= 0:
+            return {
+                "trend": "stable",
+                "p_value": 1.0,
+                "raw_p_value": 1.0,
+                "s_statistic": int(s),
+                "z_score": 0.0,
+                "theil_sen_slope_per_30d": slope_per_30d,
+                "meets_mcid": False,
+                "effective_sample_size": float(n),
+                "span_days": span_days,
+                "confidence": "low",
+            }
+
+        # Raw p-value for reference
+        z_raw = ((s - 1) if s > 0 else (s + 1) if s < 0 else 0.0) / math.sqrt(var_s)
+        raw_p = float(2.0 * (1.0 - stats.norm.cdf(abs(z_raw))))
+
+        # Hamed & Rao (1998): detrend with Theil-Sen slope, rank residuals, compute significant ACF lags
+        residuals = y_arr - (sen_slope_per_day * t_arr)
+        ranks = stats.rankdata(residuals)
+        ranks_centered = ranks - np.mean(ranks)
+        denom_acf = float(np.sum(ranks_centered ** 2))
+        correction_sum = 0.0
+        if denom_acf > 0:
+            z_crit = 1.96
+            max_lag = min(n - 2, max(1, n // 3))
+            for lag in range(1, max_lag + 1):
+                r_lag = float(np.sum(ranks_centered[:-lag] * ranks_centered[lag:]) / denom_acf)
+                # Only include statistically significant autocorrelation lags (95% CI)
+                if abs(r_lag) > z_crit / math.sqrt(n):
+                    correction_sum += (n - lag) * (n - lag - 1) * (n - lag - 2) * r_lag
+
+        n_over_nstar = 1.0 + (2.0 / (n * (n - 1) * (n - 2))) * correction_sum
+        n_over_nstar = max(1.0, n_over_nstar)  # Never shrink variance below iid baseline
+        var_s_mod = var_s * n_over_nstar
+        eff_n = round(n / n_over_nstar, 1)
+
+        if s > 0:
+            z_mod = (s - 1) / math.sqrt(var_s_mod)
+        elif s < 0:
+            z_mod = (s + 1) / math.sqrt(var_s_mod)
+        else:
+            z_mod = 0.0
+        p_mod = float(2.0 * (1.0 - stats.norm.cdf(abs(z_mod))))
+
+        meets_mcid = abs(slope_per_30d) >= mcid_per_30d
+        if p_mod < 0.05 and meets_mcid:
+            trend = "increasing" if s > 0 else "decreasing"
+        else:
+            trend = "stable"
+
+        return {
+            "trend": trend,
+            "p_value": round(p_mod, 4),
+            "raw_p_value": round(raw_p, 4),
+            "s_statistic": int(s),
+            "z_score": round(float(z_mod), 2),
+            "theil_sen_slope_per_30d": slope_per_30d,
+            "meets_mcid": meets_mcid,
+            "effective_sample_size": eff_n,
+            "span_days": span_days,
+            "confidence": "high" if (p_mod < 0.01 and meets_mcid) else ("moderate" if (p_mod < 0.05 and meets_mcid) else "low"),
+        }
+
+    @staticmethod
+    def apply_bh_fdr(p_values: Sequence[float], alpha: float = 0.10) -> List[Dict[str, Any]]:
+        """Benjamini-Hochberg False Discovery Rate adjustment for multiple correlation tests."""
+        m = len(p_values)
+        if m == 0:
+            return []
+        indexed = sorted(enumerate(float(p) for p in p_values), key=lambda pair: pair[1])
+        q_vals = [1.0] * m
+        running_min = 1.0
+        for rank_desc in range(m, 0, -1):
+            orig_idx, p_val = indexed[rank_desc - 1]
+            adj = min(running_min, (p_val * m) / rank_desc)
+            running_min = min(1.0, max(0.0, adj))
+            q_vals[orig_idx] = round(running_min, 4)
+        return [
+            {"p_value": round(float(p_values[i]), 4), "q_value": q_vals[i], "significant": q_vals[i] < alpha}
+            for i in range(m)
+        ]
+
+    @staticmethod
+    def wilson_lower_bound(successes: int, trials: int, z: float = 1.96) -> float:
+        """Conservative Wilson score 95% CI lower bound for prevalence k / n."""
+        if trials <= 0 or successes <= 0:
+            return 0.0
+        p = min(1.0, successes / trials)
+        denom = 1.0 + (z * z) / trials
+        center = p + (z * z) / (2.0 * trials)
+        margin = z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * trials)) / trials)
+        return round(max(0.0, (center - margin) / denom), 4)

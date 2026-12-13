@@ -15,40 +15,14 @@ from backend.app.models import (
 )
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
+from backend.app.analytics.canonical_score import evaluate_eligibility_snapshot
+from backend.app.analytics.cycle_predictor import predict_next_period
 from backend.app.analytics.overview_summary import (
     build_patient_overview_payload,
     normalize_question_code,
     CORE_CANONICAL_CODES,
 )
-try:
-    from backend.app.analytics.eligibility import evaluate_observation_eligibility
-except ImportError:  # pragma: no cover - fallback if eligibility module is not yet loaded
-    def evaluate_observation_eligibility(
-        daily_records: List[Dict[str, Any]],
-        required_days: int = 30,
-    ) -> Dict[str, Any]:
-        valid_dates = set()
-        for rec in daily_records or []:
-            d = rec.get("date")
-            if not d:
-                continue
-            code = rec.get("question_code")
-            if not code:
-                continue
-            canon, is_known = normalize_question_code(str(code))
-            if is_known and canon is not None and rec.get("intensity") is not None:
-                valid_dates.add(str(d)[:10])
-        valid_count = len(valid_dates)
-        remaining = max(0, required_days - valid_count)
-        is_eligible = valid_count >= required_days
-        return {
-            "valid_observation_days": valid_count,
-            "required_observation_days": required_days,
-            "remaining_observation_days": remaining,
-            "is_eligible": is_eligible,
-            "progress_pct": round(min(100.0, (valid_count / required_days) * 100.0), 1) if required_days > 0 else 100.0,
-            "status": "eligible" if is_eligible else "collecting_data",
-        }
+from backend.app.analytics.eligibility import evaluate_observation_eligibility
 from backend.app.api.deps import get_current_user
 
 router = APIRouter()
@@ -180,9 +154,34 @@ async def get_patient_overview(
     )
     appointments = appts_res.scalars().all()
 
-    # Compute lifetime 30-day diagnostic observation eligibility across all-time patient assessments
+    # Fetch bleeding records for Next Predicted Period engine
+    bleeding_res = await db.execute(
+        select(BleedingRecord)
+        .where(BleedingRecord.patient_id == patient.id)
+        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
+    )
+    bleeding_dicts = [
+        {
+            "status": b.status,
+            "duration_days": b.duration_days,
+            "has_clots": b.has_clots,
+            "basal_body_temp": b.basal_body_temp,
+            "pelvic_pain_intensity": b.pelvic_pain_intensity,
+            "record_date": str(b.record_date),
+        }
+        for b in bleeding_res.scalars().all()
+    ]
+
+    # Compute lifetime 30-day diagnostic observation eligibility + continuity + canonical score across all-time assessments
     all_resp_res = await db.execute(
-        select(Response.question_code, Response.intensity, Response.notes, Assessment.assessment_date)
+        select(
+            Response.question_code,
+            Response.intensity,
+            Response.notes,
+            Assessment.assessment_date,
+            Assessment.id,
+            Assessment.completed_at,
+        )
         .join(Assessment, Response.assessment_id == Assessment.id)
         .where(Assessment.patient_id == patient.id)
         .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
@@ -193,10 +192,14 @@ async def get_patient_overview(
             "intensity": intensity,
             "notes": notes,
             "date": str(a_date),
+            "assessment_id": a_id,
+            "completed_at": comp_at,
         }
-        for q_code, intensity, notes, a_date in all_resp_res.all()
+        for q_code, intensity, notes, a_date, a_id, comp_at in all_resp_res.all()
     ]
-    eligibility = evaluate_observation_eligibility(all_time_daily_records)
+    eligibility = evaluate_eligibility_snapshot(all_time_daily_records, today=local_today)
+
+    merged_meds_for_cycle: List[Any] = list(medications) + list(patient.current_medications or [])
 
     payload = build_patient_overview_payload(
         local_today=local_today,
@@ -208,6 +211,23 @@ async def get_patient_overview(
         lab_reports=lab_reports,
         alerts=alerts,
         appointments=appointments,
+        all_time_eligibility=eligibility,
+        bleeding_records=bleeding_dicts,
+        straw_stage=patient.straw_stage,
+        patient_age=local_today.year - patient.birth_year,
+        surgical_history=patient.surgical_history if isinstance(patient.surgical_history, dict) else {},
+        all_time_daily_records=all_time_daily_records,
+    )
+    # Re-run cycle prediction with merged profile + structured medications so Mirena/HRT strings are respected
+    surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
+    payload["cycle_prediction"] = predict_next_period(
+        bleeding_records=bleeding_dicts,
+        straw_stage=patient.straw_stage,
+        patient_age=local_today.year - patient.birth_year,
+        surgical_history=surg,
+        active_medications=merged_meds_for_cycle,
+        amenorrhea_days=int(surg.get("amenorrhea_days") or 0),
+        today=local_today,
     )
     payload["diagnostic_eligibility"] = eligibility
     return payload
@@ -320,32 +340,30 @@ async def get_time_series_charts(
     }
 
 
-@router.get("/differential")
-async def get_differential_screenings(
+@router.get("/cycle-prediction")
+async def get_cycle_prediction(
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
     patient_id: Optional[str] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Evaluates longitudinal data against the 15-condition differential screening matrix."""
+    """Deterministically estimates the next menstrual period & cycle regularity."""
     patient = await _resolve_patient_target(patient_id, current_user, db)
+    if client_date is not None:
+        local_today = client_date
+    elif tz:
+        try:
+            local_today = datetime.now(ZoneInfo(tz)).date()
+        except Exception:
+            local_today = datetime.now(timezone.utc).date()
+    else:
+        local_today = datetime.now(timezone.utc).date()
 
-    # Fetch daily symptoms ordered chronologically
-    resp_res = await db.execute(
-        select(Response, Assessment.assessment_date)
-        .join(Assessment, Response.assessment_id == Assessment.id)
-        .where(Assessment.patient_id == patient.id)
-        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
-    )
-    daily_records_dict = [
-        {"question_code": r.Response.question_code, "intensity": r.Response.intensity, "notes": r.Response.notes, "date": str(r.assessment_date)}
-        for r in resp_res.all()
-    ]
-
-    # Fetch bleeding records ordered chronologically
     bleeding_res = await db.execute(
         select(BleedingRecord)
         .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.asc())
+        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
     )
     bleeding_dicts = [
         {
@@ -359,27 +377,115 @@ async def get_differential_screenings(
         for b in bleeding_res.scalars().all()
     ]
 
-    # Fetch verified lab markers ordered chronologically so latest reading wins per analyte
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    merged_meds: List[Any] = list(meds_res.scalars().all()) + list(patient.current_medications or [])
+    surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
+
+    return predict_next_period(
+        bleeding_records=bleeding_dicts,
+        straw_stage=patient.straw_stage,
+        patient_age=local_today.year - patient.birth_year,
+        surgical_history=surg,
+        active_medications=merged_meds,
+        amenorrhea_days=int(surg.get("amenorrhea_days") or 0),
+        today=local_today,
+    )
+
+
+@router.get("/differential")
+async def get_differential_screenings(
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Evaluates longitudinal data against the 15-condition differential screening matrix."""
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+
+    # Fetch daily symptoms ordered chronologically (including assessment_id & completed_at for backfill guard)
+    resp_res = await db.execute(
+        select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
+        .join(Assessment, Response.assessment_id == Assessment.id)
+        .where(Assessment.patient_id == patient.id)
+        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
+    )
+    daily_records_dict = [
+        {
+            "question_code": r.Response.question_code,
+            "intensity": r.Response.intensity,
+            "notes": r.Response.notes,
+            "date": str(r.assessment_date),
+            "assessment_id": r.id,
+            "completed_at": r.completed_at,
+        }
+        for r in resp_res.all()
+    ]
+
+    # Fetch bleeding records ordered chronologically
+    bleeding_res = await db.execute(
+        select(BleedingRecord)
+        .where(BleedingRecord.patient_id == patient.id)
+        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
+    )
+    bleeding_dicts = [
+        {
+            "status": b.status,
+            "duration_days": b.duration_days,
+            "has_clots": b.has_clots,
+            "basal_body_temp": b.basal_body_temp,
+            "pelvic_pain_intensity": b.pelvic_pain_intensity,
+            "record_date": str(b.record_date),
+        }
+        for b in bleeding_res.scalars().all()
+    ]
+
+    # Fetch verified lab markers ordered chronologically WITH report_date & unit for SI conversion & TTL
     labs_res = await db.execute(
-        select(LabAnalyte)
+        select(LabAnalyte, LabReport.report_date, LabReport.created_at)
         .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
         .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
-        .order_by(LabReport.report_date.asc(), LabReport.created_at.asc())
+        .order_by(LabReport.report_date.asc().nulls_first(), LabReport.created_at.asc())
     )
-    verified_labs = {l.analyte_name: l.numeric_value for l in labs_res.scalars().all()}
+    lab_rows = labs_res.all()
+    verified_labs = {analyte.analyte_name: analyte.numeric_value for analyte, _, _ in lab_rows}
+    lab_observations = [
+        {
+            "analyte_name": analyte.analyte_name,
+            "numeric_value": analyte.numeric_value,
+            "unit": analyte.unit,
+            "report_date": r_date,
+            "created_at": c_at,
+        }
+        for analyte, r_date, c_at in lab_rows
+    ]
 
-    eligibility = evaluate_observation_eligibility(daily_records_dict)
+    meds_res = await db.execute(
+        select(PatientMedication).where(
+            PatientMedication.patient_id == patient.id,
+            PatientMedication.is_active == True,
+        )
+    )
+    merged_meds: List[Any] = list(meds_res.scalars().all()) + list(patient.current_medications or [])
+
+    eligibility = evaluate_eligibility_snapshot(daily_records_dict)
     surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
     amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
 
-    matches = DifferentialScreeningEngine.evaluate_patient_differential(
+    matches, clinical_context = DifferentialScreeningEngine.evaluate_patient_differential_with_context(
         patient_age=datetime.now(timezone.utc).year - patient.birth_year,
         straw_stage=patient.straw_stage,
         daily_records=daily_records_dict,
         bleeding_records=bleeding_dicts,
         verified_labs=verified_labs,
-        total_recorded_days=eligibility["valid_observation_days"],
+        total_recorded_days=eligibility["gate_count_observation_days"],
         amenorrhea_days=amenorrhea_days,
+        lab_observations=lab_observations,
+        surgical_history=surg,
+        active_medications=merged_meds,
     )
 
     return {
@@ -388,7 +494,16 @@ async def get_differential_screenings(
         "screenings": matches,
         "verified_labs_used": verified_labs,
         "eligibility": eligibility,
+        "continuity": clinical_context["continuity"],
+        "clinical_context": clinical_context,
+        "suggested_workups": clinical_context["suggested_workups"],
+        "suppressed_rules": clinical_context["suppressed_rules"],
+        "confounder_notes": clinical_context["confounder_notes"],
+        "lab_audit": clinical_context["lab_audit"],
         "total_recorded_days": eligibility["valid_observation_days"],
         "required_observation_days": 30,
-        "is_eligible_for_differential": eligibility["is_eligible"],
+        "is_eligible_for_differential": (
+            eligibility["is_eligible"]
+            and clinical_context["screening_gate"] in ("open", "degraded")
+        ),
     }

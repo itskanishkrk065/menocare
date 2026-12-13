@@ -179,21 +179,29 @@ class PatientPrioritisationService:
                 })
 
         # -------------------------------------------------------------------
-        # 4. Tracking Gaps / Inactivity (>7 days without assessment)
+        # 4. Tracking Gaps / Inactivity (brief-pause tolerant for consistent loggers)
         # -------------------------------------------------------------------
-        latest_assessment_res = await db.execute(
+        recent_30d_cutoff = today - timedelta(days=30)
+        recent_assess_res = await db.execute(
             select(Assessment)
             .where(
                 Assessment.patient_id == patient_id,
                 Assessment.assessment_date <= today,
             )
             .order_by(Assessment.assessment_date.desc())
+            .limit(35)
         )
-        latest_assessment = latest_assessment_res.scalars().first()
+        recent_assessments = recent_assess_res.scalars().all()
+        latest_assessment = recent_assessments[0] if recent_assessments else None
 
         if latest_assessment:
             days_since_checkin = (today - latest_assessment.assessment_date).days
-            if days_since_checkin >= 7:
+            distinct_recent_30d = len({
+                a.assessment_date for a in recent_assessments if a.assessment_date >= recent_30d_cutoff
+            })
+            # Consistent loggers (>=18 days in 30d) get a brief-pause grace window (flag only >=10d)
+            gap_threshold = 10 if distinct_recent_30d >= 18 else 7
+            if days_since_checkin >= gap_threshold:
                 score += 15.0
                 reasons.append({
                     "category": "tracking_gap",

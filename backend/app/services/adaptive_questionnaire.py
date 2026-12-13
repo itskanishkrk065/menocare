@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 from backend.app.models import (
     QuestionnaireSession, PatientRotationTracker, Assessment, Response, BleedingRecord,
     AnomalyAlert, PatientProfile, PatientDoctorAccess, DoctorProfile, LabReport, LabAnalyte,
+    PatientMedication,
 )
 from backend.app.analytics.anomaly import AnomalyAlertEngine
 
@@ -1048,7 +1049,7 @@ class AdaptiveQuestionnaireScheduler:
         )
 
         hist_resp_res = await db.execute(
-            select(Response, Assessment.assessment_date)
+            select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
             .join(Assessment, Response.assessment_id == Assessment.id)
             .where(Assessment.patient_id == patient_id)
             .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
@@ -1059,6 +1060,8 @@ class AdaptiveQuestionnaireScheduler:
                 "intensity": r.Response.intensity,
                 "notes": r.Response.notes,
                 "date": str(r.assessment_date),
+                "assessment_id": r.id,
+                "completed_at": r.completed_at,
             }
             for r in hist_resp_res.all()
         ]
@@ -1080,9 +1083,9 @@ class AdaptiveQuestionnaireScheduler:
             for b in hist_bleeding_res.scalars().all()
         ]
 
-        # Chronologically ordered verified labs so the latest report value wins per analyte
+        # Chronologically ordered verified labs WITH report_date & unit
         labs_res = await db.execute(
-            select(LabAnalyte)
+            select(LabAnalyte, LabReport.report_date, LabReport.created_at)
             .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
             .where(
                 LabReport.patient_id == patient_id,
@@ -1093,7 +1096,26 @@ class AdaptiveQuestionnaireScheduler:
                 LabReport.created_at.asc(),
             )
         )
-        verified_labs = {lab.analyte_name: lab.numeric_value for lab in labs_res.scalars().all()}
+        lab_rows = labs_res.all()
+        verified_labs = {lab.analyte_name: lab.numeric_value for lab, _, _ in lab_rows}
+        lab_observations = [
+            {
+                "analyte_name": lab.analyte_name,
+                "numeric_value": lab.numeric_value,
+                "unit": lab.unit,
+                "report_date": r_date,
+                "created_at": c_at,
+            }
+            for lab, r_date, c_at in lab_rows
+        ]
+
+        meds_res = await db.execute(
+            select(PatientMedication).where(
+                PatientMedication.patient_id == patient_id,
+                PatientMedication.is_active == True,
+            )
+        )
+        merged_meds: List[Any] = list(meds_res.scalars().all()) + list(profile.current_medications or [])
 
         # Derive amenorrhea_days from surgical_history (with LMP fallback if available)
         surg = profile.surgical_history if isinstance(profile.surgical_history, dict) else {}
@@ -1116,60 +1138,25 @@ class AdaptiveQuestionnaireScheduler:
             verified_labs=verified_labs,
             total_recorded_days=len({r["date"] for r in daily_records if r.get("date")}),
             amenorrhea_days=amenorrhea_days,
+            lab_observations=lab_observations,
+            surgical_history=surg,
+            active_medications=merged_meds,
         )
         if not detected_alerts:
             return []
 
-        now_utc = datetime.now(timezone.utc)
-        window_cutoff = now_utc - timedelta(days=7)
-
         existing_res = await db.execute(
-            select(
-                AnomalyAlert.condition_code,
-                AnomalyAlert.created_at,
-                AnomalyAlert.is_acknowledged_by_patient,
-                AnomalyAlert.is_acknowledged_by_doctor,
-            ).where(AnomalyAlert.patient_id == patient_id)
+            select(AnomalyAlert).where(AnomalyAlert.patient_id == patient_id)
         )
-        recent_any_codes = set()
-        recent_open_codes = set()
-        all_open_codes = set()
-
-        for row in existing_res.all():
-            code = row.condition_code
-            created_utc = _as_utc(row.created_at)
-            is_within_window = created_utc is not None and created_utc >= window_cutoff
-            is_open = not (row.is_acknowledged_by_patient or row.is_acknowledged_by_doctor)
-            if is_open:
-                all_open_codes.add(code)
-            if is_within_window:
-                recent_any_codes.add(code)
-                if is_open:
-                    recent_open_codes.add(code)
+        filtered_alerts = AnomalyAlertEngine.filter_with_hysteresis_and_cooldown(
+            detected_alerts,
+            existing_res.scalars().all(),
+        )
 
         created_alerts: List[Tuple[Dict[str, Any], AnomalyAlert]] = []
-        for alert_data in detected_alerts:
-            code = alert_data["condition_code"]
-            is_emergency_red_flag = (
-                alert_data.get("severity_level") == "emergency"
-                or alert_data.get("trigger_type") == "red_flag"
-            )
-            if is_emergency_red_flag:
-                # Re-fire on new emergency red flags if prior was acknowledged or >7d old;
-                # only skip when an unacknowledged alert for the same code already exists within 7d.
-                if code in recent_open_codes:
-                    continue
-            else:
-                # Non-emergency alerts obey a 7-day cooldown (and avoid duplicate open alerts)
-                if code in recent_any_codes or code in all_open_codes:
-                    continue
-
+        for alert_data in filtered_alerts:
             alert_obj = AnomalyAlert(**alert_data)
             db.add(alert_obj)
-            # Guard against duplicate condition codes within a single engine run
-            recent_any_codes.add(code)
-            recent_open_codes.add(code)
-            all_open_codes.add(code)
             created_alerts.append((alert_data, alert_obj))
 
         if not created_alerts:

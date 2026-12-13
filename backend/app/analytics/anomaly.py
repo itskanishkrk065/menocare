@@ -10,14 +10,22 @@ Dispatches alerts when:
   with recent check-in activity)
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import re
-from typing import Any, Dict, List, Optional, Tuple
+import statistics
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from backend.app.analytics.differential import BLEEDING_STATUSES, DifferentialScreeningEngine
+from backend.app.analytics.canonical_score import classify_continuity
+from backend.app.analytics.cycle_predictor import _extract_surgical_flags
+from backend.app.analytics.differential import (
+    BLEEDING_STATUSES,
+    DifferentialScreeningEngine,
+    _extract_medication_context,
+)
 from backend.app.analytics.eligibility import (
     REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS,
     evaluate_observation_eligibility,
+    is_backfilled_completion,
     is_non_symptom_code,
     is_postmenopausal_stage,
     parse_record_date,
@@ -141,14 +149,20 @@ class AnomalyAlertEngine:
         total_recorded_days: Optional[int] = None,
         amenorrhea_days: int = 0,
         today: Optional[date] = None,
+        *,
+        lab_observations: Optional[List[Dict[str, Any]]] = None,
+        surgical_history: Optional[Dict[str, Any]] = None,
+        active_medications: Optional[Sequence[Any]] = None,
     ) -> List[Dict[str, Any]]:
         """Scans patient longitudinal data and returns a list of alert payloads to persist."""
         alerts: List[Dict[str, Any]] = []
         effective_today = today if today is not None else date.today()
         daily_records = daily_records or []
         bleeding_records = bleeding_records or []
+        surg_flags = _extract_surgical_flags(surgical_history)
+        med_ctx = _extract_medication_context(active_medications, effective_today)
 
-        # Determine authoritative observation day count for Tier B eligibility checks
+        # Determine authoritative observation day count & continuity state
         has_dated_daily_records = any(
             parse_record_date(r.get("date") or r.get("assessment_date")) is not None
             for r in daily_records
@@ -160,21 +174,30 @@ class AnomalyAlertEngine:
                 today=effective_today,
                 required_days=REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS,
             )
-            valid_days = eligibility["valid_observation_days"]
+            valid_days = eligibility["gate_count_observation_days"]
             effective_valid_days = (
                 min(valid_days, max(0, int(total_recorded_days)))
                 if total_recorded_days is not None
                 else valid_days
             )
+            continuity = classify_continuity(
+                daily_records,
+                today=effective_today,
+                lifetime_complete_days=effective_valid_days,
+            )
+            is_tier_b_eligible = (
+                effective_valid_days >= REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS
+                and continuity["screening_gate"] in ("open", "degraded")
+            )
+            freeze_acute_spikes = bool(continuity.get("freeze_acute_spikes"))
         else:
             effective_valid_days = max(0, int(total_recorded_days)) if total_recorded_days is not None else 0
-
-        is_tier_b_eligible = effective_valid_days >= REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS
+            is_tier_b_eligible = effective_valid_days >= REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS
+            freeze_acute_spikes = False
 
         # -------------------------------------------------------------------
         # 1. Clinical Red Flags (Immediate Day 1 Eligible)
         # -------------------------------------------------------------------
-        # Deduplicate bleeding records by record_date (keep latest, exclude future dates)
         dated_bleeding_by_date: Dict[date, Dict[str, Any]] = {}
         undated_bleeding: List[Dict[str, Any]] = []
         has_any_dated_bleeding = False
@@ -195,33 +218,54 @@ class AnomalyAlertEngine:
             else undated_bleeding
         )
 
-        # Check for Postmenopausal Bleeding (RED_PMB) — normalized stage + recent <= 30d
+        # Postmenopausal Bleeding (RED_PMB) — excluded post-hysterectomy
         has_red_pmb_alert = False
-        if is_postmenopausal_stage(straw_stage) and deduped_bleeding:
-            active_recent_bleeding = False
+        if surg_flags["has_uterus"] and is_postmenopausal_stage(straw_stage) and deduped_bleeding:
+            recent_bleeds = []
             for r in deduped_bleeding:
                 if r.get("status") not in BLEEDING_STATUSES:
                     continue
                 parsed = parse_record_date(r.get("record_date"))
                 if parsed is None or 0 <= (effective_today - parsed).days <= cls.PMB_ALERT_RECENCY_DAYS:
-                    active_recent_bleeding = True
-                    break
+                    recent_bleeds.append(r)
 
-            if active_recent_bleeding:
+            if recent_bleeds:
                 has_red_pmb_alert = True
                 rf = RED_FLAG_INDICATORS["RED_PMB"]
                 doc_text = f" with Dr. {doctor_name}" if doctor_name else " with your physician"
-                alerts.append({
-                    "patient_id": patient_id,
-                    "doctor_id": doctor_id,
-                    "trigger_type": "red_flag",
-                    "condition_code": "RED_PMB",
-                    "condition_name": rf["title"],
-                    "confidence_score": 95.0,
-                    "severity_level": "emergency",
-                    "description": rf["criteria"],
-                    "recommended_action": f"{rf['advisory']} Please schedule an urgent appointment{doc_text}.",
-                })
+                only_light_spotting = all(
+                    r.get("status") == "spotting" and not r.get("has_clots")
+                    for r in recent_bleeds
+                )
+                if med_ctx["early_continuous_hrt"] and only_light_spotting:
+                    alerts.append({
+                        "patient_id": patient_id,
+                        "doctor_id": doctor_id,
+                        "trigger_type": "red_flag",
+                        "condition_code": "RED_PMB",
+                        "condition_name": "Early HRT Breakthrough Spotting (Review)",
+                        "confidence_score": 65.0,
+                        "severity_level": "warning",
+                        "description": (
+                            "Light spotting reported within the first 6 months of starting continuous combined HRT "
+                            "(common adjustment effect, but warrants clinician awareness)."
+                        ),
+                        "recommended_action": (
+                            f"Monitor flow; schedule a review{doc_text} if bleeding becomes heavier, passes clots, or persists beyond 6 months."
+                        ),
+                    })
+                else:
+                    alerts.append({
+                        "patient_id": patient_id,
+                        "doctor_id": doctor_id,
+                        "trigger_type": "red_flag",
+                        "condition_code": "RED_PMB",
+                        "condition_name": rf["title"],
+                        "confidence_score": 95.0,
+                        "severity_level": "emergency",
+                        "description": rf["criteria"],
+                        "recommended_action": f"{rf['advisory']} Please schedule an urgent appointment{doc_text}.",
+                    })
 
         # -------------------------------------------------------------------
         # 1b. Acute Red Flags: chest pain / DVT / psychological crisis (Day 1 eligible)
@@ -237,9 +281,9 @@ class AnomalyAlertEngine:
         )
 
         # -------------------------------------------------------------------
-        # 2. Disease Pattern Matching (strictly 30-day gated by Differential Engine)
+        # 2. Disease Pattern Matching (3-axis gated + evidence-tiered + cluster-arbitrated)
         # -------------------------------------------------------------------
-        differential_matches = DifferentialScreeningEngine.evaluate_patient_differential(
+        differential_matches, _diff_ctx = DifferentialScreeningEngine.evaluate_patient_differential_with_context(
             patient_age=patient_age,
             straw_stage=straw_stage,
             daily_records=daily_records,
@@ -248,14 +292,24 @@ class AnomalyAlertEngine:
             total_recorded_days=total_recorded_days,
             amenorrhea_days=amenorrhea_days,
             today=effective_today,
+            lab_observations=lab_observations,
+            surgical_history=surgical_history,
+            active_medications=active_medications,
         )
 
         for match in differential_matches:
             if match["confidence_score"] < 60.0:
                 continue
 
-            # Keep RED_PMB as the dedicated Tier A red flag for postmenopausal bleeding,
-            # while NOT suppressing ENDOMETRIAL_HYPERPLASIA when triggered legitimately by Tier B.
+            # Preliminary symptom-only findings (intermittent/flare-biased) never blast alarming alerts
+            ev_strength = match.get("evidence_strength", "moderate")
+            if ev_strength == "preliminary":
+                continue
+
+            # Secondary overlapping cluster differentials do not fire duplicate alerts unless lab-confirmed (high)
+            if match.get("cluster_role") == "secondary_differential" and ev_strength != "high":
+                continue
+
             if match["condition_code"] == "ENDOMETRIAL_HYPERPLASIA":
                 if has_red_pmb_alert:
                     continue
@@ -264,6 +318,7 @@ class AnomalyAlertEngine:
 
             doc_text = f" with Dr. {doctor_name}" if doctor_name else " with your healthcare provider"
             criteria_summary = "; ".join(match["matching_criteria_met"][:2])
+            severity = "urgent" if (match["confidence_score"] >= 75.0 and ev_strength == "high") else "warning"
 
             alerts.append({
                 "patient_id": patient_id,
@@ -272,7 +327,7 @@ class AnomalyAlertEngine:
                 "condition_code": match["condition_code"],
                 "condition_name": f"Potential {match['condition_name']}",
                 "confidence_score": match["confidence_score"],
-                "severity_level": "urgent" if match["confidence_score"] >= 75.0 else "warning",
+                "severity_level": severity,
                 "description": f"Clinical pattern detected ({match['confidence_score']}% confidence): {criteria_summary}.",
                 "recommended_action": (
                     f"A screening pattern matching {match['condition_name']} was identified. "
@@ -282,29 +337,35 @@ class AnomalyAlertEngine:
             })
 
         # -------------------------------------------------------------------
-        # 3. Statistical Escalation Spike (30-day baseline, >= 10 baseline points, recent)
+        # 3. Robust Personal-Variance Statistical Escalation (Median/MAD + 5d cluster span)
         # -------------------------------------------------------------------
-        recent_symptom_jump = cls._detect_recent_symptom_spike(daily_records, today=effective_today)
-        if recent_symptom_jump:
-            doc_text = f" with Dr. {doctor_name}" if doctor_name else " with your clinician"
-            alerts.append({
-                "patient_id": patient_id,
-                "doctor_id": doctor_id,
-                "trigger_type": "statistical_spike",
-                "condition_code": recent_symptom_jump["symptom_code"],
-                "condition_name": f"Acute Escalation in {recent_symptom_jump['symptom_name']}",
-                "confidence_score": 80.0,
-                "severity_level": "warning",
-                "description": (
-                    f"Reported {recent_symptom_jump['symptom_name']} severity escalated from a 30-day "
-                    f"baseline of {recent_symptom_jump['baseline_avg']:.1f} to {recent_symptom_jump['recent_avg']:.1f} "
-                    f"(delta: +{recent_symptom_jump['delta']:.1f})."
-                ),
-                "recommended_action": (
-                    f"Significant symptom escalation observed over the last 3 days. "
-                    f"Consider scheduling a follow-up consultation{doc_text} to discuss symptom relief options."
-                ),
-            })
+        if not freeze_acute_spikes:
+            recent_symptom_jump = cls._detect_recent_symptom_spike(daily_records, today=effective_today)
+            if recent_symptom_jump:
+                doc_text = f" with Dr. {doctor_name}" if doctor_name else " with your clinician"
+                hrt_note = (
+                    " Note: occurred within 14 days of a recent HRT/treatment adjustment."
+                    if med_ctx["hrt_days_since_start"] is not None and med_ctx["hrt_days_since_start"] <= 14
+                    else ""
+                )
+                alerts.append({
+                    "patient_id": patient_id,
+                    "doctor_id": doctor_id,
+                    "trigger_type": "statistical_spike",
+                    "condition_code": recent_symptom_jump["symptom_code"],
+                    "condition_name": f"Acute Escalation in {recent_symptom_jump['symptom_name']}",
+                    "confidence_score": 80.0,
+                    "severity_level": "warning",
+                    "description": (
+                        f"Reported {recent_symptom_jump['symptom_name']} severity escalated from a personal "
+                        f"baseline median of {recent_symptom_jump['baseline_avg']:.1f} to {recent_symptom_jump['recent_avg']:.1f} "
+                        f"(delta: +{recent_symptom_jump['delta']:.1f}, modified z: {recent_symptom_jump['modified_z']:.1f}).{hrt_note}"
+                    ),
+                    "recommended_action": (
+                        f"Significant sustained symptom escalation observed over recent check-ins. "
+                        f"Consider scheduling a follow-up consultation{doc_text} to discuss symptom relief options."
+                    ),
+                })
 
         return alerts
 
@@ -610,17 +671,47 @@ class AnomalyAlertEngine:
             for day in recent_days
         )
 
+    SPIKE_RECENT_MAX_SPAN_DAYS: int = 5
+    SPIKE_MIN_DELTA: float = 1.5
+    SPIKE_MIN_MODIFIED_Z: float = 2.5
+    SPIKE_MAD_FLOOR: float = 0.35
+    CHRONIC_COOLDOWN_DAYS: int = 30
+    CHRONIC_COOLDOWN_ESCALATION_DELTA: float = 15.0
+    HYSTERESIS_RESOLVE_THRESHOLD: float = 45.0
+
+    @classmethod
+    def _robust_spike_metrics(
+        cls,
+        baseline_values: List[float],
+        recent_values: List[float],
+    ) -> Optional[Tuple[float, float, float, float]]:
+        """Computes (baseline_median, recent_median, delta, modified_z) via Median + MAD."""
+        if not baseline_values or not recent_values:
+            return None
+        b_med = float(statistics.median(baseline_values))
+        r_med = float(statistics.median(recent_values))
+        deviations = [abs(v - b_med) for v in baseline_values]
+        mad = float(statistics.median(deviations))
+        sigma_robust = max(cls.SPIKE_MAD_FLOOR, 1.4826 * mad)
+        delta = r_med - b_med
+        mod_z = delta / sigma_robust
+        return b_med, r_med, delta, mod_z
+
     @classmethod
     def _detect_recent_symptom_spike(
         cls,
         daily_records: List[Dict[str, Any]],
         today: Optional[date] = None,
     ) -> Optional[Dict[str, Any]]:
-        """Detects if any canonical symptom jumped by delta >= 2.0 over a 30-day baseline (>=10 baseline points).
+        """Detects sustained personal-variance escalation via Robust Median + MAD Modified Z-Score.
 
-        Canonicalizes codes via CODE_ALIASES, skips non-symptom metadata codes (CORE_BL_STAT, ADAPT_*, MRS_*),
-        deduplicates by calendar date (keeping latest), skips None/invalid intensities, checks recency, and
-        returns human-readable symptom display names from SYMPTOM_CATALOG.
+        Safeguards:
+        - Excludes backfilled check-ins (>72h after assessment_date).
+        - Requires recent 3-check-in cluster to fall within <= 5 calendar days (no scattered fake spikes)
+          and latest check-in within <= 3 calendar days of today.
+        - Requires >= 10 baseline points within 45 days before the recent cluster.
+        - Fires only when recent_median >= 3.0 AND delta >= 1.5 AND modified_z >= 2.5
+          AND at least 2 of the last 3 entries are >= 3.0.
         """
         if not daily_records:
             return None
@@ -645,8 +736,11 @@ class AnomalyAlertEngine:
             parsed_day = parse_record_date(rec.get("date") or rec.get("assessment_date"))
             if parsed_day is not None:
                 has_any_dated = True
-                if parsed_day <= effective_today:
-                    dated_by_code.setdefault(code, {})[parsed_day] = intensity
+                if parsed_day > effective_today:
+                    continue
+                if is_backfilled_completion(parsed_day, rec.get("completed_at")):
+                    continue
+                dated_by_code.setdefault(code, {})[parsed_day] = intensity
             else:
                 undated_by_code.setdefault(code, []).append(intensity)
 
@@ -661,30 +755,39 @@ class AnomalyAlertEngine:
 
                 recent_dates = sorted_dates[-3:]
                 latest_date = recent_dates[-1]
-                # Only trigger on recent escalations
+                # Latest must be recent (<= 3d) AND all 3 recent points must cluster within <= 5 calendar days
                 if (effective_today - latest_date).days > cls.ACUTE_RECENCY_DAYS:
                     continue
+                if (recent_dates[-1] - recent_dates[0]).days > cls.SPIKE_RECENT_MAX_SPAN_DAYS:
+                    continue
 
-                baseline_window_start = recent_dates[0] - timedelta(days=30)
+                baseline_window_start = recent_dates[0] - timedelta(days=45)
                 baseline_dates = [
                     d for d in sorted_dates[:-3] if d >= baseline_window_start
                 ]
                 if len(baseline_dates) < 10:
                     continue
 
-                baseline = sum(day_map[d] for d in baseline_dates) / len(baseline_dates)
-                recent = sum(day_map[d] for d in recent_dates) / len(recent_dates)
-                delta = recent - baseline
-                if delta >= 2.0 and recent >= 3.0:
+                baseline_vals = [day_map[d] for d in baseline_dates]
+                recent_vals = [day_map[d] for d in recent_dates]
+                if sum(1 for v in recent_vals if v >= 3.0) < 2:
+                    continue
+
+                metrics = cls._robust_spike_metrics(baseline_vals, recent_vals)
+                if metrics is None:
+                    continue
+                b_med, r_med, delta, mod_z = metrics
+                if r_med >= 3.0 and delta >= cls.SPIKE_MIN_DELTA and mod_z >= cls.SPIKE_MIN_MODIFIED_Z:
                     display_name = SYMPTOM_CATALOG.get(code, {}).get("name", code)
                     candidate = {
                         "symptom_code": code,
                         "symptom_name": display_name,
-                        "baseline_avg": round(baseline, 2),
-                        "recent_avg": round(recent, 2),
+                        "baseline_avg": round(b_med, 2),
+                        "recent_avg": round(r_med, 2),
                         "delta": round(delta, 2),
+                        "modified_z": round(mod_z, 2),
                     }
-                    if best_spike is None or candidate["delta"] > best_spike["delta"]:
+                    if best_spike is None or candidate["modified_z"] > best_spike["modified_z"]:
                         best_spike = candidate
             return best_spike
 
@@ -697,18 +800,147 @@ class AnomalyAlertEngine:
             if len(baseline_slice) < 10:
                 continue
             recent_slice = intensities[-3:]
-            baseline = sum(baseline_slice) / len(baseline_slice)
-            recent = sum(recent_slice) / len(recent_slice)
-            delta = recent - baseline
-            if delta >= 2.0 and recent >= 3.0:
+            if sum(1 for v in recent_slice if v >= 3.0) < 2:
+                continue
+            metrics = cls._robust_spike_metrics(baseline_slice, recent_slice)
+            if metrics is None:
+                continue
+            b_med, r_med, delta, mod_z = metrics
+            if r_med >= 3.0 and delta >= cls.SPIKE_MIN_DELTA and mod_z >= cls.SPIKE_MIN_MODIFIED_Z:
                 display_name = SYMPTOM_CATALOG.get(code, {}).get("name", code)
                 candidate = {
                     "symptom_code": code,
                     "symptom_name": display_name,
-                    "baseline_avg": round(baseline, 2),
-                    "recent_avg": round(recent, 2),
+                    "baseline_avg": round(b_med, 2),
+                    "recent_avg": round(r_med, 2),
                     "delta": round(delta, 2),
+                    "modified_z": round(mod_z, 2),
                 }
-                if best_spike is None or candidate["delta"] > best_spike["delta"]:
+                if best_spike is None or candidate["modified_z"] > best_spike["modified_z"]:
                     best_spike = candidate
         return best_spike
+
+    @classmethod
+    def filter_with_hysteresis_and_cooldown(
+        cls,
+        candidate_alerts: List[Dict[str, Any]],
+        existing_alerts: Sequence[Any],
+        *,
+        now_utc: Optional[datetime] = None,
+    ) -> List[Dict[str, Any]]:
+        """Deduplicates alerts using asymmetric hysteresis and 30-day chronic cooldown.
+
+        - Emergency / Tier A red flags: suppressed only when an unacknowledged alert for the
+          same condition_code already exists within 7 days.
+        - Chronic disease_pattern / statistical_spike alerts:
+          - Suppressed if an unacknowledged alert already exists for the same condition_code.
+          - After acknowledgment, obeys a 30-day cooldown UNLESS new confidence exceeds the
+            most recent prior alert's confidence by >= 15 points (meaningful new evidence).
+        """
+        ref_now = now_utc if now_utc is not None else datetime.now(timezone.utc)
+        red_flag_cutoff = ref_now - timedelta(days=7)
+        chronic_cutoff = ref_now - timedelta(days=cls.CHRONIC_COOLDOWN_DAYS)
+
+        def _get(obj: Any, attr: str, default: Any = None) -> Any:
+            return obj.get(attr, default) if isinstance(obj, dict) else getattr(obj, attr, default)
+
+        def _as_utc(dt: Any) -> Optional[datetime]:
+            if dt is None:
+                return None
+            if isinstance(dt, str):
+                text = dt.strip()
+                if text.endswith("Z"):
+                    text = text[:-1] + "+00:00"
+                try:
+                    dt = datetime.fromisoformat(text)
+                except ValueError:
+                    return None
+            if isinstance(dt, datetime):
+                return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+            return None
+
+        recent_open_codes: set[str] = set()
+        all_open_codes: set[str] = set()
+        latest_chronic_by_code: Dict[str, Tuple[datetime, float]] = {}
+
+        for ex in existing_alerts or []:
+            code = _get(ex, "condition_code")
+            if not code:
+                continue
+            created = _as_utc(_get(ex, "created_at"))
+            ack_p = bool(_get(ex, "is_acknowledged_by_patient", False))
+            ack_d = bool(_get(ex, "is_acknowledged_by_doctor", False))
+            is_open = not (ack_p or ack_d)
+            if is_open:
+                all_open_codes.add(code)
+                if created is None or created >= red_flag_cutoff:
+                    recent_open_codes.add(code)
+            if created is not None and created >= chronic_cutoff:
+                conf = float(_get(ex, "confidence_score", 0.0) or 0.0)
+                prev = latest_chronic_by_code.get(code)
+                if prev is None or created > prev[0]:
+                    latest_chronic_by_code[code] = (created, conf)
+
+        emitted: List[Dict[str, Any]] = []
+        seen_batch: set[str] = set()
+
+        for cand in candidate_alerts or []:
+            code = cand.get("condition_code")
+            is_emergency = (
+                str(cand.get("severity_level") or "").lower() == "emergency"
+                or str(cand.get("trigger_type") or "").lower() == "red_flag"
+            )
+            if code:
+                if code in seen_batch:
+                    continue
+                if is_emergency:
+                    if code in recent_open_codes:
+                        continue
+                else:
+                    if code in all_open_codes:
+                        continue
+                    prior = latest_chronic_by_code.get(code)
+                    if prior is not None:
+                        _, prior_conf = prior
+                        new_conf = float(cand.get("confidence_score") or 0.0)
+                        if new_conf < prior_conf + cls.CHRONIC_COOLDOWN_ESCALATION_DELTA:
+                            continue
+                seen_batch.add(code)
+            emitted.append(cand)
+
+        return emitted
+
+    @classmethod
+    def evaluate_alert_resolutions(
+        cls,
+        open_alerts: Sequence[Any],
+        current_screenings: List[Dict[str, Any]],
+        suppressed_rules: Optional[Dict[str, str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Identifies open chronic alerts that qualify for deterministic hysteresis resolution.
+
+        An open `disease_pattern` alert resolves when:
+        - Its condition was explicitly ruled out by fresh normal labs (`suppressed_rules`), OR
+        - Its current confidence dropped strictly below `HYSTERESIS_RESOLVE_THRESHOLD` (< 45%).
+        """
+        suppressed = suppressed_rules or {}
+        by_code = {s["condition_code"]: float(s.get("confidence_score") or 0.0) for s in current_screenings or []}
+        resolved: List[Dict[str, Any]] = []
+
+        for al in open_alerts or []:
+            trig = al.get("trigger_type") if isinstance(al, dict) else getattr(al, "trigger_type", None)
+            if trig != "disease_pattern":
+                continue
+            code = al.get("condition_code") if isinstance(al, dict) else getattr(al, "condition_code", None)
+            al_id = al.get("id") if isinstance(al, dict) else getattr(al, "id", None)
+            if not code:
+                continue
+            if code in suppressed:
+                resolved.append({"alert_id": al_id, "condition_code": code, "reason": suppressed[code]})
+            elif by_code.get(code, 0.0) < cls.HYSTERESIS_RESOLVE_THRESHOLD:
+                resolved.append({
+                    "alert_id": al_id,
+                    "condition_code": code,
+                    "reason": f"Pattern confidence dropped below hysteresis resolution threshold ({by_code.get(code, 0.0):.1f}% < {cls.HYSTERESIS_RESOLVE_THRESHOLD:.0f}%).",
+                })
+        return resolved
