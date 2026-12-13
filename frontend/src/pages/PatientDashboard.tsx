@@ -1274,6 +1274,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                     <CycleCalendarView
                       history={history}
                       strawStage={profile?.straw_stage || 'early_transition'}
+                      cyclePrediction={overview?.cycle_prediction ?? null}
                     />
                   );
                 case 'cm_medication_adherence':

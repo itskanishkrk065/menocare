@@ -906,16 +906,22 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
 
           {/* 3-Column Hairline-Divided Clinical Metrics Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]">
-            {/* Metric 1: Avg Daily Burden + MiniSparkline */}
+            {/* Metric 1: Single Canonical Symptom Score + History Sparkline */}
             <div className="pb-4 sm:pb-0 sm:pr-5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-medium text-[var(--text-muted)]">
-                  Avg Daily Burden
+                  Symptom Score
                 </span>
-                {burdenTier && (
-                  <StatusPill tone={tierToTone(burdenTier)} className="text-[10.5px] px-2 py-0">
-                    {burdenTier}
+                {overview?.canonical_symptom_score?.status === 'inconsistent_recent_data' ? (
+                  <StatusPill tone="caution" className="text-[10.5px] px-2 py-0">
+                    Inconsistent
                   </StatusPill>
+                ) : (
+                  burdenTier && (
+                    <StatusPill tone={tierToTone(burdenTier)} className="text-[10.5px] px-2 py-0">
+                      {burdenTier}
+                    </StatusPill>
+                  )
                 )}
               </div>
 
@@ -936,8 +942,10 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
               </div>
 
               <p className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
-                {burdenSparkValues.length > 1
-                  ? `${burdenSparkValues.length} scored days in window`
+                {overview?.canonical_symptom_score?.status === 'inconsistent_recent_data'
+                  ? 'Recent check-ins inconsistent — score paused'
+                  : burdenSparkValues.length > 1
+                  ? `${burdenSparkValues.length} scored days in ${selectedDays}d history`
                   : 'Log check-ins to track trajectory'}
               </p>
             </div>

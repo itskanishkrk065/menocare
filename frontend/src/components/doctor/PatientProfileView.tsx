@@ -2255,15 +2255,42 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-[var(--text-muted)]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]" />
-                          <span>Daily score</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
-                          <span>7-day rolling avg</span>
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-[var(--text-muted)]">
+                        <div className="flex flex-wrap items-center gap-4">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[var(--chart-1)]" />
+                            <span>Daily score</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
+                            <span>7-day rolling avg</span>
+                          </span>
+                        </div>
+                        {patientOverview?.cycle_prediction && (
+                          <span className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] tabular-nums">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              Next Predicted Period:
+                            </span>
+                            {patientOverview.cycle_prediction.predicted_next_start ? (
+                              <span>
+                                {patientOverview.cycle_prediction.predicted_next_start}
+                                {patientOverview.cycle_prediction.estimated_cycle_length_days
+                                  ? ` (~${Math.round(patientOverview.cycle_prediction.estimated_cycle_length_days)}d cycle · ${patientOverview.cycle_prediction.regularity.replace(/_/g, ' ')})`
+                                  : ''}
+                              </span>
+                            ) : (
+                              <span>
+                                {patientOverview.cycle_prediction.status === 'not_applicable_postmenopause'
+                                  ? 'Postmenopausal (N/A)'
+                                  : patientOverview.cycle_prediction.status === 'not_applicable_surgical'
+                                  ? 'Surgical (N/A)'
+                                  : patientOverview.cycle_prediction.status === 'masked_by_hormonal_therapy'
+                                  ? 'Masked by hormonal therapy'
+                                  : 'Insufficient cycle logs'}
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </div>
                     </section>
 

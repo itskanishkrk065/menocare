@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Droplet, Activity, Flame } from 'lucide-react';
+import { Droplet, Activity, Flame, CalendarClock } from 'lucide-react';
 import { translateStage } from '../../utils/terminology';
+import type { CyclePrediction } from '../../types/patientOverview';
 import {
   buildMonthMatrix,
   getLocalTodayISO,
@@ -12,7 +13,16 @@ import { SlideDrawer, StatusPill } from '../shared';
 interface CycleCalendarViewProps {
   history: any[];
   strawStage?: string;
+  cyclePrediction?: CyclePrediction | null;
   onSelectDate?: (date: string) => void;
+}
+
+function formatShortCalendarDate(iso?: string | null): string {
+  if (!iso) return '—';
+  const parts = iso.slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 const CANONICAL_SYMPTOM_NAMES: Record<string, string> = {
@@ -102,6 +112,7 @@ function getPelvicPain(record: any): number | null {
 export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
   history,
   strawStage = 'early_transition',
+  cyclePrediction,
   onSelectDate,
 }) => {
   const [currentMonthDate, setCurrentMonthDate] = useState<Date>(() => new Date());
@@ -159,6 +170,21 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
     }).format(new Date(y, m - 1, d));
   }, [selectedIso]);
 
+  const isPredictedWindowDay = (iso: string): boolean => {
+    if (
+      !cyclePrediction ||
+      !cyclePrediction.is_applicable ||
+      !cyclePrediction.predicted_window_start ||
+      !cyclePrediction.predicted_window_end
+    ) {
+      return false;
+    }
+    return (
+      iso >= cyclePrediction.predicted_window_start &&
+      iso <= cyclePrediction.predicted_window_end
+    );
+  };
+
   const getCellToneClass = (cell: { iso: string; inCurrentMonth: boolean; isToday: boolean }) => {
     if (!cell.inCurrentMonth) {
       return 'bg-[var(--surface-tint)] border-transparent opacity-40 hover:opacity-75';
@@ -176,6 +202,9 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
     }
     if (flow === 'heavy') {
       return 'bg-[var(--blush-fill)] border-2 border-[var(--status-error)] text-[var(--blush-text)]';
+    }
+    if (isPredictedWindowDay(cell.iso)) {
+      return 'bg-[var(--peach-fill)] border border-dashed border-[var(--urgent-border)] text-[var(--text-primary)]';
     }
     if (cell.isToday) {
       return 'bg-[var(--accent-wash)] border-[var(--accent-border)]';
@@ -224,6 +253,75 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Next Predicted Period Banner */}
+      {cyclePrediction && (
+        <div
+          aria-label="Next Predicted Period"
+          className="rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[var(--peach-fill)] text-[var(--blush-text)] flex items-center justify-center shrink-0 mt-0.5">
+              <CalendarClock className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                  Next Predicted Period
+                </span>
+                {cyclePrediction.status === 'predicted' || cyclePrediction.status === 'expected_soon' ? (
+                  <StatusPill tone="accent" dot className="tabular-nums text-[11px]">
+                    {cyclePrediction.days_until_predicted_start != null && cyclePrediction.days_until_predicted_start > 0
+                      ? `In ${cyclePrediction.days_until_predicted_start} ${cyclePrediction.days_until_predicted_start === 1 ? 'day' : 'days'}`
+                      : 'Expected soon'}
+                  </StatusPill>
+                ) : cyclePrediction.status === 'overdue' ? (
+                  <StatusPill tone="caution" dot className="tabular-nums text-[11px]">
+                    {cyclePrediction.days_overdue}d past estimate
+                  </StatusPill>
+                ) : (
+                  <StatusPill tone="neutral" className="text-[11px]">
+                    {cyclePrediction.status === 'not_applicable_postmenopause'
+                      ? 'Postmenopause'
+                      : cyclePrediction.status === 'not_applicable_surgical'
+                      ? 'Not applicable'
+                      : cyclePrediction.status === 'masked_by_hormonal_therapy'
+                      ? 'Hormonal therapy'
+                      : 'Needs more cycle data'}
+                  </StatusPill>
+                )}
+              </div>
+              <p className="text-[12.5px] text-[var(--text-secondary)] leading-relaxed">
+                {cyclePrediction.message}
+              </p>
+              {cyclePrediction.clinical_notes && cyclePrediction.clinical_notes.length > 0 && (
+                <p className="text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+                  {cyclePrediction.clinical_notes[0]}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {cyclePrediction.predicted_next_start && (
+            <div className="shrink-0 sm:text-right pl-12 sm:pl-0">
+              <div className="font-sans text-[18px] font-semibold text-[var(--text-primary)] tabular-nums leading-tight">
+                {formatShortCalendarDate(cyclePrediction.predicted_next_start)}
+              </div>
+              {cyclePrediction.predicted_window_start && cyclePrediction.predicted_window_end && (
+                <div className="text-[11.5px] text-[var(--text-muted)] tabular-nums mt-0.5">
+                  Window: {formatShortCalendarDate(cyclePrediction.predicted_window_start)} –{' '}
+                  {formatShortCalendarDate(cyclePrediction.predicted_window_end)}
+                </div>
+              )}
+              {cyclePrediction.estimated_cycle_length_days != null && (
+                <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  ~{Math.round(cyclePrediction.estimated_cycle_length_days)}d avg cycle
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Unified Calendar Navigation */}
       <MenoCalendarHeader
@@ -349,6 +447,12 @@ export const CycleCalendarView: React.FC<CycleCalendarViewProps> = ({
           <span className="w-3 h-3 rounded-full bg-[var(--peach-fill)] border border-[var(--caution-border)]" />
           Spotting
         </span>
+        {cyclePrediction?.predicted_window_start && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[var(--peach-fill)] border border-dashed border-[var(--urgent-border)]" />
+            Predicted period
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-full bg-[var(--blush-fill)] border border-[var(--urgent-border)]" />
           Light / Normal Flow

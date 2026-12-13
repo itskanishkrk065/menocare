@@ -385,12 +385,27 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
     const overview = cached?.overview ?? null;
     const labReports = cached?.labReports ?? [];
 
-    const burdenScore = overview?.overall_summary?.avg_daily_burden ?? null;
-    const burdenTier = overview?.overall_summary?.burden_tier ?? null;
-    const burdenDirection = overview?.overall_summary?.direction ?? null;
+    const canonicalScore = overview?.canonical_symptom_score ?? null;
+    const burdenScore =
+      canonicalScore !== null
+        ? canonicalScore.score
+        : overview?.overall_summary?.avg_daily_burden ?? null;
+    const burdenTier =
+      canonicalScore !== null
+        ? canonicalScore.tier
+        : overview?.overall_summary?.burden_tier ?? null;
+    const burdenDirection =
+      canonicalScore !== null
+        ? canonicalScore.direction
+        : overview?.overall_summary?.direction ?? null;
+    const isInconsistentScore =
+      canonicalScore?.status === 'inconsistent_recent_data' ||
+      canonicalScore?.status === 'stale_data';
 
-    const trendBadge: { label: string; tone: 'positive' | 'urgent' | 'neutral' } =
-      burdenDirection === 'stable'
+    const trendBadge: { label: string; tone: 'positive' | 'urgent' | 'caution' | 'neutral' } =
+      isInconsistentScore
+        ? { label: 'Inconsistent', tone: 'caution' }
+        : burdenDirection === 'stable'
         ? { label: 'Steady', tone: 'positive' }
         : burdenDirection === 'improving'
         ? { label: 'Improving', tone: 'positive' }
@@ -496,6 +511,11 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
                   {trendBadge.label}
                 </StatusPill>
               </div>
+            )}
+            {!isFetchingTelemetry && isInconsistentScore && (
+              <p className="text-[11.5px] text-[var(--text-secondary)] leading-snug">
+                Recent check-ins have been inconsistent — current score paused.
+              </p>
             )}
           </div>
 

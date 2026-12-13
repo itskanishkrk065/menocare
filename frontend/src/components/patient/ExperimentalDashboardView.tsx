@@ -220,8 +220,26 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
     setSelectedTrendCode(toCanonicalSymptomCode(selectedSymptomCode));
   }, [selectedSymptomCode]);
 
-  const avgBurden = overview.overall_summary.avg_daily_burden;
+  const canonicalScore = overview.canonical_symptom_score ?? null;
+  const avgBurden =
+    canonicalScore !== null
+      ? canonicalScore.score
+      : overview.overall_summary.avg_daily_burden;
+  const isInconsistentScore =
+    canonicalScore?.status === 'inconsistent_recent_data' ||
+    canonicalScore?.status === 'stale_data';
   const severity = avgBurden !== null ? scoreToSeverity(avgBurden) : null;
+  const cyclePrediction = overview.cycle_prediction ?? null;
+
+  const formatShortIso = (iso?: string | null) => {
+    if (!iso) return '—';
+    const parts = iso.slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
 
   const sleepStats = useMemo(() => {
     const fromRanking = overview.symptom_ranking.find(
@@ -453,8 +471,8 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
             aria-label="Symptom Score"
             className="mc-studio-card p-4 sm:p-6 space-y-3.5 sm:space-y-5 scroll-mt-20"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1.5 sm:space-y-2 min-w-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1.5 sm:space-y-2 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
                     {activeSymptomTrend ? activeSymptomTrend.name : 'Symptom Score'}
@@ -486,6 +504,10 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                     <StatusPill tone={severityToTone(activeSymptomSeverity.label)}>
                       {activeSymptomSeverity.label}
                     </StatusPill>
+                  ) : isInconsistentScore ? (
+                    <StatusPill tone="caution" dot>
+                      Inconsistent recent logs
+                    </StatusPill>
                   ) : (
                     severity && (
                       <StatusPill tone={severityToTone(severity.label)}>
@@ -493,13 +515,31 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                       </StatusPill>
                     )
                   )}
+                  <span className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
+                    {activeSymptomTrend
+                      ? `${selectedDays}-day history`
+                      : `Graph: ${selectedDays}-day history`}
+                  </span>
                 </div>
+
+                {!activeSymptomTrend && isInconsistentScore && canonicalScore?.message && (
+                  <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                    {canonicalScore.message}
+                    {canonicalScore.last_known_score && (
+                      <span className="text-[var(--text-muted)]">
+                        {' '}
+                        (Last recorded: {canonicalScore.last_known_score.score}/24 on{' '}
+                        {formatShortIso(canonicalScore.last_known_score.as_of_date)})
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
 
               <button
                 type="button"
                 onClick={onOpenReport}
-                className="mc-press min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="mc-press shrink-0 min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Report</span>
                 <ArrowRight
@@ -657,13 +697,36 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
 
                   <div className="pl-4 sm:pl-5 space-y-1">
                     <span className="text-[12px] text-[var(--text-muted)] block">
-                      Last Period
+                      {cyclePrediction?.predicted_next_start
+                        ? 'Next Predicted Period'
+                        : 'Last Period'}
                     </span>
-                    <span className="font-sans text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-tight block">
-                      {cycleSnapshot ? `${cycleSnapshot.daysSince}d` : '—'}
+                    <span className="font-sans text-[24px] sm:text-[28px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-tight block">
+                      {cyclePrediction?.predicted_next_start
+                        ? formatShortIso(cyclePrediction.predicted_next_start)
+                        : cycleSnapshot
+                        ? `${cycleSnapshot.daysSince}d`
+                        : '—'}
                     </span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] block">
-                      {cycleSnapshot ? 'Days ago' : 'Not recorded'}
+                    <span className="text-[11.5px] text-[var(--text-muted)] block tabular-nums">
+                      {cyclePrediction?.predicted_next_start
+                        ? cyclePrediction.status === 'overdue'
+                          ? `${cyclePrediction.days_overdue}d past estimate`
+                          : cyclePrediction.days_until_predicted_start != null &&
+                            cyclePrediction.days_until_predicted_start > 0
+                          ? `In ${cyclePrediction.days_until_predicted_start}d · ~${Math.round(
+                              cyclePrediction.estimated_cycle_length_days || 28
+                            )}d cycle`
+                          : 'Expected soon'
+                        : cyclePrediction && !cyclePrediction.is_applicable
+                        ? cyclePrediction.status === 'not_applicable_postmenopause'
+                          ? 'Postmenopause'
+                          : cyclePrediction.status === 'masked_by_hormonal_therapy'
+                          ? 'Hormonal therapy'
+                          : 'Not applicable'
+                        : cycleSnapshot
+                        ? 'Days ago'
+                        : 'Log ≥2 periods'}
                     </span>
                   </div>
                 </div>
