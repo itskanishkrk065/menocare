@@ -200,19 +200,24 @@ def test_insufficient_history_safeguard():
 
 
 def test_persistent_shift_vs_isolated_spike():
-    """Verifies distinction between persistent elevation and isolated spikes."""
+    """Verifies distinction between persistent elevation and isolated spikes after 30-day buffer."""
+    from datetime import timedelta
+
+    start = date(2026, 1, 1)
     baseline_records = [
-        {"question_code": "CORE_VM_HF", "intensity": 1, "date": f"2026-01-{i:02d}"}
-        for i in range(1, 20)
+        {"question_code": "CORE_VM_HF", "intensity": 1, "date": (start + timedelta(days=i)).isoformat()}
+        for i in range(30)
     ]
 
-    # Scenario A: Persistent shift (3 consecutive elevated days at intensity 4)
+    # Scenario A: Persistent shift (3 consecutive elevated days at intensity 4 after 30d baseline)
     persistent_records = baseline_records + [
-        {"question_code": "CORE_VM_HF", "intensity": 4, "date": "2026-01-20"},
-        {"question_code": "CORE_VM_HF", "intensity": 4, "date": "2026-01-21"},
-        {"question_code": "CORE_VM_HF", "intensity": 4, "date": "2026-01-22"},
+        {"question_code": "CORE_VM_HF", "intensity": 4, "date": (start + timedelta(days=30)).isoformat()},
+        {"question_code": "CORE_VM_HF", "intensity": 4, "date": (start + timedelta(days=31)).isoformat()},
+        {"question_code": "CORE_VM_HF", "intensity": 4, "date": (start + timedelta(days=32)).isoformat()},
     ]
-    anomalies_a = AnomalyDetectionService.evaluate_symptom_anomalies("pat_a", persistent_records, date(2026, 1, 23))
+    anomalies_a = AnomalyDetectionService.evaluate_symptom_anomalies(
+        "pat_a", persistent_records, start + timedelta(days=33)
+    )
     assert len(anomalies_a) >= 1
     assert any("persistent" in a["observation_type"] for a in anomalies_a)
     assert anomalies_a[0]["current_observation"]["is_persistent"] is True

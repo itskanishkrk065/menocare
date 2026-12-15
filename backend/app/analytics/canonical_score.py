@@ -280,16 +280,17 @@ def compute_canonical_symptom_score(
         )
     )
     has_enough = (
-        not established_inconsistent
+        is_established
+        and not established_inconsistent
         and complete_days_30d >= CANONICAL_MIN_EARLY_DAYS
         and days_since_last_complete is not None
         and days_since_last_complete <= CANONICAL_MAX_STALE_DAYS
     )
 
     if not has_enough:
-        # Preserve the last genuinely-known score so history is never misrepresented as "live".
+        # Preserve the last genuinely-known score only for established users (>=30d).
         last_known = None
-        if series:
+        if series and is_established:
             lk_day = max(series.keys())
             window = {d: v for d, v in series.items() if lk_day - timedelta(days=29) <= d <= lk_day}
             if len(window) >= 3:
@@ -305,16 +306,29 @@ def compute_canonical_symptom_score(
                     }
 
         had_history = bool(series)
+        direction_label = "Not enough data"
         if not had_history:
             status_code = "no_data"
-            headline = "We don't have a symptom score yet."
+            headline = "Not enough data yet."
             message = (
-                "Log a complete daily check-in (all 6 core symptoms) and your symptom score will appear here."
+                f"Log complete daily check-ins to build your {BASELINE_MATURITY_DAYS}-day baseline. "
+                "Your symptom score will appear once 30 days of baseline data are collected."
             )
             reason = "No complete check-in days recorded yet."
+        elif not is_established:
+            status_code = "building_baseline"
+            headline = "Not enough data — building your 30-day baseline."
+            message = (
+                f"Collecting your 30-day baseline ({effective_lifetime} of {BASELINE_MATURITY_DAYS} days logged). "
+                "Your symptom score will unlock once 30 days of baseline data are collected."
+            )
+            reason = (
+                f"Building 30-day baseline ({effective_lifetime} of {BASELINE_MATURITY_DAYS} complete days recorded)."
+            )
         elif established_inconsistent:
             status_code = "inconsistent_recent_data"
-            headline = "You have been inconsistent recently — we cannot build your symptom score now."
+            direction_label = "Inconsistent data"
+            headline = "Inconsistent data — we cannot build your symptom score now."
             message = (
                 "Your recent check-ins have been inconsistent, so we cannot reliably calculate a current "
                 "symptom score right now. Log regular daily check-ins to rebuild your score."
@@ -341,12 +355,14 @@ def compute_canonical_symptom_score(
             "message": message,
             "tier": None,
             "direction": "insufficient_data",
-            "direction_label": "Not enough data",
+            "direction_label": direction_label,
             "direction_reason": reason,
             "delta_vs_prior_30d": None,
             "prior_30d_score": None,
             "reliability": "insufficient",
             "complete_days_30d": complete_days_30d,
+            "baseline_days_collected": effective_lifetime,
+            "baseline_days_required": BASELINE_MATURITY_DAYS,
             "days_since_last_complete": days_since_last_complete,
             "last_known_score": last_known,
         }
@@ -406,6 +422,8 @@ def compute_canonical_symptom_score(
         "prior_30d_score": baseline_score,
         "reliability": reliability,
         "complete_days_30d": complete_days_30d,
+        "baseline_days_collected": effective_lifetime,
+        "baseline_days_required": BASELINE_MATURITY_DAYS,
         "days_since_last_complete": days_since_last_complete,
         "last_known_score": None,
     }

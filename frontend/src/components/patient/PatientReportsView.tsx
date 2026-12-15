@@ -914,7 +914,12 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
                 </span>
                 {overview?.canonical_symptom_score?.status === 'inconsistent_recent_data' ? (
                   <StatusPill tone="caution" className="text-[10.5px] px-2 py-0">
-                    Inconsistent
+                    Inconsistent data
+                  </StatusPill>
+                ) : overview?.canonical_symptom_score?.status === 'building_baseline' ||
+                  overview?.canonical_symptom_score?.status === 'no_data' ? (
+                  <StatusPill tone="neutral" className="text-[10.5px] px-2 py-0">
+                    Not enough data
                   </StatusPill>
                 ) : (
                   burdenTier && (
@@ -944,6 +949,8 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
               <p className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
                 {overview?.canonical_symptom_score?.status === 'inconsistent_recent_data'
                   ? 'Recent check-ins inconsistent — score paused'
+                  : overview?.canonical_symptom_score?.status === 'building_baseline'
+                  ? `Collecting 30-day baseline (${overview.canonical_symptom_score.baseline_days_collected ?? overview.canonical_symptom_score.complete_days_30d} of 30 days)`
                   : burdenSparkValues.length > 1
                   ? `${burdenSparkValues.length} scored days in ${selectedDays}d history`
                   : 'Log check-ins to track trajectory'}

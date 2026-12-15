@@ -179,10 +179,14 @@ async def test_13_question_api_lifecycle_isolation_and_analytics():
         p2_rot = await client.get("/api/v1/adaptive/rotation/status", headers=h2)
         assert p2_rot.json()["completed_count"] == 0
 
-        # 8. Analytics compatibility: 6 core symptoms = 1*5 + 3 = 8 burden (CORE_BL_STAT excluded!)
+        # 8. Analytics compatibility & 30-day buffer:
+        # Day 1 alone -> canonical score is gated (None, building_baseline), while window_avg_burden = 8.0 (CORE_BL_STAT excluded!)
         ov = await client.get(
             f"/api/v1/analytics/patient-overview?days=30&client_date={d1}",
             headers=h1,
         )
         assert ov.status_code == 200
-        assert ov.json()["overall_summary"]["avg_daily_burden"] == 8.0
+        ov_body = ov.json()
+        assert ov_body["overall_summary"]["avg_daily_burden"] is None
+        assert ov_body["canonical_symptom_score"]["status"] == "building_baseline"
+        assert ov_body["history_window_summary"]["window_avg_burden"] == 8.0

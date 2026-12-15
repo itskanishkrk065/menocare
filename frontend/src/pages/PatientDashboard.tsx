@@ -971,9 +971,19 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                       <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                         <AlertCircle className="w-4 h-4 text-[var(--blush-strong)] shrink-0 mt-1 sm:mt-0" aria-hidden="true" />
                         <span className="text-[var(--blush-text)] leading-snug sm:leading-relaxed">
-                          <strong>We noticed a clinical pattern in your logs.</strong>{' '}
-                          <span className="hidden sm:inline">Review it with your doctor or schedule a consultation.</span>
-                          <span className="sm:hidden">Review it with your doctor.</span>
+                          {alerts.every((a) => a.trigger_type === 'red_flag') ? (
+                            <>
+                              <strong>Urgent symptom notice in your latest check-in.</strong>{' '}
+                              <span className="hidden sm:inline">Please review this with your doctor or schedule a consultation.</span>
+                              <span className="sm:hidden">Please review with your doctor.</span>
+                            </>
+                          ) : (
+                            <>
+                              <strong>We noticed a clinical pattern in your logs.</strong>{' '}
+                              <span className="hidden sm:inline">Review it with your doctor or schedule a consultation.</span>
+                              <span className="sm:hidden">Review it with your doctor.</span>
+                            </>
+                          )}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 sm:gap-3 shrink-0 pl-[26px] sm:pl-0">

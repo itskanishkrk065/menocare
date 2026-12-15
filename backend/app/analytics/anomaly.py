@@ -298,6 +298,10 @@ class AnomalyAlertEngine:
         )
 
         for match in differential_matches:
+            if not is_tier_b_eligible and match.get("evidence_strength") != "high" and not (
+                match.get("condition_code") == "ENDOMETRIAL_HYPERPLASIA" and has_red_pmb_alert
+            ):
+                continue
             if match["confidence_score"] < 60.0:
                 continue
 
@@ -337,9 +341,9 @@ class AnomalyAlertEngine:
             })
 
         # -------------------------------------------------------------------
-        # 3. Robust Personal-Variance Statistical Escalation (Median/MAD + 5d cluster span)
+        # 3. Robust Personal-Variance Statistical Escalation (30-Day Buffer + Median/MAD)
         # -------------------------------------------------------------------
-        if not freeze_acute_spikes:
+        if not freeze_acute_spikes and effective_valid_days >= REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS:
             recent_symptom_jump = cls._detect_recent_symptom_spike(daily_records, today=effective_today)
             if recent_symptom_jump:
                 doc_text = f" with Dr. {doctor_name}" if doctor_name else " with your clinician"

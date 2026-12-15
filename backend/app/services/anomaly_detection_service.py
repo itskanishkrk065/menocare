@@ -40,8 +40,8 @@ class AnomalyDetectionService:
     """Interpretable statistical anomaly detection engine for longitudinal symptom trajectories."""
 
     DETECTION_VERSION: str = "robust_mad_v3"
-    MIN_OBSERVATION_DAYS: int = 10  # Minimum distinct recording days needed to establish baseline
-    MIN_BASELINE_WINDOW_DAYS: int = 7  # Minimum baseline observations inside bounded comparison window
+    MIN_OBSERVATION_DAYS: int = 30  # Mandatory 30-day buffer before statistical anomaly detection
+    MIN_BASELINE_WINDOW_DAYS: int = 14  # Minimum baseline observations inside bounded comparison window
     MAX_BASELINE_LOOKBACK_DAYS: int = 60  # Never fall back to stale >60-day historical baselines
     MAX_RECENCY_DAYS: int = 7  # Latest observation must be within 7 days of detection_date
     MAX_CONSECUTIVE_GAP_DAYS: int = 4  # Max calendar gap between consecutive entries for sustained shift

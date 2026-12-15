@@ -179,7 +179,13 @@ export interface CanonicalSymptomScore {
   engine_version?: string;
   score: number | null;
   scale_max: number;
-  status: 'ok' | 'inconsistent_recent_data' | 'stale_data' | 'insufficient_recent_data' | 'no_data';
+  status:
+    | 'ok'
+    | 'building_baseline'
+    | 'inconsistent_recent_data'
+    | 'stale_data'
+    | 'insufficient_recent_data'
+    | 'no_data';
   headline: string;
   message: string;
   tier: 'Minimal' | 'Mild' | 'Moderate' | 'High' | null;
@@ -190,6 +196,8 @@ export interface CanonicalSymptomScore {
   prior_30d_score?: number | null;
   reliability: 'high' | 'moderate' | 'low' | 'building' | 'insufficient';
   complete_days_30d: number;
+  baseline_days_collected?: number;
+  baseline_days_required?: number;
   days_since_last_complete: number | null;
   last_known_score?: {
     score: number;

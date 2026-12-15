@@ -389,19 +389,60 @@ def test_day_1_backfilling_30_days_in_one_afternoon_blocked_by_gate():
 
 
 def test_straight_lining_detector_and_corrupt_values():
-    """Scenarios 17 & 18: 14 straight days of identical 2,2,2,2,2,2 flagged; corrupt rows ignored."""
+    """Scenarios 17 & 18: 14 straight days of identical 2,2,2,2,2,2 flagged; corrupt rows ignored once 30d reached."""
     flat = _range_records(14, end_date=REF_TODAY, val_fn=lambda o, d: 2)
     sl = detect_straight_lining(flat, today=REF_TODAY)
     assert sl["low_response_variance"] is True
     assert sl["longest_identical_streak_days"] == 14
 
-    corrupt = flat + [
+    # 30-day baseline + corrupt rows
+    flat_30 = _range_records(30, end_date=REF_TODAY, val_fn=lambda o, d: 2)
+    corrupt = flat_30 + [
         {"date": REF_TODAY.isoformat(), "question_code": "VM_HF", "intensity": float("nan")},
         {"date": REF_TODAY.isoformat(), "question_code": "VM_NS", "intensity": True},
         {"date": (REF_TODAY + timedelta(days=5)).isoformat(), "question_code": "VM_HF", "intensity": 4},
     ]
     score = compute_canonical_symptom_score(corrupt, today=REF_TODAY)
     assert score["score"] == 12.0
+
+
+def test_new_patient_30_day_buffer_blocks_day1_score_and_longitudinal_anomalies():
+    """Day 1 and Day 29 return 'Not enough data' (score=None) and zero pattern/spike anomalies; Day 30 unlocks."""
+    day1 = _day_records(REF_TODAY, {"VM_HF": 3, "VM_NS": 2, "SL_SQ": 3, "PS_MD": 2, "PS_AX": 1, "PH_FT": 0})
+    s1 = compute_canonical_symptom_score(day1, today=REF_TODAY)
+    assert s1["score"] is None
+    assert s1["tier"] is None
+    assert s1["status"] == "building_baseline"
+    assert s1["direction_label"] == "Not enough data"
+    assert s1["baseline_days_collected"] == 1
+    assert s1["baseline_days_required"] == 30
+
+    alerts_day1 = AnomalyAlertEngine.check_for_anomalies(
+        patient_id="pat-day1-buffer",
+        doctor_id=None,
+        doctor_name=None,
+        patient_age=48,
+        straw_stage="early_transition",
+        daily_records=day1,
+        bleeding_records=[],
+        verified_labs={"TSH": 12.0, "FSH": 45.0},
+        total_recorded_days=1,
+        today=REF_TODAY,
+    )
+    assert alerts_day1 == []
+
+    # Day 29 is still in the 30-day buffer
+    days29 = _range_records(29, end_date=REF_TODAY, val_fn=lambda o, d: 2)
+    s29 = compute_canonical_symptom_score(days29, today=REF_TODAY)
+    assert s29["score"] is None
+    assert s29["status"] == "building_baseline"
+    assert AnomalyDetectionService.evaluate_symptom_anomalies("pat-d29", days29, REF_TODAY) == []
+
+    # Day 30 unlocks canonical symptom score
+    days30 = _range_records(30, end_date=REF_TODAY, val_fn=lambda o, d: 2)
+    s30 = compute_canonical_symptom_score(days30, today=REF_TODAY)
+    assert s30["status"] == "ok"
+    assert s30["score"] == 12.0
 
 
 # ============================================================================

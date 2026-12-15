@@ -228,6 +228,9 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
   const isInconsistentScore =
     canonicalScore?.status === 'inconsistent_recent_data' ||
     canonicalScore?.status === 'stale_data';
+  const isBuildingBaseline =
+    canonicalScore?.status === 'building_baseline' ||
+    canonicalScore?.status === 'no_data';
   const severity = avgBurden !== null ? scoreToSeverity(avgBurden) : null;
   const cyclePrediction = overview.cycle_prediction ?? null;
 
@@ -506,7 +509,11 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                     </StatusPill>
                   ) : isInconsistentScore ? (
                     <StatusPill tone="caution" dot>
-                      Inconsistent recent logs
+                      Inconsistent data
+                    </StatusPill>
+                  ) : isBuildingBaseline ? (
+                    <StatusPill tone="neutral" dot>
+                      Not enough data
                     </StatusPill>
                   ) : (
                     severity && (
@@ -522,7 +529,7 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                   </span>
                 </div>
 
-                {!activeSymptomTrend && isInconsistentScore && canonicalScore?.message && (
+                {!activeSymptomTrend && (isInconsistentScore || isBuildingBaseline) && canonicalScore?.message && (
                   <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
                     {canonicalScore.message}
                     {canonicalScore.last_known_score && (
