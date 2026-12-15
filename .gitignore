@@ -25,12 +25,18 @@ build/
 
 # Environment and Secrets (Keep example safe)
 .env
+.env.phone
+.env.*.local
 !.env.example
+!.env.phone.example
 
-# Local SQLite databases, uploads & logs (Production is on Neon PostgreSQL)
+# Local SQLite databases, backups, uploads & logs (Production is on Neon PostgreSQL)
 *.db
 *.db-journal
+*.dump
 *.log
+logs/
+backups/
 backend.log
 test_menopause.db
 backend/uploads/
