@@ -114,16 +114,14 @@ const PERIOD_OPTIONS: ReportingPeriodDays[] = [7, 30, 60, 90];
  * Reports page never has to create a stored clinical report just to learn whether
  * the Clinical AI Summary is configured. Any failure simply leaves the status unknown.
  */
-const RAW_API_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '')
-  .replace(/\/api\/v1\/?$/i, '')
-  .replace(/\/$/, '');
+import { API_ORIGIN_BASE } from '../../api/config';
 
 async function fetchAiSummaryStatus(): Promise<boolean | null> {
   if (typeof fetch !== 'function') return null;
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 6000);
   try {
-    const res = await fetch(`${RAW_API_BASE}/health`, {
+    const res = await fetch(`${API_ORIGIN_BASE}/health`, {
       method: 'GET',
       signal: controller.signal,
       headers: { Accept: 'application/json' },

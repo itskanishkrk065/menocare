@@ -1,4 +1,5 @@
 import { getAuthToken } from './client';
+import { API_BASE } from './config';
 
 export interface PageComponentItem {
   instance_id: string;
@@ -23,9 +24,6 @@ export interface PageLayoutResponse {
   is_default: boolean;
   items: PageComponentItem[];
 }
-
-const RAW_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/$/, '');
-const API_BASE = RAW_BASE ? `${RAW_BASE}/api/v1` : '/api/v1';
 
 async function requestPageLayout(path: string, init?: RequestInit): Promise<PageLayoutResponse> {
   const token = getAuthToken();

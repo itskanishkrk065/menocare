@@ -8,6 +8,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.core.database import Base
+from backend.app.core.json_types import SafeJSON
 
 
 def generate_uuid() -> str:
@@ -529,11 +530,11 @@ class PatientPersonalisationProfile(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
     patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), unique=True, index=True)
     preferred_display_name: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
-    health_priorities: Mapped[List[str]] = mapped_column(JSON, default=list)
+    health_priorities: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
     explanation_style: Mapped[str] = mapped_column(String(16), default="concise")  # 'concise' | 'detailed'
     default_reporting_period: Mapped[int] = mapped_column(Integer, default=30)  # 7 | 30 | 60 | 90
-    dashboard_section_order: Mapped[List[str]] = mapped_column(JSON, default=lambda: list(DEFAULT_DASHBOARD_SECTIONS))
-    hidden_secondary_sections: Mapped[List[str]] = mapped_column(JSON, default=list)
+    dashboard_section_order: Mapped[List[str]] = mapped_column(SafeJSON(list), default=lambda: list(DEFAULT_DASHBOARD_SECTIONS))
+    hidden_secondary_sections: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
     weekly_reflections_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     # Phase 4: Reminder & personal medication note preferences
     reminder_appointments_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -546,8 +547,8 @@ class PatientPersonalisationProfile(Base):
     text_scale: Mapped[str] = mapped_column(String(16), default="standard")  # standard | large | xlarge
     display_density: Mapped[str] = mapped_column(String(16), default="comfortable")  # comfortable | compact
     motion_preference: Mapped[str] = mapped_column(String(16), default="standard")  # standard | reduced
-    dashboard_layout: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
-    experience_settings: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    dashboard_layout: Mapped[Optional[Dict[str, Any]]] = mapped_column(SafeJSON(dict), nullable=True)
+    experience_settings: Mapped[Optional[Dict[str, Any]]] = mapped_column(SafeJSON(dict), nullable=True)
     language: Mapped[str] = mapped_column(String(16), default="en")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

@@ -38,7 +38,11 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
-    model_config = SettingsConfigDict(env_file=".env", extra="allow")
+    model_config = SettingsConfigDict(
+        env_file=os.getenv("MENOCARE_ENV_FILE")
+        or (".env.phone" if os.getenv("MENOCARE_ENV", "").strip().lower() == "phone" else ".env"),
+        extra="allow",
+    )
 
 
 settings = Settings()

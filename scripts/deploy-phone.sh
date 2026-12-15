@@ -84,51 +84,44 @@ asyncio.run(ping())
 print("OK: PostgreSQL is accepting connections on 127.0.0.1:5432/menocare")
 PY
 
-# 13. Backup PostgreSQL database before running Alembic migrations
+# 13. Backup PostgreSQL database, verify Alembic config & baseline, then migrate
 step "13/19" "Creating pre-migration PostgreSQL backup & running Alembic migrations"
 "$ROOT_DIR/scripts/backup-phone-db.sh" || fail "13/19" "Pre-migration database backup failed; aborting before schema changes."
 
-NEED_BASELINE_STAMP="$("$ROOT_DIR/.venv/bin/python" - <<'PY'
-import asyncio
-from sqlalchemy import text
-from backend.app.core.database import engine
+ALEMBIC_CFG="$ROOT_DIR/alembic.ini"
+ALEMBIC_BIN="$ROOT_DIR/.venv/bin/alembic"
 
-async def inspect_alembic():
-    async with engine.connect() as conn:
-        has_alembic = (
-            await conn.execute(text("SELECT to_regclass('public.alembic_version') IS NOT NULL"))
-        ).scalar_one()
-        if has_alembic:
-            print("NO")
-            await engine.dispose()
-            return
-        # Verify core tables exist before stamping baseline
-        required = ("users", "patient_profiles", "assessments", "patient_personalisation_profiles")
-        missing = []
-        for tbl in required:
-            exists = (
-                await conn.execute(text(f"SELECT to_regclass('public.{tbl}') IS NOT NULL"))
-            ).scalar_one()
-            if not exists:
-                missing.append(tbl)
-        if missing:
-            print(f"MISSING:{','.join(missing)}")
-        else:
-            print("STAMP_BASELINE")
-    await engine.dispose()
-
-asyncio.run(inspect_alembic())
-PY
-)"
-
-if [[ "$NEED_BASELINE_STAMP" == MISSING:* ]]; then
-  echo "Detected fresh/incomplete schema (${NEED_BASELINE_STAMP}); running full alembic upgrade head..."
-elif [ "$NEED_BASELINE_STAMP" = "STAMP_BASELINE" ]; then
-  echo "Existing 35-table schema verified without alembic_version; stamping 0001_baseline..."
-  "$ROOT_DIR/.venv/bin/alembic" stamp 0001_baseline || fail "13/19" "Failed to stamp baseline Alembic revision."
+if [ ! -f "$ALEMBIC_CFG" ] || [ ! -f "$ROOT_DIR/alembic/env.py" ]; then
+  fail "13/19" "Alembic configuration missing ($ALEMBIC_CFG or alembic/env.py)."
+fi
+if [ ! -x "$ALEMBIC_BIN" ]; then
+  fail "13/19" "Alembic executable not found at $ALEMBIC_BIN."
 fi
 
-"$ROOT_DIR/.venv/bin/alembic" upgrade head || fail "13/19" "Alembic migration failed."
+"$ALEMBIC_BIN" -c "$ALEMBIC_CFG" heads >/dev/null || fail "13/19" "Alembic failed to load configuration or discover revisions."
+
+set +e
+VERIFY_OUTPUT="$("$ROOT_DIR/.venv/bin/python" -m backend.app.core.alembic_verify --config "$ALEMBIC_CFG" --baseline 0001_baseline 2>&1)"
+VERIFY_RC=$?
+set -e
+
+if [ "$VERIFY_RC" -ne 0 ]; then
+  echo "$VERIFY_OUTPUT" >&2
+  fail "13/19" "Baseline schema verification failed; refusing to stamp or migrate."
+fi
+
+VERIFY_STATUS="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F= '/^STATUS=/{print $2}' | tail -n1)"
+VERIFY_DETAIL="$(printf '%s\n' "$VERIFY_OUTPUT" | awk -F= '/^DETAIL=/{sub(/^DETAIL=/,""); print}' | tail -n1)"
+echo "$VERIFY_DETAIL"
+
+if [ "$VERIFY_STATUS" = "ready_to_stamp" ]; then
+  echo "Stamping baseline revision 0001_baseline..."
+  "$ALEMBIC_BIN" -c "$ALEMBIC_CFG" stamp 0001_baseline || fail "13/19" "Failed to stamp baseline Alembic revision."
+elif [ "$VERIFY_STATUS" != "already_stamped" ] && [ "$VERIFY_STATUS" != "fresh_db" ]; then
+  fail "13/19" "Unexpected Alembic verification status: '$VERIFY_STATUS'"
+fi
+
+"$ALEMBIC_BIN" -c "$ALEMBIC_CFG" upgrade head || fail "13/19" "Alembic migration failed."
 
 # 14 & 15. Build frontend and verify output
 step "14-15/19" "Building frontend production bundle"

@@ -32,10 +32,39 @@ def _is_pg_host_resolvable(db_url: str) -> bool:
         return False
 
 
+def is_phone_mode() -> bool:
+    return (
+        os.getenv("MENOCARE_ENV", "").strip().lower() == "phone"
+        or os.getenv("ENVIRONMENT", "").strip().lower() == "phone"
+    )
+
+
+def validate_phone_database_url(raw_url: str) -> None:
+    """Strictly verifies that phone mode targets only local Termux PostgreSQL (127.0.0.1:5432/menocare)."""
+    parsed = urlparse(raw_url.strip())
+    scheme = (parsed.scheme or "").lower()
+    if "sqlite" in scheme or not scheme.startswith("postgres"):
+        raise RuntimeError(
+            "Phone deployment requires PostgreSQL (postgresql+asyncpg://menocare:***@127.0.0.1:5432/menocare). "
+            "SQLite fallback is strictly disabled on the phone."
+        )
+    host = (parsed.hostname or "").strip()
+    port = parsed.port or 5432
+    db_name = (parsed.path or "").lstrip("/")
+    if host != "127.0.0.1" or port != 5432 or db_name != "menocare":
+        raise RuntimeError(
+            f"Refusing phone startup: DATABASE_URL must target 127.0.0.1:5432/menocare "
+            f"(got host={host!r}, port={port}, db={db_name!r})."
+        )
+
+
 def prepare_engine_args(raw_url: str):
     """Normalizes database URL and connection arguments for SQLite, PostgreSQL, and Neon."""
     db_url = raw_url.strip()
     connect_args = {}
+
+    if is_phone_mode():
+        validate_phone_database_url(db_url)
 
     if db_url.startswith("postgres://"):
         db_url = "postgresql+asyncpg://" + db_url[len("postgres://"):]
@@ -49,10 +78,10 @@ def prepare_engine_args(raw_url: str):
     )
 
     if "asyncpg" in db_url and not _is_pg_host_resolvable(db_url):
-        if is_production:
-            logger.error(
-                "PostgreSQL host could not be resolved in production environment; "
-                "refusing to fall back to ephemeral local SQLite."
+        if is_production or is_phone_mode():
+            raise RuntimeError(
+                "PostgreSQL host could not be resolved in phone/production mode; "
+                "refusing to fall back to local SQLite."
             )
         else:
             logger.warning(

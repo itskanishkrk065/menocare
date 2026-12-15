@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from backend.app.core.database import get_db
+from backend.app.core.json_types import decode_json_if_serialized
 from backend.app.models import (
     User,
     PatientProfile,
@@ -310,6 +311,11 @@ async def _build_personalisation_response(
             updated_at=None,
         )
 
+    health_priorities = decode_json_if_serialized(pref.health_priorities, list)
+    section_order = decode_json_if_serialized(pref.dashboard_section_order, list)
+    hidden_sections = decode_json_if_serialized(pref.hidden_secondary_sections, list)
+    exp_settings = decode_json_if_serialized(pref.experience_settings, dict)
+
     return PersonalisationProfileResponse(
         patient_id=patient.id,
         full_name=current_user.full_name,
@@ -318,11 +324,11 @@ async def _build_personalisation_response(
         straw_stage=patient.straw_stage,
         linked_doctor_name=doctor_name,
         preferred_display_name=pref.preferred_display_name,
-        health_priorities=list(pref.health_priorities or []),
+        health_priorities=list(health_priorities if isinstance(health_priorities, list) else []),
         explanation_style=pref.explanation_style or "concise",
         default_reporting_period=pref.default_reporting_period or 30,
-        dashboard_section_order=list(pref.dashboard_section_order or DEFAULT_DASHBOARD_SECTION_ORDER),
-        hidden_secondary_sections=list(pref.hidden_secondary_sections or []),
+        dashboard_section_order=list(section_order if isinstance(section_order, list) and section_order else DEFAULT_DASHBOARD_SECTION_ORDER),
+        hidden_secondary_sections=list(hidden_sections if isinstance(hidden_sections, list) else []),
         weekly_reflections_enabled=True if pref.weekly_reflections_enabled is None else bool(pref.weekly_reflections_enabled),
         reminder_appointments_enabled=True if pref.reminder_appointments_enabled is None else bool(pref.reminder_appointments_enabled),
         reminder_medication_time=pref.reminder_medication_time,
@@ -333,7 +339,7 @@ async def _build_personalisation_response(
         text_scale=pref.text_scale or "standard",
         display_density=pref.display_density or "comfortable",
         motion_preference=pref.motion_preference or "standard",
-        experience_settings=ExperienceSettingsPayload.model_validate(pref.experience_settings or {}),
+        experience_settings=ExperienceSettingsPayload.model_validate(exp_settings if isinstance(exp_settings, dict) else {}),
         language=pref.language or "en",
         updated_at=pref.updated_at,
     )

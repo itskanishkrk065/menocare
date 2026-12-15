@@ -22,8 +22,7 @@ import type {
   CareCompanionOverview,
 } from '../types/personalisation';
 
-const RAW_BASE = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/$/, '');
-const API_BASE = RAW_BASE ? `${RAW_BASE}/api/v1` : '/api/v1';
+import { API_BASE } from './config';
 
 export function getAuthToken(): string | null {
   return localStorage.getItem('menocare_token');
