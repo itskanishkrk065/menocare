@@ -1,5 +1,4 @@
-import { getAuthToken } from './client';
-import { API_BASE } from './config';
+import { apiRequest } from './client';
 
 export interface PageComponentItem {
   instance_id: string;
@@ -25,35 +24,16 @@ export interface PageLayoutResponse {
   items: PageComponentItem[];
 }
 
-async function requestPageLayout(path: string, init?: RequestInit): Promise<PageLayoutResponse> {
-  const token = getAuthToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers || {}),
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err: any = new Error(data?.detail || `Request failed (${res.status})`);
-    err.response = { data };
-    throw err;
-  }
-  return data as PageLayoutResponse;
-}
-
 export const pageLayoutsApi = {
   get: (pageId: string): Promise<PageLayoutResponse> =>
-    requestPageLayout(`/page-layouts/${encodeURIComponent(pageId)}`),
+    apiRequest<PageLayoutResponse>(`/page-layouts/${encodeURIComponent(pageId)}`),
   save: (pageId: string, items: PageComponentItem[]): Promise<PageLayoutResponse> =>
-    requestPageLayout(`/page-layouts/${encodeURIComponent(pageId)}`, {
+    apiRequest<PageLayoutResponse>(`/page-layouts/${encodeURIComponent(pageId)}`, {
       method: 'PUT',
       body: JSON.stringify({ version: 1, page_id: pageId, items }),
     }),
   reset: (pageId: string): Promise<PageLayoutResponse> =>
-    requestPageLayout(`/page-layouts/${encodeURIComponent(pageId)}/reset`, {
+    apiRequest<PageLayoutResponse>(`/page-layouts/${encodeURIComponent(pageId)}/reset`, {
       method: 'POST',
     }),
 };

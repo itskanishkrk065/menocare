@@ -1,8 +1,32 @@
 """Safe SQLAlchemy JSON TypeDecorator preventing double-encoding across SQLite and PostgreSQL."""
 
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
 import json
 from typing import Any, Optional, Type
 from sqlalchemy.types import TypeDecorator, JSON
+
+
+def normalize_json_value(value: Any) -> Any:
+    """Recursively normalizes Python values into JSON-serializable primitives.
+
+    Handles dicts, lists/tuples, dates, datetimes, Enums, Decimals, and primitives
+    without double-encoding strings.
+    """
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Enum):
+        return normalize_json_value(value.value)
+    if isinstance(value, Decimal):
+        return float(value) if value.is_finite() else str(value)
+    if isinstance(value, dict):
+        return {str(k): normalize_json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [normalize_json_value(item) for item in value]
+    return str(value)
 
 
 def decode_json_if_serialized(value: Any, expected_type: Optional[Type[Any]] = None) -> Any:
@@ -58,8 +82,9 @@ class SafeJSON(TypeDecorator):
         if isinstance(value, str):
             decoded = decode_json_if_serialized(value, self.expected_type)
             if isinstance(decoded, (dict, list)):
-                return decoded
-        return value
+                return normalize_json_value(decoded)
+            return value
+        return normalize_json_value(value)
 
     def process_result_value(self, value: Any, dialect: Any) -> Any:
         return decode_json_if_serialized(value, self.expected_type)

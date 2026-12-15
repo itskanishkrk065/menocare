@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.database import get_db
+from backend.app.core.json_types import decode_json_if_serialized
 from backend.app.models import User, PatientProfile, QuestionnaireSession
 from backend.app.api.deps import get_current_user, get_current_patient
 from backend.app.services.adaptive_questionnaire import (
@@ -31,7 +32,8 @@ class SessionCompleteRequest(BaseModel):
 
 def _extract_session_answers_and_notes(session: QuestionnaireSession) -> tuple[Dict[str, Any], Optional[str]]:
     """Separates persisted draft answers from optional session-level additional_notes."""
-    clean_answers = dict(session.answers or {})
+    raw_answers = decode_json_if_serialized(session.answers, dict)
+    clean_answers = dict(raw_answers) if isinstance(raw_answers, dict) else {}
     saved_notes = clean_answers.pop("_additional_notes", None)
     if saved_notes is None:
         saved_notes = getattr(session, "additional_notes", None)
@@ -62,14 +64,17 @@ async def get_or_create_daily_session(
         db, patient.id, assessment_date
     )
     clean_answers, saved_notes = _extract_session_answers_and_notes(session)
+    core_codes = decode_json_if_serialized(session.core_question_codes, list)
+    rot_codes = decode_json_if_serialized(session.rotating_question_codes, list)
+    adapt_codes = decode_json_if_serialized(session.adaptive_question_codes, list)
 
     return {
         "session_id": session.id,
         "assessment_date": str(session.assessment_date),
         "status": session.status,
-        "core_count": len(session.core_question_codes),
-        "rotating_count": len(session.rotating_question_codes),
-        "adaptive_count": len(session.adaptive_question_codes),
+        "core_count": len(core_codes) if isinstance(core_codes, list) else 0,
+        "rotating_count": len(rot_codes) if isinstance(rot_codes, list) else 0,
+        "adaptive_count": len(adapt_codes) if isinstance(adapt_codes, list) else 0,
         "questions": questions,
         "answers": clean_answers,
         "additional_notes": saved_notes,
@@ -172,7 +177,10 @@ async def get_rotation_status(
         db, patient.id, date.today()
     )
     total_bank_size = len(ROTATING_QUESTION_BANK)
-    completed_codes = tracker.completed_pool_history or []
+    raw_completed = decode_json_if_serialized(tracker.completed_pool_history, list)
+    completed_codes = raw_completed if isinstance(raw_completed, list) else []
+    raw_recovery = decode_json_if_serialized(tracker.unanswered_recovery_pool, list)
+    recovery_codes = raw_recovery if isinstance(raw_recovery, list) else []
     coverage_pct = round((len(completed_codes) / total_bank_size) * 100, 1)
 
     return {
@@ -182,5 +190,5 @@ async def get_rotation_status(
         "completed_count": len(completed_codes),
         "coverage_percentage": coverage_pct,
         "completed_codes": completed_codes,
-        "unanswered_recovery_count": len(tracker.unanswered_recovery_pool or []),
+        "unanswered_recovery_count": len(recovery_codes),
     }

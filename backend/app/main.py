@@ -1,9 +1,13 @@
 """Main FastAPI application entry point."""
 
 import logging
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 from backend.app.core.config import settings
@@ -110,6 +114,90 @@ app = FastAPI(
     description="Deterministic Menopause Symptom Tracking, Local Lab Report Extraction, and Clinical Decision Support.",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def attach_request_id(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.warning(
+        "Request validation error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        exc.errors(),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "detail": jsonable_encoder(exc.errors()),
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Invalid request payload or query parameters.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.exception(
+        "Database error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "detail": "A database error occurred. Please try again.",
+            "error": {
+                "code": "DATABASE_ERROR",
+                "message": "A database error occurred. Please try again.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.exception(
+        "Unhandled error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "detail": "Something went wrong. Please try again.",
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "Something went wrong. Please try again.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
 
 # CORS Configuration (filter out wildcard when credentials are enabled)
 _allowed_cors_origins = [origin for origin in settings.BACKEND_CORS_ORIGINS if origin != "*"]

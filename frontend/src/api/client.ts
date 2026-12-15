@@ -66,7 +66,40 @@ function handleUnauthorizedResponse(endpoint: string, requestToken: string | nul
   return true;
 }
 
-async function apiRequest<T>(
+async function parseErrorDetail(response: Response): Promise<{ detail: string | null; body: any }> {
+  const rawText = await response.text().catch(() => '');
+  if (!rawText.trim()) {
+    return { detail: null, body: {} };
+  }
+  try {
+    const errorBody = JSON.parse(rawText);
+    const detail =
+      typeof errorBody?.detail === 'string'
+        ? errorBody.detail
+        : typeof errorBody?.error?.message === 'string'
+        ? errorBody.error.message
+        : Array.isArray(errorBody?.detail)
+        ? errorBody.detail.map((e: any) => e?.msg || JSON.stringify(e)).join('; ')
+        : null;
+    return { detail, body: errorBody };
+  } catch {
+    return { detail: null, body: {} };
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  response: { data: any };
+
+  constructor(message: string, status: number, data: any = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.response = { data };
+  }
+}
+
+export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
@@ -81,29 +114,46 @@ async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
+    throw new Error('Network error: unable to reach the MenoCare server. Please try again.');
+  }
 
   if (!response.ok) {
     const sessionExpired =
       response.status === 401 && handleUnauthorizedResponse(endpoint, token);
-    const errorBody = await response.json().catch(() => ({}));
-    const detail =
-      typeof errorBody.detail === 'string'
-        ? errorBody.detail
-        : Array.isArray(errorBody.detail)
-        ? errorBody.detail.map((e: any) => e?.msg || JSON.stringify(e)).join('; ')
-        : null;
-    throw new Error(
+    const { detail, body } = await parseErrorDetail(response);
+    throw new ApiError(
       sessionExpired
         ? SESSION_EXPIRED_MESSAGE
-        : detail || `Request failed with status ${response.status}`
+        : detail || `Request failed with status ${response.status}`,
+      response.status,
+      body
     );
   }
 
-  return response.json();
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const rawText = await response.text();
+  if (!rawText.trim()) {
+    return undefined as T;
+  }
+
+  try {
+    return JSON.parse(rawText) as T;
+  } catch {
+    throw new Error('Server returned an unexpected non-JSON response.');
+  }
 }
 
 /**

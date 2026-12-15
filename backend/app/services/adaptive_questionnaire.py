@@ -22,6 +22,7 @@ from backend.app.models import (
     PatientMedication,
 )
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.core.json_types import decode_json_if_serialized
 
 VALID_BLEEDING_STATUSES = frozenset({"none", "spotting", "light", "normal", "heavy"})
 _INTERNAL_ANSWER_KEY_NOTES = "_additional_notes"
@@ -455,9 +456,12 @@ class AdaptiveQuestionnaireScheduler:
         if pool_size < cls.ROTATING_COUNT:
             raise ValueError(f"Configuration error: Question bank has {pool_size} questions, requires at least {cls.ROTATING_COUNT}.")
 
-        completed_set = set(tracker.completed_pool_history or [])
-        assigned_in_cycle = tracker.assigned_pool_history or []
-        recovery_pool = tracker.unanswered_recovery_pool or []
+        raw_completed = decode_json_if_serialized(tracker.completed_pool_history, list)
+        raw_assigned = decode_json_if_serialized(tracker.assigned_pool_history, list)
+        raw_recovery = decode_json_if_serialized(tracker.unanswered_recovery_pool, list)
+        completed_set = set(raw_completed if isinstance(raw_completed, list) else [])
+        assigned_in_cycle = raw_assigned if isinstance(raw_assigned, list) else []
+        recovery_pool = raw_recovery if isinstance(raw_recovery, list) else []
 
         # 1. First priority: any recovered questions from previous incomplete assessments
         selected: List[str] = []
@@ -595,9 +599,12 @@ class AdaptiveQuestionnaireScheduler:
 
         if session:
             # Interruption recovery: preserve exact assignment
-            core_codes = session.core_question_codes
-            rot_codes = session.rotating_question_codes
-            adapt_codes = session.adaptive_question_codes
+            raw_core = decode_json_if_serialized(session.core_question_codes, list)
+            raw_rot = decode_json_if_serialized(session.rotating_question_codes, list)
+            raw_adapt = decode_json_if_serialized(session.adaptive_question_codes, list)
+            core_codes = raw_core if isinstance(raw_core, list) else []
+            rot_codes = raw_rot if isinstance(raw_rot, list) else []
+            adapt_codes = raw_adapt if isinstance(raw_adapt, list) else []
         else:
             tracker = await cls.get_or_create_tracker(db, patient_id, assessment_date)
 
@@ -619,10 +626,14 @@ class AdaptiveQuestionnaireScheduler:
             if prior_session:
                 prior_session.status = "interrupted"
                 prior_session.updated_at = datetime.now(timezone.utc)
-                prior_answers = prior_session.answers or {}
-                completed_set = set(tracker.completed_pool_history or [])
-                recovery = list(tracker.unanswered_recovery_pool or [])
-                for code in (prior_session.rotating_question_codes or []):
+                raw_prior_ans = decode_json_if_serialized(prior_session.answers, dict)
+                prior_answers = raw_prior_ans if isinstance(raw_prior_ans, dict) else {}
+                raw_completed = decode_json_if_serialized(tracker.completed_pool_history, list)
+                raw_recovery = decode_json_if_serialized(tracker.unanswered_recovery_pool, list)
+                raw_prior_rot = decode_json_if_serialized(prior_session.rotating_question_codes, list)
+                completed_set = set(raw_completed if isinstance(raw_completed, list) else [])
+                recovery = list(raw_recovery if isinstance(raw_recovery, list) else [])
+                for code in (raw_prior_rot if isinstance(raw_prior_rot, list) else []):
                     ans_val = prior_answers.get(code)
                     is_answered = ans_val is not None and ans_val != {} and ans_val != ""
                     if not is_answered and code not in completed_set and code not in recovery:
@@ -718,7 +729,9 @@ class AdaptiveQuestionnaireScheduler:
             raise ValueError("Cannot edit a completed assessment session.")
 
         # Merge incoming answers into existing draft so Save & Resume never loses prior entries
-        merged_answers = {**(session.answers or {}), **(answers or {})}
+        raw_existing_answers = decode_json_if_serialized(session.answers, dict)
+        existing_answers = raw_existing_answers if isinstance(raw_existing_answers, dict) else {}
+        merged_answers = {**existing_answers, **(answers or {})}
         if additional_notes is not None:
             cleaned_note = additional_notes.strip()
             if cleaned_note:

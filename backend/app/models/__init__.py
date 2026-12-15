@@ -87,8 +87,8 @@ class PatientProfile(Base):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     birth_year: Mapped[int] = mapped_column(Integer, nullable=False)
     straw_stage: Mapped[str] = mapped_column(String(64), default="reproductive_late")
-    surgical_history: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
-    current_medications: Mapped[List[str]] = mapped_column(JSON, default=list)
+    surgical_history: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
+    current_medications: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     user: Mapped["User"] = relationship("User", back_populates="patient_profile")
@@ -202,10 +202,10 @@ class QuestionnaireSession(Base):
     patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
     assessment_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(32), default="in_progress")  # 'in_progress', 'completed', 'interrupted'
-    core_question_codes: Mapped[List[str]] = mapped_column(JSON, default=list)  # exactly 7
-    rotating_question_codes: Mapped[List[str]] = mapped_column(JSON, default=list)  # exactly 6
-    adaptive_question_codes: Mapped[List[str]] = mapped_column(JSON, default=list)  # 0 to 2
-    answers: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    core_question_codes: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)  # exactly 7
+    rotating_question_codes: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)  # exactly 6
+    adaptive_question_codes: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)  # 0 to 2
+    answers: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
     questionnaire_version: Mapped[str] = mapped_column(String(32), default="v1.0-adaptive")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
@@ -219,9 +219,9 @@ class PatientRotationTracker(Base):
     patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), unique=True, index=True)
     cycle_number: Mapped[int] = mapped_column(Integer, default=1)
     cycle_start_date: Mapped[date] = mapped_column(Date, nullable=False)
-    assigned_pool_history: Mapped[List[str]] = mapped_column(JSON, default=list)
-    completed_pool_history: Mapped[List[str]] = mapped_column(JSON, default=list)
-    unanswered_recovery_pool: Mapped[List[str]] = mapped_column(JSON, default=list)
+    assigned_pool_history: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    completed_pool_history: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    unanswered_recovery_pool: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
 
@@ -238,10 +238,10 @@ class SymptomExtraction(Base):
     input_method: Mapped[str] = mapped_column(String(32), default="text")  # 'text', 'voice'
     raw_input_text: Mapped[str] = mapped_column(Text, nullable=False)
     reviewed_transcript: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    extracted_candidates: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
-    confirmed_categories: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
-    rejected_categories: Mapped[List[str]] = mapped_column(JSON, default=list)
-    added_manually_categories: Mapped[List[str]] = mapped_column(JSON, default=list)
+    extracted_candidates: Mapped[List[Dict[str, Any]]] = mapped_column(SafeJSON(list), default=list)
+    confirmed_categories: Mapped[List[Dict[str, Any]]] = mapped_column(SafeJSON(list), default=list)
+    rejected_categories: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    added_manually_categories: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
     clarification_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     clarification_prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     model_version: Mapped[str] = mapped_column(String(32), default="hybrid-nlp-v1")
@@ -262,11 +262,11 @@ class ClinicalTrendAnomaly(Base):
     observation_type: Mapped[str] = mapped_column(String(64), nullable=False)
     detection_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     comparison_period_days: Mapped[int] = mapped_column(Integer, default=30)
-    historical_baseline: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
-    current_observation: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    historical_baseline: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
+    current_observation: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
     detection_method_version: Mapped[str] = mapped_column(String(32), default="stat_zscore_v1")
     reason_for_flagging: Mapped[str] = mapped_column(Text, nullable=False)
-    relevant_source_records: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
+    relevant_source_records: Mapped[List[Dict[str, Any]]] = mapped_column(SafeJSON(list), default=list)
     status: Mapped[str] = mapped_column(String(32), default="unreviewed")  # 'unreviewed', 'acknowledged', 'dismissed', 'action_taken'
     clinician_feedback: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -280,7 +280,7 @@ class DoctorPrioritisationTask(Base):
     patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
     priority_tier: Mapped[str] = mapped_column(String(32), nullable=False)  # 'urgent_clinical', 'clinical_attention', 'administrative_followup', 'routine'
     priority_score: Mapped[float] = mapped_column(Float, default=0.0)
-    reasons: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
+    reasons: Mapped[List[Dict[str, Any]]] = mapped_column(SafeJSON(list), default=list)
     status: Mapped[str] = mapped_column(String(32), default="pending")  # 'pending', 'reviewed', 'acknowledged', 'resolved'
     override_tier: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     override_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -409,8 +409,8 @@ class ClinicalReport(Base):
     doctor_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("doctor_profiles.id"), nullable=True)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
-    analytical_payload: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
-    ai_summary: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    analytical_payload: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), nullable=False)
+    ai_summary: Mapped[Optional[Dict[str, Any]]] = mapped_column(SafeJSON(dict), nullable=True)
     is_fallback_template: Mapped[bool] = mapped_column(Boolean, default=False)
     generated_by: Mapped[str] = mapped_column(String(36), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -661,10 +661,10 @@ class PatientConsultationPrep(Base):
     patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
     appointment_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("appointment_requests.id", ondelete="SET NULL"), nullable=True)
     reporting_period_days: Mapped[int] = mapped_column(Integer, default=30)
-    included_sections: Mapped[List[str]] = mapped_column(JSON, default=list)
-    selected_question_ids: Mapped[List[str]] = mapped_column(JSON, default=list)
-    selected_journal_ids: Mapped[List[str]] = mapped_column(JSON, default=list)
-    report_payload: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+    included_sections: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    selected_question_ids: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    selected_journal_ids: Mapped[List[str]] = mapped_column(SafeJSON(list), default=list)
+    report_payload: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
     shared_with_doctor: Mapped[bool] = mapped_column(Boolean, default=False)
     shared_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -683,7 +683,7 @@ class UserPageLayout(Base):
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     page_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    layout_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    layout_json: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
 
