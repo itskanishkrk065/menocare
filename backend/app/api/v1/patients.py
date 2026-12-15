@@ -1,3 +1,4 @@
+import json
 """Patient profile management and doctor pairing endpoints."""
 
 from datetime import datetime, date, timedelta, timezone
@@ -333,7 +334,11 @@ async def _build_personalisation_response(
         text_scale=pref.text_scale or "standard",
         display_density=pref.display_density or "comfortable",
         motion_preference=pref.motion_preference or "standard",
-        experience_settings=ExperienceSettingsPayload.model_validate(pref.experience_settings or {}),
+        experience_settings=ExperienceSettingsPayload.model_validate(
+            json.loads(pref.experience_settings)
+            if isinstance(pref.experience_settings, str)
+            else (pref.experience_settings or {})
+        ),
         language=pref.language or "en",
         updated_at=pref.updated_at,
     )
