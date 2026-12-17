@@ -543,6 +543,37 @@ export const AnimatedOverlay: React.FC<{
   children,
 }) => {
   const reduced = useMotionReduced();
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      previousFocusRef.current =
+        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      const raf = window.requestAnimationFrame(() => {
+        if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+          panelRef.current.focus({ preventScroll: true });
+        }
+      });
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && onClose) {
+          e.stopPropagation();
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => {
+        window.cancelAnimationFrame(raf);
+        window.removeEventListener('keydown', onKeyDown);
+      };
+    } else if (previousFocusRef.current) {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (typeof target.focus === 'function' && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
+    }
+  }, [open, onClose]);
 
   const panelInitial = reduced
     ? { opacity: 0 }
@@ -585,6 +616,8 @@ export const AnimatedOverlay: React.FC<{
           }}
         >
           <motion.div
+            ref={panelRef}
+            tabIndex={-1}
             role={role}
             aria-modal={ariaModal}
             aria-labelledby={ariaLabelledBy}
@@ -594,7 +627,7 @@ export const AnimatedOverlay: React.FC<{
             exit={panelExit}
             transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
             style={panelStyle}
-            className={panelClassName}
+            className={`outline-none ${panelClassName}`}
           >
             {children}
           </motion.div>
