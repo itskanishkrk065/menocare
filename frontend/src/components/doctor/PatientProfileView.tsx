@@ -56,6 +56,7 @@ import {
   MiniSparkline,
   MonogramAvatar,
   EligibilityProgressBanner,
+  PageTransitionContainer,
   SegmentedControl,
   StatusPill,
   SlideDrawer,
@@ -1695,6 +1696,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             </section>
           )}
 
+          <PageTransitionContainer pageKey={activeProfileTab}>
           {/* =============================================================== */}
           {/* TAB 1: OVERVIEW (4-Card Hero + 7/5 Flags/Updates + Care Strip)  */}
           {/* =============================================================== */}
@@ -3125,6 +3127,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
               compactEmbedded
             />
           )}
+          </PageTransitionContainer>
         </div>
       </div>
 

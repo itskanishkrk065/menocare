@@ -19,6 +19,7 @@ import {
   BiomarkerRangeBar,
   MonogramAvatar,
   EmptyState,
+  PageTransitionContainer,
   SegmentedControl,
   StatusPill,
   SlideDrawer,
@@ -940,7 +941,9 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
                 }
               />
             </div>
-          ) : viewMode === 'table' ? (
+          ) : (
+            <PageTransitionContainer pageKey={viewMode}>
+            {viewMode === 'table' ? (
             /* Default View: Clean Clinical Ledger Table */
             <div className="mc-studio-card overflow-hidden">
               {/* Desktop / Tablet Ledger Table */}
@@ -1387,6 +1390,8 @@ export const DiagnosticsHub: React.FC<DiagnosticsHubProps> = ({
                 );
               })}
             </div>
+            )}
+            </PageTransitionContainer>
           )}
         </>
       )}

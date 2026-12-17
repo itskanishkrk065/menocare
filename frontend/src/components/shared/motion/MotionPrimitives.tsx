@@ -405,9 +405,16 @@ export const PageTransitionContainer: React.FC<{
   return (
     <motion.div
       key={pageKey}
-      initial={reduced ? false : { opacity: 0, y: 6 }}
+      initial={reduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduced ? 0.01 : 0.17, ease: [0.16, 1, 0.3, 1] }}
+      transition={
+        reduced
+          ? { duration: 0.01 }
+          : {
+              y: { duration: 0.3, ease: 'linear' },
+              opacity: { duration: 0.26, ease: 'easeOut' },
+            }
+      }
       className={className}
     >
       {children}
@@ -482,11 +489,14 @@ export const StaggerItem: React.FC<{
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 6 },
+        hidden: { opacity: 0, y: 10 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+          transition: {
+            y: { duration: 0.28, ease: 'linear' },
+            opacity: { duration: 0.24, ease: 'easeOut' },
+          },
         },
       }}
       className={className}

@@ -19,7 +19,7 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { ModalShell, SegmentedControl, StatusPill, TOGGLE_SPRING } from '../shared';
+import { ModalShell, PageTransitionContainer, SegmentedControl, StatusPill, TOGGLE_SPRING } from '../shared';
 import { cleanAppointmentReason } from '../shared/calendar/AppointmentCard';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
@@ -658,6 +658,8 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
           <span>{shareFeedback}</span>
         </div>
       )}
+
+      <PageTransitionContainer pageKey={subTab}>
 
       {/* 1. VISITS & FOLLOW-UP */}
       {subTab === 'appointments' && (
@@ -1545,6 +1547,7 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
           </form>
         </div>
       )}
+      </PageTransitionContainer>
     </div>
   );
 };

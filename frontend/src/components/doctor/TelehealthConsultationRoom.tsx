@@ -33,6 +33,7 @@ import {
   MonogramAvatar,
   HatchedProgressBar,
   AnimatedOverlay,
+  PageTransitionContainer,
   TOGGLE_SPRING,
   useMotionReduced,
   useToast,
@@ -894,6 +895,7 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
             </div>
           </div>
 
+          <PageTransitionContainer pageKey={activeHudTab} className="flex-1 min-h-0 flex flex-col">
           {/* TAB 1: REAL-DATA PATIENT CHART */}
           {activeHudTab === 'chart' ? (
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
@@ -1192,6 +1194,7 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
               </div>
             </form>
           )}
+          </PageTransitionContainer>
 
           {/* Quiet Footer Hint */}
           <div className="px-4 py-2.5 border-t border-white/10 text-center text-[10.5px] text-[#7D978F] shrink-0">

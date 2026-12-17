@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { api } from '../../api/client';
 import {
   CollapsibleListItem,
+  PageTransitionContainer,
   SegmentedControl,
   StatusPill,
   SwipeActionRow,
@@ -437,6 +438,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
         </span>
       </div>
 
+      <PageTransitionContainer pageKey={subTab}>
       {/* 1. MY TIMELINE */}
       {subTab === 'timeline' && (
         <section className="mc-studio-card p-4 sm:p-6 space-y-5">
@@ -1075,6 +1077,7 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
           )}
         </section>
       )}
+      </PageTransitionContainer>
     </div>
   );
 };

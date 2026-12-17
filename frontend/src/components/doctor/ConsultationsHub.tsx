@@ -18,6 +18,7 @@ import { api } from '../../api/client';
 import {
   OpenCanvasHeader,
   MonogramAvatar,
+  PageTransitionContainer,
   SegmentedControl,
   SlideDrawer,
   StatusPill,
@@ -527,7 +528,9 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
               <span>Retry</span>
             </button>
           </div>
-        ) : showFocusedTodayList || viewMode === 'list' ? (
+        ) : (
+          <PageTransitionContainer pageKey={showFocusedTodayList ? 'today-list' : viewMode}>
+          {showFocusedTodayList || viewMode === 'list' ? (
           <div className="space-y-3">
             {showFocusedTodayList && (
               <div className="flex items-center justify-between pb-1">
@@ -1019,6 +1022,8 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
               </div>
             )}
           </div>
+          )}
+          </PageTransitionContainer>
         )}
       </div>
 
