@@ -5,12 +5,13 @@ import { LandingPage } from './pages/LandingPage';
 import { Skeleton, useToast } from './components/shared';
 import { runCircularRevealTransition, type ThemeTransitionOrigin } from './utils/themeManager';
 
-const PatientDashboard = lazy(() =>
-  import('./pages/PatientDashboard').then((m) => ({ default: m.PatientDashboard }))
-);
-const DoctorDashboard = lazy(() =>
-  import('./pages/DoctorDashboard').then((m) => ({ default: m.DoctorDashboard }))
-);
+const loadPatientDashboard = () =>
+  import('./pages/PatientDashboard').then((m) => ({ default: m.PatientDashboard }));
+const loadDoctorDashboard = () =>
+  import('./pages/DoctorDashboard').then((m) => ({ default: m.DoctorDashboard }));
+
+const PatientDashboard = lazy(loadPatientDashboard);
+const DoctorDashboard = lazy(loadDoctorDashboard);
 
 function WorkspaceBootSkeleton() {
   return (
@@ -98,6 +99,7 @@ export function App() {
       const res = await api.login({ email, password: 'Password123#' });
       setAuthToken(res.access_token);
       localStorage.setItem('menocare_user', JSON.stringify(res));
+      await (res.role === 'doctor' ? loadDoctorDashboard() : loadPatientDashboard()).catch(() => {});
       runCircularRevealTransition(() => {
         setCurrentUser(res);
         window.location.hash = '';
@@ -149,7 +151,10 @@ export function App() {
 
     return (
       <LoginPage
-        onLoginSuccess={(user, origin?: ThemeTransitionOrigin) => {
+        onLoginSuccess={async (user, origin?: ThemeTransitionOrigin) => {
+          await (user?.role === 'doctor' ? loadDoctorDashboard() : loadPatientDashboard()).catch(
+            () => {}
+          );
           runCircularRevealTransition(() => {
             setCurrentUser(user);
             window.location.hash = '';
