@@ -107,15 +107,29 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
     }
   }, []);
 
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const selectedPatientIdRef = useRef(selectedPatientId);
+  selectedPatientIdRef.current = selectedPatientId;
+
   const setActiveTab = useCallback(
     (tab: DoctorTabId, options?: { preserveDrill?: boolean }) => {
-      if (!options?.preserveDrill) {
-        setDirectoryDrill(null);
-        setConsultDrillFilter(undefined);
+      const isPageChange = tab !== activeTabRef.current || selectedPatientIdRef.current !== null;
+      const applySwitch = () => {
+        if (!options?.preserveDrill) {
+          setDirectoryDrill(null);
+          setConsultDrillFilter(undefined);
+        }
+        setActiveTabState(tab);
+        setSelectedPatientIdState(null);
+        syncUrlHash(tab, null);
+      };
+
+      if (isPageChange) {
+        runCircularRevealTransition(applySwitch);
+      } else {
+        applySwitch();
       }
-      setActiveTabState(tab);
-      setSelectedPatientIdState(null);
-      syncUrlHash(tab, null);
     },
     [syncUrlHash]
   );

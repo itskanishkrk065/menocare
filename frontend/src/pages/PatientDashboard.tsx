@@ -87,7 +87,7 @@ import {
 import { DashboardGridEditor } from '../dashboard/DashboardGridEditor';
 import { getDefaultLayoutClient } from '../dashboard/DashboardComponentRegistry';
 import type { DashboardLayout, DashboardRuntimeContext } from '../dashboard/types';
-import { applyVisualPreferences, type ThemeTransitionOrigin } from '../utils/themeManager';
+import { applyVisualPreferences, runCircularRevealTransition, type ThemeTransitionOrigin } from '../utils/themeManager';
 import {
   getContextualGreeting,
   getSecondaryGreeting,
@@ -244,6 +244,17 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
     () => resolveSubTabs(activeTab).insights ?? 'summary'
   );
 
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
+  const getLogicalPageGroup = (tab: string): string => {
+    if (tab === 'calendar' || tab === 'medications') return 'calendar_meds';
+    if (tab === 'labs' || tab === 'telehealth' || tab === 'care_companion') return 'care_visits';
+    if (tab === 'insights' || tab === 'journey') return 'insights_group';
+    if (tab === 'settings' || tab === 'my_menocare') return 'settings_group';
+    return tab;
+  };
+
   const setActiveTab = useCallback((next: any) => {
     const normalized =
       next === 'analytics'
@@ -251,19 +262,30 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
         : next === 'visits'
         ? 'telehealth'
         : next;
-    // A page can own several tabs (e.g. `calendar` + `medications`). Always set the matching
-    // sub-tab here — otherwise a stale sub-tab value keeps rendering the previous section and
-    // traps the patient inside it (e.g. tapping "Calendar" but still seeing "Medications").
-    const subTabs = resolveSubTabs(normalized);
-    if (subTabs.care) setCareSubTab(subTabs.care);
-    if (subTabs.careTeam) setCareTeamSubTab(subTabs.careTeam);
-    if (subTabs.insights) setInsightsSubTab(subTabs.insights);
-    setActiveTabState(normalized);
-    if (typeof window !== 'undefined') {
-      const targetHash = normalized === 'overview' ? '' : `#tab=${normalized}`;
-      if (window.location.hash !== targetHash) {
-        window.history.replaceState(null, '', targetHash || window.location.pathname + window.location.search);
+    const prevGroup = getLogicalPageGroup(activeTabRef.current);
+    const nextGroup = getLogicalPageGroup(normalized);
+
+    const applyTabSwitch = () => {
+      // A page can own several tabs (e.g. `calendar` + `medications`). Always set the matching
+      // sub-tab here — otherwise a stale sub-tab value keeps rendering the previous section and
+      // traps the patient inside it (e.g. tapping "Calendar" but still seeing "Medications").
+      const subTabs = resolveSubTabs(normalized);
+      if (subTabs.care) setCareSubTab(subTabs.care);
+      if (subTabs.careTeam) setCareTeamSubTab(subTabs.careTeam);
+      if (subTabs.insights) setInsightsSubTab(subTabs.insights);
+      setActiveTabState(normalized);
+      if (typeof window !== 'undefined') {
+        const targetHash = normalized === 'overview' ? '' : `#tab=${normalized}`;
+        if (window.location.hash !== targetHash) {
+          window.history.replaceState(null, '', targetHash || window.location.pathname + window.location.search);
+        }
       }
+    };
+
+    if (prevGroup !== nextGroup) {
+      runCircularRevealTransition(applyTabSwitch);
+    } else {
+      applyTabSwitch();
     }
   }, []);
   const [apptFilter, setApptFilter] = useState<'upcoming' | 'history'>('upcoming');

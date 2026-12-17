@@ -133,6 +133,23 @@ export type ThemeTransitionOrigin =
   | null
   | undefined;
 
+let lastPointerOrigin: { x: number; y: number; ts: number } | null = null;
+if (typeof window !== 'undefined') {
+  const captureOrigin = (e: MouseEvent | PointerEvent) => {
+    if (e.clientX > 0 || e.clientY > 0) {
+      lastPointerOrigin = { x: e.clientX, y: e.clientY, ts: Date.now() };
+    } else if (e.target instanceof HTMLElement) {
+      const btn = e.target.closest('button, a, [role="button"], [role="tab"]') as HTMLElement | null;
+      if (btn) {
+        const rect = btn.getBoundingClientRect();
+        lastPointerOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, ts: Date.now() };
+      }
+    }
+  };
+  window.addEventListener('pointerdown', captureOrigin, { capture: true, passive: true });
+  window.addEventListener('click', captureOrigin, { capture: true, passive: true });
+}
+
 function resolveThemeTransitionOrigin(origin?: ThemeTransitionOrigin): { x: number; y: number } {
   if (typeof window === 'undefined') return { x: 0, y: 0 };
   if (origin && typeof origin === 'object') {
@@ -151,6 +168,9 @@ function resolveThemeTransitionOrigin(origin?: ThemeTransitionOrigin): { x: numb
       const rect = origin.getBoundingClientRect();
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
+  }
+  if (lastPointerOrigin && Date.now() - lastPointerOrigin.ts < 650) {
+    return { x: lastPointerOrigin.x, y: lastPointerOrigin.y };
   }
   return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 }
