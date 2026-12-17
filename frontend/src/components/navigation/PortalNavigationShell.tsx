@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
 import { toggleThemeWithWipe, type ThemeTransitionOrigin } from '../../utils/themeManager';
-import { MonogramAvatar, TOGGLE_SPRING, useMotionReduced } from '../shared';
+import { MagneticWrapper, MonogramAvatar, TOGGLE_SPRING, useMotionReduced, useToast } from '../shared';
 
 export type PortalNavLayout = 'vertical' | 'horizontal';
 export type PortalSidebarMode = 'expanded' | 'collapsible' | 'compact';
@@ -86,9 +86,22 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
   );
   const [isScrolled, setIsScrolled] = useState(false);
+  const [logoBurstKey, setLogoBurstKey] = useState(0);
+  const toast = useToast();
   const navPillId = useId();
   const railPillId = useId();
   const reduced = useMotionReduced();
+
+  const triggerLogoEasterEgg = () => {
+    setLogoBurstKey((k) => k + 1);
+    const first = (user?.full_name || '').split(' ')[0];
+    const isDoc = user?.role === 'doctor';
+    toast.info(
+      isDoc
+        ? `Thank you for the care you bring${first ? `, ${first}` : ''}.`
+        : `Take a slow breath — you're doing great${first ? `, ${first}` : ''}.`
+    );
+  };
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 8);
@@ -267,14 +280,16 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
               )}
 
               {!hideGlobalPrimaryAction && primaryAction && PrimaryIcon && (
-                <button
-                  type="button"
-                  onClick={primaryAction.onClick}
-                  className="mc-press h-9 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-warm-xs transition-colors cursor-pointer"
-                >
-                  <PrimaryIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{primaryAction.label}</span>
-                </button>
+                <MagneticWrapper>
+                  <button
+                    type="button"
+                    onClick={primaryAction.onClick}
+                    className="mc-press h-9 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-warm-xs transition-colors cursor-pointer"
+                  >
+                    <PrimaryIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{primaryAction.label}</span>
+                  </button>
+                </MagneticWrapper>
               )}
 
               {user && (
@@ -311,12 +326,25 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
             <div className={`flex flex-col gap-6 ${isCompact ? 'items-center' : ''}`}>
               <button
                 type="button"
-                onClick={() => onSelect('overview')}
-                className={`flex items-center gap-2.5 cursor-pointer rounded-2xl focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
+                onClick={() => {
+                  triggerLogoEasterEgg();
+                  onSelect('overview');
+                }}
+                className={`relative flex items-center gap-2.5 cursor-pointer rounded-2xl focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                   isCompact ? 'justify-center p-1' : 'px-2 py-1'
                 }`}
                 aria-label="MenoCare Home"
               >
+                {logoBurstKey > 0 && !reduced && (
+                  <motion.span
+                    key={logoBurstKey}
+                    aria-hidden="true"
+                    initial={{ scale: 0.6, opacity: 0.85 }}
+                    animate={{ scale: 1.9, opacity: 0 }}
+                    transition={{ duration: 0.7, ease: 'easeOut' }}
+                    className="absolute left-2 w-8 h-8 rounded-full border-2 border-[var(--primary)] pointer-events-none"
+                  />
+                )}
                 <img
                   src="/menocare-icon.png"
                   alt="MenoCare"
@@ -527,14 +555,16 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
               )}
 
               {!hideGlobalPrimaryAction && primaryAction && PrimaryIcon && (
-                <button
-                  type="button"
-                  onClick={primaryAction.onClick}
-                  className="mc-press h-10 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-warm-xs transition-colors cursor-pointer"
-                >
-                  <PrimaryIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{primaryAction.label}</span>
-                </button>
+                <MagneticWrapper>
+                  <button
+                    type="button"
+                    onClick={primaryAction.onClick}
+                    className="mc-press h-10 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-warm-xs transition-colors cursor-pointer"
+                  >
+                    <PrimaryIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{primaryAction.label}</span>
+                  </button>
+                </MagneticWrapper>
               )}
 
               {user && (

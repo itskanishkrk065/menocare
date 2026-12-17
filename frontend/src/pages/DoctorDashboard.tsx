@@ -112,6 +112,20 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
   const selectedPatientIdRef = useRef(selectedPatientId);
   selectedPatientIdRef.current = selectedPatientId;
 
+  useEffect(() => {
+    const docName = (doctorProfile?.full_name || user?.full_name || '').trim();
+    const shortName = docName ? docName.replace(/^(Dr\.\s*)+/i, 'Dr. ') : 'Clinician';
+    const urgent = alerts.filter(
+      (a) =>
+        !a.is_acknowledged_by_doctor &&
+        ['emergency', 'urgent', 'high'].includes(String(a.severity_level || '').toLowerCase())
+    ).length;
+    document.title = urgent > 0 ? `(${urgent}) ${shortName} · MenoCare` : `${shortName} · MenoCare`;
+    return () => {
+      document.title = 'MenoCare | Clinical Menopause Care Platform';
+    };
+  }, [doctorProfile?.full_name, user?.full_name, alerts]);
+
   const setActiveTab = useCallback(
     (tab: DoctorTabId, options?: { preserveDrill?: boolean }) => {
       const isPageChange = tab !== activeTabRef.current || selectedPatientIdRef.current !== null;

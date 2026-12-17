@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck, Flower2, Heart, Leaf, Moon, Sun } from 'lucide-react';
+import { readPersonalQuirks } from '../../../utils/personalQuirks';
 import { formatLocalISO, getLocalTodayISO } from '../calendar/MenoCalendarGrid';
 import { StatusPill } from '../StatusPill';
 import { NumberOdometer, useMotionReduced } from '../motion/MotionPrimitives';
@@ -1113,6 +1114,17 @@ export function MonogramAvatar({
   active?: boolean;
   className?: string;
 }) {
+  const reduced = useMotionReduced();
+  const [emblem, setEmblem] = useState(() => (active ? readPersonalQuirks().avatarEmblem : 'initials'));
+
+  useEffect(() => {
+    if (!active) return;
+    const sync = () => setEmblem(readPersonalQuirks().avatarEmblem);
+    sync();
+    window.addEventListener('menocare:quirks-updated', sync);
+    return () => window.removeEventListener('menocare:quirks-updated', sync);
+  }, [active]);
+
   const cleaned = (name || 'M').replace(/^dr\.?\s+/i, '').trim();
   const parts = cleaned.split(/\s+/).filter(Boolean);
   const initials =
@@ -1131,17 +1143,38 @@ export function MonogramAvatar({
       ? 'w-12 h-12 text-[15px]'
       : 'w-10 h-10 text-[12.5px]';
 
+  const iconSize = size === 'sm' ? 'w-3.5 h-3.5' : size === 'lg' ? 'w-5 h-5' : 'w-4 h-4';
+  const renderedContent =
+    active && emblem === 'leaf' ? (
+      <Leaf className={iconSize} />
+    ) : active && emblem === 'lotus' ? (
+      <Flower2 className={iconSize} />
+    ) : active && emblem === 'sun' ? (
+      <Sun className={iconSize} />
+    ) : active && emblem === 'moon' ? (
+      <Moon className={iconSize} />
+    ) : active && emblem === 'heart' ? (
+      <Heart className={iconSize} />
+    ) : (
+      initials
+    );
+
   return (
-    <span
+    <motion.span
       aria-hidden="true"
-      className={`${sizeClass} rounded-full font-semibold flex items-center justify-center shrink-0 transition-colors ${className}`}
+      whileHover={reduced || !active ? undefined : { scale: 1.07, y: -1 }}
+      whileTap={reduced || !active ? undefined : { scale: 0.94 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+      className={`${sizeClass} rounded-full font-semibold flex items-center justify-center shrink-0 transition-colors ${
+        active ? 'ring-2 ring-[var(--accent-border)] ring-offset-1 ring-offset-[var(--page-bg)]' : ''
+      } ${className}`}
       style={
         active
           ? { backgroundColor: 'var(--primary)', color: 'var(--text-on-accent)' }
           : { backgroundColor: tone.bg, color: tone.text }
       }
     >
-      {initials}
-    </span>
+      {renderedContent}
+    </motion.span>
   );
 }

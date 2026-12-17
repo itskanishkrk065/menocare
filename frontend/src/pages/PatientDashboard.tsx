@@ -247,6 +247,14 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
 
+  useEffect(() => {
+    const first = (user?.full_name || '').trim().split(/\s+/)[0];
+    document.title = first ? `${first} · MenoCare` : 'MenoCare';
+    return () => {
+      document.title = 'MenoCare | Clinical Menopause Care Platform';
+    };
+  }, [user?.full_name]);
+
   const getLogicalPageGroup = (tab: string): string => {
     if (tab === 'calendar' || tab === 'medications') return 'calendar_meds';
     if (tab === 'labs' || tab === 'telehealth' || tab === 'care_companion') return 'care_visits';

@@ -21,6 +21,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import { Switch } from '../Switch';
 import { SettingsCard } from './SettingsShell';
 import { isSoundCuesEnabled, playBotanicalDroplet, setSoundCuesEnabled } from '../../../utils/soundEffects';
+import { usePersonalQuirks, type AvatarEmblem, type BannerMood } from '../../../utils/personalQuirks';
 
 export interface AppearanceSettingsPanelProps {
   appearanceMode: AppearanceMode;
@@ -111,6 +112,7 @@ export function AppearanceSettingsPanel({
 }: AppearanceSettingsPanelProps) {
   const activePaletteDef = PALETTE_MAP[accentPalette] || OFFICIAL_PALETTES[0];
   const [soundCues, setSoundCues] = useState<boolean>(() => isSoundCuesEnabled());
+  const [quirks, updateQuirks] = usePersonalQuirks();
   const previewPrimarySwatch = activePaletteDef.swatches[0];
   const previewDarkSwatch = activePaletteDef.darkChartSeries[0];
 
@@ -464,6 +466,46 @@ export function AppearanceSettingsPanel({
                   if (checked) playBotanicalDroplet('tap');
                 }}
                 ariaLabel="Gentle sound cues"
+              />
+            }
+          />
+
+          <PreferenceRow
+            title="Personal Avatar Emblem"
+            description="Choose a botanical or celestial mark for your profile avatar."
+            control={
+              <SegmentedControl<AvatarEmblem>
+                ariaLabel="Personal avatar emblem"
+                size="sm"
+                value={quirks.avatarEmblem}
+                onChange={(avatarEmblem) => updateQuirks({ avatarEmblem })}
+                options={[
+                  { value: 'initials', label: 'Initials' },
+                  { value: 'leaf', label: 'Leaf' },
+                  { value: 'lotus', label: 'Lotus' },
+                  { value: 'sun', label: 'Sun' },
+                  { value: 'moon', label: 'Moon' },
+                  { value: 'heart', label: 'Heart' },
+                ]}
+              />
+            }
+          />
+
+          <PreferenceRow
+            title="Workspace Cover Mood"
+            description="Add a subtle editorial tint across the top of your overview."
+            control={
+              <SegmentedControl<BannerMood>
+                ariaLabel="Workspace cover mood"
+                size="sm"
+                value={quirks.bannerMood}
+                onChange={(bannerMood) => updateQuirks({ bannerMood })}
+                options={[
+                  { value: 'minimal', label: 'Minimal' },
+                  { value: 'mist', label: 'Mist' },
+                  { value: 'sand', label: 'Sand' },
+                  { value: 'twilight', label: 'Twilight' },
+                ]}
               />
             }
           />
