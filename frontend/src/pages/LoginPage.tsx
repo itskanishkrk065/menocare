@@ -14,10 +14,11 @@ import {
 } from 'lucide-react';
 import { api, setAuthToken } from '../api/client';
 import { OnboardingPersonalisationWizard } from '../components/patient/OnboardingPersonalisationWizard';
-import { SegmentedControl } from '../components/shared';
+import { DirectionalStepContainer, SegmentedControl } from '../components/shared';
+import type { ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface LoginPageProps {
-  onLoginSuccess: (user: any) => void;
+  onLoginSuccess: (user: any, origin?: ThemeTransitionOrigin) => void;
   onBackToHome?: () => void;
   initialMode?: 'login' | 'register';
   initialRole?: 'patient' | 'doctor';
@@ -87,7 +88,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
-  const handleQuickDemoLogin = async (demoEmail: string, demoRole: 'patient' | 'doctor') => {
+  const handleQuickDemoLogin = async (
+    demoEmail: string,
+    demoRole: 'patient' | 'doctor',
+    originEl?: HTMLElement | null
+  ) => {
     if (!showDemoTray) return;
     setIsLoading(true);
     setError(null);
@@ -99,7 +104,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const res = await api.login({ email: demoEmail, password: 'Password123#' });
       setAuthToken(res.access_token);
       localStorage.setItem('menocare_user', JSON.stringify(res));
-      onLoginSuccess(res);
+      onLoginSuccess(res, originEl);
     } catch (err: any) {
       setError(err.message || 'Demo sign-in failed. Please check that the server is running.');
       setIsLoading(false);
@@ -126,11 +131,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     return true;
   };
 
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
+  const submitBtnRef = React.useRef<HTMLButtonElement | null>(null);
+
   const handleStepChange = (targetStep: number) => {
     // Leaving Step 1 (or navigating to any step > 1) always runs full credential validation.
     if (targetStep > 1 && !validateStep1()) {
       return;
     }
+    setStepDirection(targetStep >= currentStep ? 1 : -1);
     setError(null);
     setCurrentStep(targetStep);
   };
@@ -180,12 +189,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           setPendingPatientAuth(res);
           return;
         }
-        onLoginSuccess(res);
+        onLoginSuccess(res, submitBtnRef.current);
       } else {
         const res = await api.login({ email, password });
         setAuthToken(res.access_token);
         localStorage.setItem('menocare_user', JSON.stringify(res));
-        onLoginSuccess(res);
+        onLoginSuccess(res, submitBtnRef.current);
       }
     } catch (err: any) {
       setError(err.message || 'Authentication failed. Please verify your email and password.');
@@ -348,6 +357,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </div>
                 )}
 
+                <DirectionalStepContainer stepKey={isRegister ? `reg-${currentStep}` : 'login'} direction={stepDirection}>
                 {/* Step 1: Base Credentials */}
                 {(!isRegister || currentStep === 1) && (
                   <div className="space-y-3.5">
@@ -653,13 +663,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
                   </div>
                 )}
+                </DirectionalStepContainer>
 
                 {/* Form Buttons */}
                 <div className="pt-2 flex items-center justify-between gap-3">
                   {isRegister && role === 'patient' && currentStep > 1 && (
                     <button
                       type="button"
-                      onClick={() => setCurrentStep(currentStep - 1)}
+                      onClick={() => handleStepChange(currentStep - 1)}
                       className="h-11 px-4 rounded-xl border border-[var(--card-border)] bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -678,6 +689,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </button>
                   ) : (
                     <button
+                      ref={submitBtnRef}
                       type="submit"
                       disabled={isLoading}
                       className="mc-press w-full h-11 px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[13.5px] font-semibold shadow-warm-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-55 cursor-pointer"
@@ -721,7 +733,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           <button
                             type="button"
                             disabled={isLoading}
-                            onClick={() => handleQuickDemoLogin('patient1@menocare.com', 'patient')}
+                            onClick={(e) => handleQuickDemoLogin('patient1@menocare.com', 'patient', e.currentTarget)}
                             className="p-3 rounded-xl bg-[var(--surface-tint)] hover:bg-[var(--accent-soft)] border border-[var(--border-hairline)] hover:border-[var(--accent-border)] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
                           >
                             <div className="min-w-0">
@@ -733,7 +745,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                           <button
                             type="button"
                             disabled={isLoading}
-                            onClick={() => handleQuickDemoLogin('patient2@menocare.com', 'patient')}
+                            onClick={(e) => handleQuickDemoLogin('patient2@menocare.com', 'patient', e.currentTarget)}
                             className="p-3 rounded-xl bg-[var(--surface-tint)] hover:bg-[var(--accent-soft)] border border-[var(--border-hairline)] hover:border-[var(--accent-border)] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
                           >
                             <div className="min-w-0">
@@ -747,7 +759,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         <button
                           type="button"
                           disabled={isLoading}
-                          onClick={() => handleQuickDemoLogin('dr.sharma@apollo.com', 'doctor')}
+                          onClick={(e) => handleQuickDemoLogin('dr.sharma@apollo.com', 'doctor', e.currentTarget)}
                           className="sm:col-span-2 p-3 rounded-xl bg-[var(--surface-tint)] hover:bg-[var(--accent-soft)] border border-[var(--border-hairline)] hover:border-[var(--accent-border)] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer"
                         >
                           <div className="min-w-0">

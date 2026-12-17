@@ -3,6 +3,7 @@ import { api, getAuthToken, clearAuthToken, setAuthToken } from './api/client';
 import { LoginPage } from './pages/LoginPage';
 import { LandingPage } from './pages/LandingPage';
 import { Skeleton, useToast } from './components/shared';
+import { runCircularRevealTransition, type ThemeTransitionOrigin } from './utils/themeManager';
 
 const PatientDashboard = lazy(() =>
   import('./pages/PatientDashboard').then((m) => ({ default: m.PatientDashboard }))
@@ -97,8 +98,10 @@ export function App() {
       const res = await api.login({ email, password: 'Password123#' });
       setAuthToken(res.access_token);
       localStorage.setItem('menocare_user', JSON.stringify(res));
-      setCurrentUser(res);
-      window.location.hash = '';
+      runCircularRevealTransition(() => {
+        setCurrentUser(res);
+        window.location.hash = '';
+      });
     } catch (err: any) {
       console.error('Quick demo authentication error:', err);
       toast.error(
@@ -146,9 +149,11 @@ export function App() {
 
     return (
       <LoginPage
-        onLoginSuccess={(user) => {
-          setCurrentUser(user);
-          window.location.hash = '';
+        onLoginSuccess={(user, origin?: ThemeTransitionOrigin) => {
+          runCircularRevealTransition(() => {
+            setCurrentUser(user);
+            window.location.hash = '';
+          }, origin);
         }}
         onBackToHome={() => {
           setView('landing');

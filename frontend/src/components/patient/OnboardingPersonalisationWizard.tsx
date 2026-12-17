@@ -15,6 +15,7 @@ import {
 import {
   DASHBOARD_PRESETS,
 } from '../../dashboard/dashboardPresets';
+import { DirectionalStepContainer } from '../shared';
 import {
   DASHBOARD_COMPONENT_REGISTRY,
   getDefaultLayoutClient,
@@ -75,7 +76,13 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
   onComplete,
 }) => {
   const [step, setStep] = useState(1);
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [saving, setSaving] = useState(false);
+
+  const goToStep = (next: number) => {
+    setStepDirection(next >= step ? 1 : -1);
+    setStep(next);
+  };
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [density, setDensity] = useState<AdaptiveDensityLevel>(initialExp.adaptive_density || 'more');
@@ -250,6 +257,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
           </div>
         )}
 
+        <DirectionalStepContainer stepKey={step} direction={stepDirection}>
         {/* Step 1: Dashboard Experience & Focus */}
         {step === 1 && (
           <div className="space-y-5">
@@ -606,6 +614,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
             </div>
           </div>
         )}
+        </DirectionalStepContainer>
 
         {/* Info Note */}
         <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--card-border)] flex items-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -619,7 +628,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
             {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep((s) => s - 1)}
+                onClick={() => goToStep(step - 1)}
                 className="min-h-[42px] px-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
@@ -639,7 +648,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
           {step < TOTAL_STEPS ? (
             <button
               type="button"
-              onClick={() => setStep((s) => s + 1)}
+              onClick={() => goToStep(step + 1)}
               className="min-h-[42px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1"
             >
               <span>Continue</span>

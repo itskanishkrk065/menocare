@@ -716,3 +716,30 @@ export const ActionButton: React.FC<{
     </motion.button>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* Directional Step Container (Multi-Step Wizard Forward / Back Slide)        */
+/* -------------------------------------------------------------------------- */
+
+export const DirectionalStepContainer: React.FC<{
+  stepKey: string | number;
+  direction?: 1 | -1;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ stepKey, direction = 1, children, className = '' }) => {
+  const reduced = useMotionReduced();
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={stepKey}
+        initial={reduced ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
+        animate={reduced ? { opacity: 1 } : { opacity: 1, x: 0 }}
+        exit={reduced ? { opacity: 0 } : { opacity: 0, x: direction * -24 }}
+        transition={reduced ? { duration: 0.01 } : { duration: 0.22, ease: [0.22, 1, 0.3, 1] }}
+        className={className}
+      >
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+};

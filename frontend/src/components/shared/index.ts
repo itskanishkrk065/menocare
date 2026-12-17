@@ -54,6 +54,7 @@ export {
   AnimatedAccordion,
   AnimatedOverlay,
   ActionButton,
+  DirectionalStepContainer,
   StaggerList,
   StaggerItem,
   TOGGLE_SPRING,

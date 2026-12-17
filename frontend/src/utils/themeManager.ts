@@ -7,6 +7,7 @@ import type {
   ExperienceSettings,
 } from '../types/personalisation';
 import { PALETTE_MAP } from '../theme/palettes';
+import { flushSync } from 'react-dom';
 
 export function getActiveChartSeries(palette: AccentPalette, mode: AppearanceMode): [string, string, string, string, string, string] {
   const def = PALETTE_MAP[palette] || PALETTE_MAP.sage;
@@ -236,6 +237,82 @@ export function applyVisualPreferencesWithWipe(
   } catch {
     root.removeAttribute('data-theme-wiping');
     applyVisualPreferences(prefs, persistCache);
+  }
+}
+
+/**
+ * Runs a DOM state swap inside a circular View Transition expanding radially from
+ * the triggering button's coordinates (used for Sign In -> Dashboard portal entry).
+ */
+export function runCircularRevealTransition(
+  callback: () => void,
+  origin?: ThemeTransitionOrigin
+): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    callback();
+    return;
+  }
+
+  const root = document.documentElement;
+  const osReduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isReducedMotion =
+    root.getAttribute('data-motion') === 'reduced' || osReduced;
+  const startViewTransition = (
+    document as Document & {
+      startViewTransition?: (cb: () => void) => {
+        ready: Promise<void>;
+        finished: Promise<void>;
+      };
+    }
+  ).startViewTransition;
+
+  if (isReducedMotion || typeof startViewTransition !== 'function') {
+    callback();
+    return;
+  }
+
+  const { x, y } = resolveThemeTransitionOrigin(origin);
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  root.setAttribute('data-theme-wiping', 'true');
+  try {
+    const transition = startViewTransition.call(document, () => {
+      flushSync(() => {
+        callback();
+      });
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 520,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
+
+    transition.finished
+      .catch(() => {})
+      .finally(() => {
+        root.removeAttribute('data-theme-wiping');
+      });
+  } catch {
+    root.removeAttribute('data-theme-wiping');
+    callback();
   }
 }
 
