@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -16,6 +17,8 @@ import type {
 } from '../../types/patientOverview';
 import {
   SegmentedControl,
+  TOGGLE_SPRING,
+  useMotionReduced,
   MENO_TOOLTIP_CONTENT_STYLE,
   MENO_TOOLTIP_LABEL_STYLE,
   MENO_TOOLTIP_ITEM_STYLE,
@@ -211,13 +214,21 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => handleSelect(s.code)}
-              className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border motion-safe:transition-colors ${
+              className={`relative h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                 isSelected
-                  ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                  ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
                   : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {s.name}
+              {isSelected && (
+                <motion.span
+                  layoutId="symptom-trend-pill"
+                  transition={TOGGLE_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-lg bg-[var(--primary)] border border-[var(--primary)]"
+                />
+              )}
+              <span className="relative z-10">{s.name}</span>
             </button>
           );
         })}

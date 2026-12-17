@@ -3,6 +3,7 @@ import { X, Sparkles, Check, AlertCircle } from 'lucide-react';
 import type { DashboardLayout, DashboardRegistryEntry, DashboardRuntimeContext } from '../types';
 import type { DashboardPresetId } from '../../types/personalisation';
 import { DASHBOARD_PRESETS, buildPresetLayout } from '../dashboardPresets';
+import { DepthCarousel } from '../../components/shared';
 
 interface DashboardPresetModalProps {
   isOpen: boolean;
@@ -59,7 +60,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
           Preview a ready-made layout and apply it to your draft. Your saved dashboard is not overwritten until you click Save Layout.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <DepthCarousel>
           {DASHBOARD_PRESETS.map((preset) => {
             const selected = preset.id === selectedId;
             return (
@@ -68,7 +69,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
                 type="button"
                 onClick={() => setSelectedId(preset.id)}
                 aria-pressed={selected}
-                className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
+                className={`w-[248px] p-3.5 rounded-xl border text-left transition-colors space-y-1.5 cursor-pointer ${
                   selected
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)]'
                     : 'bg-[var(--page-bg)] border-[var(--card-border)] hover:border-[var(--primary)]'
@@ -90,7 +91,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
               </button>
             );
           })}
-        </div>
+        </DepthCarousel>
 
         {/* Live Preview Summary */}
         <div className="p-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2">

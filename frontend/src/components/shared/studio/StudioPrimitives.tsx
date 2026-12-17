@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ClipboardCheck } from 'lucide-react';
 import { formatLocalISO, getLocalTodayISO } from '../calendar/MenoCalendarGrid';
 import { StatusPill } from '../StatusPill';
+import { NumberOdometer, useMotionReduced } from '../motion/MotionPrimitives';
 
 /* -------------------------------------------------------------------------- */
 /* 1. StudioCard — Luminous borderless 24px floating card                     */
@@ -79,7 +81,6 @@ export function AnimatedNumber({
   decimals = 0,
   suffix = '',
   prefix = '',
-  durationMs = 380,
   className = '',
 }: {
   value: number;
@@ -90,46 +91,13 @@ export function AnimatedNumber({
   className?: string;
 }) {
   const safeVal = Number.isFinite(value) ? value : 0;
-  const [display, setDisplay] = useState<number>(safeVal);
-
-  useEffect(() => {
-    const reduced =
-      typeof window !== 'undefined' &&
-      (document.documentElement.getAttribute('data-motion') === 'reduced' ||
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    if (reduced || durationMs <= 0) {
-      setDisplay(safeVal);
-      return;
-    }
-
-    let rafId = 0;
-    const start = performance.now();
-    const from = 0;
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      const progress = Math.min(1, elapsed / durationMs);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(from + (safeVal - from) * eased);
-      if (progress < 1) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        setDisplay(safeVal);
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [safeVal, durationMs]);
-
-  const formatted =
-    decimals > 0 ? display.toFixed(decimals) : Math.round(display).toString();
-  const targetLabel = `${prefix}${decimals > 0 ? safeVal.toFixed(decimals) : Math.round(safeVal)}${suffix}`;
+  const formatted = decimals > 0 ? safeVal.toFixed(decimals) : Math.round(safeVal).toString();
+  const targetLabel = `${prefix}${formatted}${suffix}`;
 
   return (
-    <span aria-label={targetLabel} className={`tabular-nums ${className}`}>
+    <span aria-label={targetLabel} className={`inline-flex items-baseline tabular-nums ${className}`}>
       {prefix}
-      {formatted}
+      <NumberOdometer value={formatted} />
       {suffix}
     </span>
   );
@@ -173,7 +141,7 @@ export function HatchedProgressBar({
       className={`w-full ${heightClassName} rounded-full bg-[var(--surface-secondary)] overflow-hidden p-[2px] ${className}`}
     >
       <div
-        className={`h-full rounded-full mc-bar-grow-x ${fillClass}`}
+        className={`h-full rounded-full transition-[width] duration-500 ease-out ${fillClass}`}
         style={{ width: `${clamped > 0 ? Math.max(clamped, 8) : 0}%` }}
       />
     </div>
@@ -270,6 +238,7 @@ export function MiniSparkline({
   stroke?: string;
   className?: string;
 }) {
+  const reduced = useMotionReduced();
   const clean = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
   const id = useMemo(() => `mcSpark_${Math.random().toString(36).slice(2, 8)}`, []);
 
@@ -327,14 +296,17 @@ export function MiniSparkline({
         </linearGradient>
       </defs>
       <path d={areaPath} fill={`url(#${id})`} />
-      <path
+      <motion.path
+        key={linePath}
         d={linePath}
         fill="none"
         stroke={stroke}
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="mc-line-draw"
+        initial={reduced ? false : { pathLength: 0, opacity: 0.4 }}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ duration: reduced ? 0.01 : 0.52, ease: [0.16, 1, 0.3, 1] }}
       />
       <circle cx={last.x} cy={last.y} r="2.6" fill={stroke} />
     </svg>

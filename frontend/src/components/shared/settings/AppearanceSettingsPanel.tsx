@@ -31,7 +31,7 @@ export interface AppearanceSettingsPanelProps {
   sidebarMode?: PortalSidebarMode;
   showExtendedTypography?: boolean;
   showNavigationControls?: boolean;
-  onChangeAppearance: (mode: AppearanceMode) => void;
+  onChangeAppearance: (mode: AppearanceMode, event?: React.MouseEvent<HTMLButtonElement>) => void;
   onChangePalette: (palette: AccentPalette) => void;
   onChangeTextScale: (scale: TextScale) => void;
   onChangeMotion: (motion: MotionPreference) => void;
@@ -193,7 +193,7 @@ export function AppearanceSettingsPanel({
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => onChangeAppearance(opt.value)}
+                    onClick={(e) => onChangeAppearance(opt.value, e)}
                     className={`p-3 rounded-2xl text-left transition-[border-color,background-color] duration-150 flex flex-col justify-between gap-2.5 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
                       active
                         ? 'border-2 border-[var(--primary)] bg-[var(--accent-wash)]'

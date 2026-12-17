@@ -25,7 +25,7 @@ import {
   type PortalNavLayout,
   type PortalSidebarMode,
 } from '../components/navigation/PortalNavigationShell';
-import { useToast } from '../components/shared';
+import { PageTransitionContainer, useToast } from '../components/shared';
 import { useDoctorPreferences } from '../utils/doctorPreferences';
 
 interface DoctorDashboardProps {
@@ -394,6 +394,9 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
         }}
         ariaLabel="Clinician Workspace Navigation"
       >
+        <PageTransitionContainer
+          pageKey={selectedPatientId ? `patient:${selectedPatientId}` : activeTab}
+        >
         {selectedPatientId ? (
           <PatientProfileView
             patientId={selectedPatientId}
@@ -489,6 +492,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
             )}
           </>
         )}
+        </PageTransitionContainer>
       </PortalNavigationShell>
 
       {/* Quick Jump Command Palette (Cmd+K) */}

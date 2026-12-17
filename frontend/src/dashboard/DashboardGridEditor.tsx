@@ -137,11 +137,15 @@ const SortableDashboardCard: React.FC<SortableCardProps> = ({
     registerCardRef?.(el);
   };
 
+  const baseTranslate = CSS.Translate.toString(transform);
   const style: React.CSSProperties = {
-    transform: CSS.Translate.toString(transform),
-    transition,
-    opacity: isDragging ? 0.65 : 1,
-    zIndex: isDragging || isResizing ? 30 : undefined,
+    transform: isDragging
+      ? `${baseTranslate ? `${baseTranslate} ` : ''}scale(1.025) rotate(0.75deg)`
+      : baseTranslate,
+    transition: isDragging ? 'box-shadow 180ms ease' : transition,
+    opacity: isDragging ? 0.96 : 1,
+    boxShadow: isDragging ? 'var(--mc-studio-shadow-hover)' : undefined,
+    zIndex: isDragging ? 50 : isResizing ? 30 : undefined,
     minHeight: liveHeightPx ? `${liveHeightPx}px` : undefined,
   };
 

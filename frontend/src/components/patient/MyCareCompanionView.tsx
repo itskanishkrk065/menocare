@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { motion } from 'framer-motion';
 import {
   Stethoscope,
   MessageCircleQuestion,
@@ -18,7 +19,7 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { ModalShell, SegmentedControl, StatusPill } from '../shared';
+import { ModalShell, SegmentedControl, StatusPill, TOGGLE_SPRING } from '../shared';
 import { cleanAppointmentReason } from '../shared/calendar/AppointmentCard';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
@@ -612,17 +613,25 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(tab.id)}
-                className={`mc-press min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`relative mc-press min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                   active
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-xs'
+                    ? 'text-[var(--text-on-accent)]'
                     : 'bg-[var(--card-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                 }`}
                 style={
                   active ? undefined : { border: '1px solid var(--mc-studio-border)' }
                 }
               >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tab.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="care-companion-subtab-pill"
+                    transition={TOGGLE_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[var(--primary)] shadow-warm-xs"
+                  />
+                )}
+                <Icon className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
@@ -10,7 +11,12 @@ import type { NextActionItem, PatientOverviewResponse } from '../../types/patien
 import { getPatientFriendlyAlertCopy } from './AnomalyBanner';
 import { filterAndFormatNextActions } from './PatientNextActionsCard';
 import type { InsightStatus, StoredInsightState } from '../../utils/insightsStore';
-import { EligibilityProgressBanner, SegmentedControl, StatusPill } from '../shared';
+import {
+  CollapsibleListItem,
+  EligibilityProgressBanner,
+  SegmentedControl,
+  StatusPill,
+} from '../shared';
 
 export { EligibilityProgressBanner };
 
@@ -236,11 +242,10 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-hairline)]">
-            {displayedPatterns.map((entry) => (
-              <div
-                key={entry.id}
-                className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
+            <AnimatePresence initial={false}>
+              {displayedPatterns.map((entry) => (
+                <CollapsibleListItem key={entry.id}>
+                  <div className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span
@@ -294,8 +299,10 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
                     </button>
                   )}
                 </div>
-              </div>
-            ))}
+                  </div>
+                </CollapsibleListItem>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </section>

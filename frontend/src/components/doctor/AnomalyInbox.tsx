@@ -1,6 +1,8 @@
 import React from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ShieldAlert, ArrowRight, Clock } from 'lucide-react';
 import { api } from '../../api/client';
+import { CollapsibleListItem, SwipeActionRow } from '../shared';
 
 interface AnomalyInboxProps {
   alerts: any[];
@@ -40,22 +42,30 @@ export const AnomalyInbox: React.FC<AnomalyInboxProps> = ({ alerts, onSelectPati
         </div>
       ) : (
         <div className="space-y-3">
-          {alerts.map((alert) => {
-            const isUrgent = alert.severity_level === 'emergency' || alert.severity_level === 'urgent';
-            const cleanAction = (alert.recommended_action || '')
-              .replace(/Dr\.\s*Dr\./gi, 'Dr.')
-              .trim();
+          <AnimatePresence initial={false}>
+            {alerts.map((alert) => {
+              const isUrgent = alert.severity_level === 'emergency' || alert.severity_level === 'urgent';
+              const cleanAction = (alert.recommended_action || '')
+                .replace(/Dr\.\s*Dr\./gi, 'Dr.')
+                .trim();
 
-            return (
-              <div
-                key={alert.id}
-                onClick={() => onSelectPatient(alert.patient_id)}
-                className={`p-4 rounded-xl border cursor-pointer transition-colors ${
-                  isUrgent
-                    ? 'bg-[var(--peach-fill)]/60 border-[var(--peach-accent)]/50 hover:border-[var(--peach-accent)]'
-                    : 'bg-[var(--surface-secondary)] border-[var(--card-border)] hover:border-[var(--primary)]'
-                }`}
-              >
+              return (
+                <CollapsibleListItem key={alert.id}>
+                  <SwipeActionRow
+                    actionLabel="Acknowledge"
+                    actionTone="primary"
+                    onSwipeAction={() => {
+                      api.acknowledgeAlert(alert.id).then(onRefresh).catch(() => {});
+                    }}
+                  >
+                    <div
+                      onClick={() => onSelectPatient(alert.patient_id)}
+                      className={`p-4 rounded-xl border cursor-pointer transition-colors ${
+                        isUrgent
+                          ? 'bg-[var(--peach-fill)]/60 border-[var(--peach-accent)]/50 hover:border-[var(--peach-accent)]'
+                          : 'bg-[var(--surface-secondary)] border-[var(--card-border)] hover:border-[var(--primary)]'
+                      }`}
+                    >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -93,9 +103,12 @@ export const AnomalyInbox: React.FC<AnomalyInboxProps> = ({ alerts, onSelectPati
                     <ArrowRight className="w-4 h-4 text-[var(--primary)]" />
                   </div>
                 </div>
-              </div>
-            );
-          })}
+                    </div>
+                  </SwipeActionRow>
+                </CollapsibleListItem>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
     </div>

@@ -1,4 +1,6 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { TOGGLE_SPRING, useMotionReduced } from './motion/MotionPrimitives';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -189,6 +191,8 @@ export function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const activeTabRef = useRef<HTMLButtonElement | null>(null);
+  const pillLayoutId = useId();
+  const reduced = useMotionReduced();
   const previousValueRef = useRef<T>(value);
 
   // ≥40px touch targets on mobile (min-h-[40px] below); sm+ keeps the compact vertical rhythm.
@@ -261,25 +265,35 @@ export function SegmentedControl<T extends string | number>({
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(opt.value)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-full font-medium whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 tabular-nums cursor-pointer shrink-0 ${paddingClass} ${
+              className={`relative inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-full font-medium whitespace-nowrap transition-colors duration-150 tabular-nums cursor-pointer shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${paddingClass} ${
                 active
-                  ? 'bg-[var(--card-bg)] text-[var(--text-primary)] font-semibold shadow-warm-xs border border-[var(--border-hairline)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                  ? 'text-[var(--text-primary)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {opt.icon && <span aria-hidden="true">{opt.icon}</span>}
-              <span>{opt.label}</span>
-              {opt.badge !== undefined && opt.badge !== 0 && (
-                <span
-                  className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--primary)]'
-                      : 'bg-[var(--card-bg)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {opt.badge}
-                </span>
+              {active && (
+                <motion.span
+                  layoutId={pillLayoutId}
+                  transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[var(--card-bg)] border border-[var(--border-hairline)] shadow-warm-xs"
+                />
               )}
+              <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                {opt.icon && <span aria-hidden="true">{opt.icon}</span>}
+                <span>{opt.label}</span>
+                {opt.badge !== undefined && opt.badge !== 0 && (
+                  <span
+                    className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums transition-colors duration-150 ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--primary)]'
+                        : 'bg-[var(--card-bg)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {opt.badge}
+                  </span>
+                )}
+              </span>
             </button>
           );
         })}

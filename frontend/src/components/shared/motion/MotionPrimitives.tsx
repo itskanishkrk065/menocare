@@ -1,0 +1,497 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+
+export function useMotionReduced(): boolean {
+  const osReduced = useReducedMotion();
+  const [domReduced, setDomReduced] = useState(() =>
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-motion') === 'reduced'
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setDomReduced(root.getAttribute('data-motion') === 'reduced');
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return Boolean(osReduced || domReduced);
+}
+
+/* -------------------------------------------------------------------------- */
+/* #2 Number Odometer                                                         */
+/* -------------------------------------------------------------------------- */
+
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+export const NumberOdometer: React.FC<{
+  value: number | string;
+  decimals?: number;
+  className?: string;
+}> = ({ value, decimals, className = '' }) => {
+  const reduced = useMotionReduced();
+  const formatted = useMemo(() => {
+    if (typeof value === 'number') {
+      return decimals !== undefined ? value.toFixed(decimals) : String(value);
+    }
+    return String(value);
+  }, [value, decimals]);
+
+  if (reduced) {
+    return <span className={`tabular-nums ${className}`}>{formatted}</span>;
+  }
+
+  return (
+    <span className={`inline-flex items-baseline tabular-nums ${className}`} aria-label={formatted}>
+      {formatted.split('').map((ch, idx) => {
+        const digitIdx = DIGITS.indexOf(ch);
+        if (digitIdx === -1) {
+          return (
+            <span key={`sep-${idx}-${ch}`} aria-hidden="true">
+              {ch}
+            </span>
+          );
+        }
+        return (
+          <span
+            key={`pos-${formatted.length - idx}`}
+            aria-hidden="true"
+            className="relative inline-block h-[1.15em] overflow-hidden align-bottom"
+          >
+            <motion.span
+              className="flex flex-col leading-[1.15em]"
+              initial={false}
+              animate={{ y: `-${digitIdx * 10}%` }}
+              transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {DIGITS.map((d) => (
+                <span key={d} className="h-[1.15em] flex items-center justify-center">
+                  {d}
+                </span>
+              ))}
+            </motion.span>
+          </span>
+        );
+      })}
+    </span>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #3 Text Decode                                                             */
+/* -------------------------------------------------------------------------- */
+
+const DECODE_GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+export const TextDecode: React.FC<{
+  text: string;
+  durationMs?: number;
+  className?: string;
+}> = ({ text, durationMs = 240, className = '' }) => {
+  const reduced = useMotionReduced();
+  const [display, setDisplay] = useState(text);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (reduced || !text) {
+      setDisplay(text);
+      return;
+    }
+    const start = performance.now();
+    const len = text.length;
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const revealedCount = Math.floor(progress * len);
+      let out = '';
+      for (let i = 0; i < len; i++) {
+        const ch = text[i];
+        if (i < revealedCount || ch === ' ' || ch === '.' || ch === ',' || ch === '!') {
+          out += ch;
+        } else {
+          out += DECODE_GLYPHS[(i * 7 + Math.floor(now / 28)) % DECODE_GLYPHS.length];
+        }
+      }
+      setDisplay(out);
+      if (progress < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        setDisplay(text);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [text, durationMs, reduced]);
+
+  return (
+    <span className={className} aria-label={text}>
+      {display}
+    </span>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #5 Avatar Fan-Out                                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface FanOutAvatarItem {
+  id: string;
+  name: string;
+  subtitle?: string;
+}
+
+export const AvatarFanOut: React.FC<{
+  items: FanOutAvatarItem[];
+  maxVisible?: number;
+  renderAvatar: (item: FanOutAvatarItem, index: number) => React.ReactNode;
+  className?: string;
+}> = ({ items, maxVisible = 5, renderAvatar, className = '' }) => {
+  const reduced = useMotionReduced();
+  const [expanded, setExpanded] = useState(false);
+  const visible = items.slice(0, maxVisible);
+  const overflow = items.length - visible.length;
+
+  return (
+    <div
+      className={`inline-flex items-center ${className}`}
+      onMouseEnter={() => setExpanded(true)}
+      onMouseLeave={() => setExpanded(false)}
+      onFocus={() => setExpanded(true)}
+      onBlur={() => setExpanded(false)}
+    >
+      <div className="flex items-center">
+        {visible.map((item, idx) => {
+          const mid = (visible.length - 1) / 2;
+          const tilt = expanded && !reduced ? (idx - mid) * 3.5 : 0;
+          return (
+            <motion.div
+              key={item.id}
+              title={item.subtitle ? `${item.name} — ${item.subtitle}` : item.name}
+              tabIndex={0}
+              animate={{
+                marginLeft: idx === 0 ? 0 : expanded ? 4 : -10,
+                scale: expanded && !reduced ? 1.05 : 1,
+                rotate: tilt,
+                y: expanded && !reduced ? -2 : 0,
+              }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="relative rounded-full ring-2 ring-[var(--card-bg)] focus:outline-none focus-visible:ring-[var(--ring-soft)]"
+              style={{ zIndex: expanded ? 20 + idx : visible.length - idx }}
+            >
+              {renderAvatar(item, idx)}
+            </motion.div>
+          );
+        })}
+        {overflow > 0 && (
+          <motion.span
+            animate={{ marginLeft: expanded ? 6 : -8 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+            className="relative z-0 inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-tint)] px-1.5 text-[11px] font-semibold text-[var(--text-secondary)] ring-2 ring-[var(--card-bg)]"
+          >
+            +{overflow}
+          </motion.span>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #7 Swipe Action Row                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const SwipeActionRow: React.FC<{
+  children: React.ReactNode;
+  actionLabel?: string;
+  onSwipeAction?: () => void;
+  actionTone?: 'danger' | 'primary';
+  className?: string;
+}> = ({
+  children,
+  actionLabel = 'Dismiss',
+  onSwipeAction,
+  actionTone = 'danger',
+  className = '',
+}) => {
+  const reduced = useMotionReduced();
+  const [revealed, setRevealed] = useState(false);
+
+  if (!onSwipeAction) {
+    return <div className={className}>{children}</div>;
+  }
+
+  const bgClass =
+    actionTone === 'danger'
+      ? 'bg-[var(--blush-fill)] text-[var(--blush-text)]'
+      : 'bg-[var(--sage-fill)] text-[var(--sage-text)]';
+
+  return (
+    <div className={`relative overflow-hidden rounded-xl ${className}`}>
+      <div
+        className={`absolute inset-y-0 right-0 flex items-center justify-end px-4 ${bgClass}`}
+        aria-hidden={!revealed}
+      >
+        <button
+          type="button"
+          onClick={onSwipeAction}
+          className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[var(--card-bg)]/90 text-[var(--text-primary)] shadow-xs cursor-pointer"
+        >
+          {actionLabel}
+        </button>
+      </div>
+      <motion.div
+        drag={reduced ? false : 'x'}
+        dragConstraints={{ left: -96, right: 0 }}
+        dragElastic={0.14}
+        animate={{ x: revealed ? -88 : 0 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.x < -56 || info.velocity.x < -300) {
+            setRevealed(true);
+          } else {
+            setRevealed(false);
+          }
+        }}
+        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        className="relative z-10"
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #8 Checkmark Draw                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const AnimatedCheckmark: React.FC<{
+  className?: string;
+  size?: number;
+}> = ({ className = '', size = 18 }) => {
+  const reduced = useMotionReduced();
+  return (
+    <motion.svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      initial={reduced ? false : { scale: 0.78, opacity: 0.6 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+      aria-hidden="true"
+    >
+      <motion.path
+        d="M5 13l4 4L19 7"
+        initial={reduced ? false : { pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.28, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+      />
+    </motion.svg>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #9 Carousel Depth                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const DepthCarousel: React.FC<{
+  children: React.ReactNode[];
+  className?: string;
+}> = ({ children, className = '' }) => {
+  const reduced = useMotionReduced();
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const handleScroll = () => {
+    const el = trackRef.current;
+    if (!el || !el.children.length) return;
+    const center = el.scrollLeft + el.clientWidth / 2;
+    let closest = 0;
+    let minDist = Infinity;
+    Array.from(el.children).forEach((child, idx) => {
+      const node = child as HTMLElement;
+      const childCenter = node.offsetLeft + node.offsetWidth / 2;
+      const dist = Math.abs(center - childCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = idx;
+      }
+    });
+    setActiveIdx(closest);
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      onScroll={handleScroll}
+      className={`flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [perspective:900px] ${className}`}
+    >
+      {children.map((child, idx) => {
+        const dist = Math.abs(idx - activeIdx);
+        const scale = reduced ? 1 : Math.max(0.92, 1 - dist * 0.045);
+        const opacity = reduced ? 1 : Math.max(0.76, 1 - dist * 0.14);
+        const rotateY = reduced ? 0 : (idx - activeIdx) * -3.5;
+        return (
+          <motion.div
+            key={idx}
+            className="snap-center shrink-0"
+            animate={{ scale, opacity, rotateY }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+          >
+            {child}
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* #10 Delete Collapse                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const CollapsibleListItem: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => {
+  const reduced = useMotionReduced();
+  return (
+    <motion.div
+      layout={!reduced}
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={
+        reduced
+          ? { opacity: 0 }
+          : { opacity: 0, height: 0, marginTop: 0, marginBottom: 0, overflow: 'hidden' }
+      }
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+export { AnimatePresence };
+
+/* -------------------------------------------------------------------------- */
+/* Page / Tab Route Transition                                                */
+/* -------------------------------------------------------------------------- */
+
+export const TOGGLE_SPRING = {
+  type: 'spring',
+  stiffness: 480,
+  damping: 34,
+} as const;
+
+export const PageTransitionContainer: React.FC<{
+  pageKey: string;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ pageKey, children, className = '' }) => {
+  const reduced = useMotionReduced();
+  return (
+    <motion.div
+      key={pageKey}
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduced ? 0.01 : 0.17, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Animated Accordion (Smooth Height & Opacity Disclosure)                    */
+/* -------------------------------------------------------------------------- */
+
+export const AnimatedAccordion: React.FC<{
+  isOpen: boolean;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ isOpen, children, className = '' }) => {
+  const reduced = useMotionReduced();
+  return (
+    <AnimatePresence initial={false}>
+      {isOpen && (
+        <motion.div
+          initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+          exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          transition={{ duration: reduced ? 0.01 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className={`overflow-hidden ${className}`}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Staggered Card / Row Entrance                                              */
+/* -------------------------------------------------------------------------- */
+
+export const StaggerList: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => {
+  const reduced = useMotionReduced();
+  if (reduced) {
+    return <div className={className}>{children}</div>;
+  }
+  return (
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={{
+        hidden: {},
+        visible: {
+          transition: { staggerChildren: 0.035, delayChildren: 0.02 },
+        },
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+export const StaggerItem: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => {
+  const reduced = useMotionReduced();
+  if (reduced) {
+    return <div className={className}>{children}</div>;
+  }
+  return (
+    <motion.div
+      variants={{
+        hidden: { opacity: 0, y: 6 },
+        visible: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+        },
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+};

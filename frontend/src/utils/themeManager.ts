@@ -93,6 +93,144 @@ export function applyVisualPreferences(prefs: Partial<VisualPreferences>, persis
       // ignore storage errors
     }
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('menocare:theme-changed', {
+        detail: { effectiveTheme, appearance_mode: merged.appearance_mode },
+      })
+    );
+  }
+}
+
+export function getCachedVisualPreferences(): VisualPreferences {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      return { ...DEFAULT_VISUAL_PREFERENCES, ...JSON.parse(raw) };
+    }
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_VISUAL_PREFERENCES };
+}
+
+export function toggleThemeWithWipe(origin?: ThemeTransitionOrigin): 'light' | 'dark' {
+  const current = getCachedVisualPreferences();
+  const currentEffective =
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
+      ? 'dark'
+      : resolveEffectiveTheme(current.appearance_mode);
+  const nextMode: AppearanceMode = currentEffective === 'dark' ? 'light' : 'dark';
+  applyVisualPreferencesWithWipe({ ...current, appearance_mode: nextMode }, origin, true);
+  return nextMode;
+}
+
+export type ThemeTransitionOrigin =
+  | { x: number; y: number }
+  | { clientX: number; clientY: number; currentTarget?: EventTarget | null }
+  | HTMLElement
+  | null
+  | undefined;
+
+function resolveThemeTransitionOrigin(origin?: ThemeTransitionOrigin): { x: number; y: number } {
+  if (typeof window === 'undefined') return { x: 0, y: 0 };
+  if (origin && typeof origin === 'object') {
+    if ('x' in origin && 'y' in origin) {
+      return { x: origin.x, y: origin.y };
+    }
+    if ('clientX' in origin && 'clientY' in origin) {
+      // Keyboard-triggered click events have clientX === 0 && clientY === 0; center on button if available.
+      if (origin.clientX === 0 && origin.clientY === 0 && origin.currentTarget instanceof HTMLElement) {
+        const rect = origin.currentTarget.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+      return { x: origin.clientX, y: origin.clientY };
+    }
+    if (origin instanceof HTMLElement) {
+      const rect = origin.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+  }
+  return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+}
+
+/**
+ * Applies visual preferences with a Telegram-style radial View Transition wipe
+ * expanding from the clicked toggle when the effective light/dark theme changes.
+ */
+export function applyVisualPreferencesWithWipe(
+  prefs: Partial<VisualPreferences>,
+  origin?: ThemeTransitionOrigin,
+  persistCache = true
+): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+  const merged: VisualPreferences = {
+    ...DEFAULT_VISUAL_PREFERENCES,
+    ...prefs,
+  };
+  const root = document.documentElement;
+  const prevTheme = root.getAttribute('data-theme');
+  const nextTheme = resolveEffectiveTheme(merged.appearance_mode);
+  const osReduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isReducedMotion = merged.motion_preference === 'reduced' || osReduced;
+  const startViewTransition = (
+    document as Document & {
+      startViewTransition?: (callback: () => void) => {
+        ready: Promise<void>;
+        finished: Promise<void>;
+      };
+    }
+  ).startViewTransition;
+
+  if (prevTheme === nextTheme || isReducedMotion || typeof startViewTransition !== 'function') {
+    applyVisualPreferences(prefs, persistCache);
+    return;
+  }
+
+  const { x, y } = resolveThemeTransitionOrigin(origin);
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  root.setAttribute('data-theme-wiping', 'true');
+  try {
+    const transition = startViewTransition.call(document, () => {
+      applyVisualPreferences(prefs, persistCache);
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 500,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {
+        // Ignore aborted transition
+      });
+
+    transition.finished
+      .catch(() => {})
+      .finally(() => {
+        root.removeAttribute('data-theme-wiping');
+      });
+  } catch {
+    root.removeAttribute('data-theme-wiping');
+    applyVisualPreferences(prefs, persistCache);
+  }
 }
 
 export function initThemeFromCache(): void {

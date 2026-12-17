@@ -44,7 +44,13 @@ import { CareTeamChatModal, PatientCareChatPanel } from '../components/patient/C
 import { PortalNavigationShell } from '../components/navigation/PortalNavigationShell';
 import { getLocalTodayISO } from '../components/shared/calendar/MenoCalendarGrid';
 import { AppointmentCard } from '../components/shared/calendar/AppointmentCard';
-import { EmptyState, OpenCanvasHeader, SegmentedControl, useToast } from '../components/shared';
+import {
+  EmptyState,
+  OpenCanvasHeader,
+  PageTransitionContainer,
+  SegmentedControl,
+  useToast,
+} from '../components/shared';
 import type { SegmentedOption } from '../components/shared';
 import { BiomarkerGaugesCard } from '../components/patient/BiomarkerGaugesCard';
 import { SimplifiedDashboardView } from '../components/patient/SimplifiedDashboardView';
@@ -925,6 +931,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
             contentClassName="patient-portal-container"
             ariaLabel="Patient Portal Navigation"
           >
+        <PageTransitionContainer pageKey={activeTab}>
         {/* ============================================================ */}
         {/* LEVEL 1: MAIN HEALTH DASHBOARD (OVERVIEW TAB)                */}
         {/* ============================================================ */}
@@ -1632,6 +1639,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
             }}
           />
         )}
+        </PageTransitionContainer>
           </PortalNavigationShell>
         );
       })()}

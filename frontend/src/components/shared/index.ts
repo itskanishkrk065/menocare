@@ -42,3 +42,19 @@ export type {
   DiagnosticEligibility,
   EligibilityProgressBannerProps,
 } from './studio/StudioPrimitives';
+export {
+  NumberOdometer,
+  TextDecode,
+  AvatarFanOut,
+  SwipeActionRow,
+  AnimatedCheckmark,
+  DepthCarousel,
+  CollapsibleListItem,
+  PageTransitionContainer,
+  AnimatedAccordion,
+  StaggerList,
+  StaggerItem,
+  TOGGLE_SPRING,
+  useMotionReduced,
+} from './motion/MotionPrimitives';
+export type { FanOutAvatarItem } from './motion/MotionPrimitives';

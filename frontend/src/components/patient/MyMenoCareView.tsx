@@ -13,7 +13,9 @@ import { OnboardingPersonalisationWizard } from './OnboardingPersonalisationWiza
 import { api } from '../../api/client';
 import {
   applyVisualPreferences,
+  applyVisualPreferencesWithWipe,
   DEFAULT_VISUAL_PREFERENCES,
+  type ThemeTransitionOrigin,
 } from '../../utils/themeManager';
 import { SettingsShell, SettingsCard } from '../shared/settings/SettingsShell';
 import { AppearanceSettingsPanel } from '../shared/settings/AppearanceSettingsPanel';
@@ -303,7 +305,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       motion_preference: MotionPreference;
       experience_settings: ExperienceSettings;
     }>,
-    options?: { suppressErrorToast?: boolean }
+    options?: { suppressErrorToast?: boolean; transitionOrigin?: ThemeTransitionOrigin }
   ): Promise<boolean> => {
     const nextMode = patch.appearance_mode ?? appearanceMode;
     const nextPal = patch.accent_palette ?? accentPalette;
@@ -320,14 +322,19 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
     setMotionPref(nextMotion);
     setExpSettings(nextExp);
 
-    applyVisualPreferences({
+    const visualPayload = {
       appearance_mode: nextMode,
       accent_palette: nextPal,
       text_scale: nextScale,
       display_density: nextDensity,
       motion_preference: nextMotion,
       experience_settings: nextExp,
-    });
+    };
+    if (patch.appearance_mode !== undefined) {
+      applyVisualPreferencesWithWipe(visualPayload, options?.transitionOrigin);
+    } else {
+      applyVisualPreferences(visualPayload);
+    }
 
     try {
       const updated = await api.updatePersonalisation({
@@ -624,7 +631,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           sidebarMode={expSettings.sidebar_mode || 'expanded'}
           showExtendedTypography
           showNavigationControls
-          onChangeAppearance={(mode) => persistVisualPatch({ appearance_mode: mode })}
+          onChangeAppearance={(mode, event) =>
+            persistVisualPatch({ appearance_mode: mode }, { transitionOrigin: event })
+          }
           onChangePalette={(pal) => persistVisualPatch({ accent_palette: pal })}
           onChangeTextScale={(scale) => persistVisualPatch({ text_scale: scale })}
           onChangeMotion={(motion) => persistVisualPatch({ motion_preference: motion })}

@@ -7,11 +7,15 @@ import {
   X,
   Trash2,
 } from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
 import { api } from '../../api/client';
 import {
+  AnimatedCheckmark,
+  CollapsibleListItem,
   EmptyState,
   HatchedProgressBar,
   StatusPill,
+  SwipeActionRow,
   useToast,
 } from '../shared';
 
@@ -298,13 +302,17 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
           />
         ) : (
           <div className="divide-y divide-[var(--border-hairline)]">
-            {medications.map((med) => {
-              const isTakenToday = med.is_taken_today || med.taken_today;
-              return (
-                <div
-                  key={med.id}
-                  className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
+            <AnimatePresence initial={false}>
+              {medications.map((med) => {
+                const isTakenToday = med.is_taken_today || med.taken_today;
+                return (
+                  <CollapsibleListItem key={med.id}>
+                    <SwipeActionRow
+                      actionLabel={isTakenToday ? 'Logged' : 'Taken'}
+                      actionTone="primary"
+                      onSwipeAction={isTakenToday ? undefined : () => handleToggleTaken(med.id)}
+                    >
+                      <div className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--card-bg)]">
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
@@ -357,7 +365,11 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
                           : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)]'
                       }`}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      {isTakenToday ? (
+                        <AnimatedCheckmark size={14} />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
                       <span>{isTakenToday ? 'Logged' : 'Mark Taken'}</span>
                     </button>
 
@@ -391,10 +403,13 @@ export const MedicationAdherenceCard: React.FC<{ onLogged?: () => void }> = ({ o
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
-                  </div>
-                </div>
+                      </div>
+                    </div>
+                  </SwipeActionRow>
+                </CollapsibleListItem>
               );
             })}
+            </AnimatePresence>
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   FlaskConical,
@@ -11,8 +11,11 @@ import {
   ShieldCheck,
   User,
   FileText,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
+import { toggleThemeWithWipe } from '../../utils/themeManager';
 import { SlideDrawer } from '../shared';
 
 interface MobileMoreDrawerProps {
@@ -36,6 +39,16 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
   onOpenTelehealth,
   onLogout,
 }) => {
+  const [isDarkTheme, setIsDarkTheme] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
+  );
+
+  useEffect(() => {
+    const sync = () => setIsDarkTheme(document.documentElement.getAttribute('data-theme') === 'dark');
+    window.addEventListener('menocare:theme-changed', sync);
+    return () => window.removeEventListener('menocare:theme-changed', sync);
+  }, []);
+
   const navigateAndClose = (action: () => void) => {
     action();
     onClose();
@@ -82,6 +95,23 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
               <span>Settings &amp; Appearance</span>
             </span>
             <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => setIsDarkTheme(toggleThemeWithWipe(e) === 'dark')}
+            className={navRowClass}
+          >
+            <span className="flex items-center gap-3">
+              {isDarkTheme ? (
+                <Sun className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+              )}
+              <span>{isDarkTheme ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+            </span>
+            <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+              {isDarkTheme ? 'Dark' : 'Light'}
+            </span>
           </button>
           <button type="button" onClick={() => navigateAndClose(() => onSelectTab('journey'))} className={navRowClass}>
             <span className="flex items-center gap-3">

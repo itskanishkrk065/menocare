@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { TOGGLE_SPRING, useMotionReduced } from './motion/MotionPrimitives';
 
 export interface ModalShellProps {
   open?: boolean;
@@ -33,6 +35,7 @@ export function ModalShell({
 }: ModalShellProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const reduced = useMotionReduced();
 
   useEffect(() => {
     if (!open) return;
@@ -72,30 +75,47 @@ export function ModalShell({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 backdrop-blur-[2px] mc-animate-fade"
-      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-      onClick={(e) => {
-        if (closeOnBackdrop && e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        tabIndex={-1}
-        className={`w-full ${maxWidthClassName} bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-t-3xl sm:rounded-3xl shadow-warm-xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[88dvh] overscroll-contain outline-none mc-animate-sheet sm:mc-animate-modal`}
-      >
-        {/* Mobile grab handle */}
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
-          <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
-        </div>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0.01 : 0.16 }}
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 backdrop-blur-[2px]"
+          style={{ backgroundColor: 'var(--scrim-backdrop)' }}
+          onClick={(e) => {
+            if (closeOnBackdrop && e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
+        >
+          <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            tabIndex={-1}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.965 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
+            transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+            className={`w-full ${maxWidthClassName} bg-[var(--card-bg)] border border-[var(--border-subtle)] rounded-t-3xl sm:rounded-3xl shadow-warm-xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[88dvh] overscroll-contain outline-none`}
+          >
+            {/* Mobile grab handle (swipe down to dismiss on touch) */}
+            <motion.div
+              className="sm:hidden flex justify-center pt-2.5 pb-1.5 shrink-0 touch-pan-y cursor-grab"
+              aria-hidden="true"
+              drag={reduced ? false : 'y'}
+              dragConstraints={{ top: 0, bottom: 120 }}
+              dragElastic={0.2}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 72 || info.velocity.y > 320) onClose();
+              }}
+            >
+              <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+            </motion.div>
 
         {(title || !hideCloseButton) && (
           <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[var(--border-hairline)] shrink-0">
@@ -141,7 +161,9 @@ export function ModalShell({
             {footer}
           </div>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

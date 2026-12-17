@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, LayoutGrid, Sparkles } from 'lucide-react';
-import { ModalShell, SegmentedControl } from '../components/shared';
+import { DepthCarousel, ModalShell, SegmentedControl } from '../components/shared';
 import {
   DOCTOR_LAYOUT_PRESET_LIST,
   DOCTOR_LAYOUT_PRESETS,
@@ -193,8 +193,8 @@ export const DoctorPresetGallery: React.FC<DoctorPresetGalleryProps> = ({
         </span>
       </div>
 
-      {/* 2-Column Visual Blueprint Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      {/* Visual Blueprint Carousel with Depth */}
+      <DepthCarousel>
         {filteredPresets.map((preset) => {
           const isActive = activePresetId === preset.id;
           const widgetCount = preset.gridPreview.reduce((sum, row) => sum + row.length, 0);
@@ -206,7 +206,7 @@ export const DoctorPresetGallery: React.FC<DoctorPresetGalleryProps> = ({
               disabled={switching}
               aria-pressed={isActive}
               onClick={() => handleChoose(preset.id)}
-              className={`group text-left rounded-[22px] p-4 border transition-[background-color,border-color,box-shadow,transform] duration-150 flex flex-col justify-between gap-3.5 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] mc-press ${
+              className={`w-[268px] h-full group text-left rounded-[22px] p-4 border transition-[background-color,border-color,box-shadow,transform] duration-150 flex flex-col justify-between gap-3.5 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] mc-press ${
                 isActive
                   ? 'bg-[var(--accent-wash)] border-[var(--accent-border)] shadow-warm-sm'
                   : 'bg-[var(--card-bg)] border-[var(--border-hairline)] hover:border-[var(--accent-border)] hover:bg-[var(--surface-tint)] hover:shadow-warm-xs'
@@ -253,7 +253,7 @@ export const DoctorPresetGallery: React.FC<DoctorPresetGalleryProps> = ({
             </button>
           );
         })}
-      </div>
+      </DepthCarousel>
     </ModalShell>
   );
 };

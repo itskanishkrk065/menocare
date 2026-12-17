@@ -7,7 +7,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { applyVisualPreferences } from '../../utils/themeManager';
+import {
+  applyVisualPreferences,
+  applyVisualPreferencesWithWipe,
+  type ThemeTransitionOrigin,
+} from '../../utils/themeManager';
 import {
   DASHBOARD_PRESETS,
 } from '../../dashboard/dashboardPresets';
@@ -119,20 +123,28 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
     simplify_experience: simplify,
   });
 
-  const livePreview = (overrides?: Partial<{
-    appearance: AppearanceMode;
-    accent: AccentPalette;
-    textScale: TextScale;
-    reducedMotion: boolean;
-  }>) => {
-    applyVisualPreferences({
+  const livePreview = (
+    overrides?: Partial<{
+      appearance: AppearanceMode;
+      accent: AccentPalette;
+      textScale: TextScale;
+      reducedMotion: boolean;
+    }>,
+    transitionOrigin?: ThemeTransitionOrigin
+  ) => {
+    const payload = {
       appearance_mode: overrides?.appearance ?? appearance,
       accent_palette: overrides?.accent ?? accent,
       text_scale: overrides?.textScale ?? textScale,
-      display_density: 'comfortable',
-      motion_preference: (overrides?.reducedMotion ?? reducedMotion) ? 'reduced' : 'standard',
+      display_density: 'comfortable' as const,
+      motion_preference: ((overrides?.reducedMotion ?? reducedMotion) ? 'reduced' : 'standard') as 'reduced' | 'standard',
       experience_settings: buildCurrentExp('completed'),
-    });
+    };
+    if (overrides?.appearance !== undefined) {
+      applyVisualPreferencesWithWipe(payload, transitionOrigin);
+    } else {
+      applyVisualPreferences(payload);
+    }
   };
 
   const handleFinish = async () => {
@@ -313,9 +325,9 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
                   key={m.id}
                   type="button"
                   aria-pressed={appearance === m.id}
-                  onClick={() => {
+                  onClick={(e) => {
                     setAppearance(m.id);
-                    livePreview({ appearance: m.id });
+                    livePreview({ appearance: m.id }, e);
                   }}
                   className={`min-h-[44px] rounded-xl border text-xs font-semibold ${
                     appearance === m.id

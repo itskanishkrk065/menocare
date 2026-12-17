@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { TOGGLE_SPRING, useMotionReduced } from './motion/MotionPrimitives';
 
 export interface SlideDrawerProps {
   open: boolean;
@@ -27,6 +29,7 @@ export function SlideDrawer({
 }: SlideDrawerProps) {
   const titleId = useId();
   const drawerRef = useRef<HTMLDivElement>(null);
+  const reduced = useMotionReduced();
 
   useEffect(() => {
     if (!open) return;
@@ -66,27 +69,44 @@ export function SlideDrawer({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[70] flex justify-end items-end sm:items-stretch backdrop-blur-[2px] mc-animate-fade"
-      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={drawerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className={`w-full ${widthClassName} bg-[var(--card-bg)] border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)] rounded-t-3xl sm:rounded-none shadow-warm-xl flex flex-col max-h-[88dvh] sm:max-h-none sm:h-full overscroll-contain outline-none mc-animate-sheet sm:mc-animate-drawer`}
-      >
-        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
-          <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
-        </div>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0.01 : 0.16 }}
+          className="fixed inset-0 z-[70] flex justify-end items-end sm:items-stretch backdrop-blur-[2px]"
+          style={{ backgroundColor: 'var(--scrim-backdrop)' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: 36 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, x: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
+            transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+            className={`w-full ${widthClassName} bg-[var(--card-bg)] border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)] rounded-t-3xl sm:rounded-none shadow-warm-xl flex flex-col max-h-[88dvh] sm:max-h-none sm:h-full overscroll-contain outline-none`}
+          >
+            <motion.div
+              className="sm:hidden flex justify-center pt-2.5 pb-1.5 shrink-0 touch-pan-y cursor-grab"
+              aria-hidden="true"
+              drag={reduced ? false : 'y'}
+              dragConstraints={{ top: 0, bottom: 120 }}
+              dragElastic={0.2}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 72 || info.velocity.y > 320) onClose();
+              }}
+            >
+              <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+            </motion.div>
 
         <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[var(--border-hairline)] shrink-0">
           <div className="min-w-0">
@@ -122,7 +142,9 @@ export function SlideDrawer({
             {footer}
           </div>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -32,7 +32,9 @@ import {
 } from '../../doctor-dashboard/DoctorDashboardRegistry';
 import {
   applyVisualPreferences,
+  applyVisualPreferencesWithWipe,
   DEFAULT_VISUAL_PREFERENCES,
+  type ThemeTransitionOrigin,
   type VisualPreferences,
 } from '../../utils/themeManager';
 import {
@@ -525,7 +527,8 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
       motion_preference: MotionPreference;
       font_family: 'default' | 'sans' | 'dyslexia';
       layout_size: 'small' | 'medium' | 'large';
-    }>
+    }>,
+    transitionOrigin?: ThemeTransitionOrigin
   ) => {
     const nextExp: Partial<ExperienceSettings> = {
       ...extraExpSettings,
@@ -549,7 +552,11 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
     setExtraExpSettings(nextExp);
 
     // Persists directly to menocare_visual_prefs_v1 and updates document attributes live
-    applyVisualPreferences(merged, true);
+    if (next.appearance_mode !== undefined) {
+      applyVisualPreferencesWithWipe(merged, transitionOrigin, true);
+    } else {
+      applyVisualPreferences(merged, true);
+    }
     try {
       localStorage.setItem(LEGACY_VISUAL_KEY, JSON.stringify(merged));
     } catch {
@@ -1530,7 +1537,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
           sidebarMode={sidebarMode}
           showExtendedTypography={true}
           showNavigationControls={Boolean(onNavPrefsChange)}
-          onChangeAppearance={(mode) => updateVisual({ appearance_mode: mode })}
+          onChangeAppearance={(mode, event) => updateVisual({ appearance_mode: mode }, event)}
           onChangePalette={(pal) => updateVisual({ accent_palette: pal })}
           onChangeTextScale={(scale) => updateVisual({ text_scale: scale })}
           onChangeMotion={(motion) => updateVisual({ motion_preference: motion })}

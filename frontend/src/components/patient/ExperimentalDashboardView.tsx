@@ -33,6 +33,7 @@ import {
   OpenCanvasHeader,
   SegmentedControl,
   StatusPill,
+  TextDecode,
   MENO_TOOLTIP_CONTENT_STYLE,
   MENO_TOOLTIP_LABEL_STYLE,
   MENO_TOOLTIP_ITEM_STYLE,
@@ -395,7 +396,7 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
       {/* Open-Canvas Hero Header */}
       <OpenCanvasHeader
         className="gap-3 md:gap-4"
-        title={greetingHeadline}
+        title={<TextDecode text={greetingHeadline} />}
         subtitle={
           <>
             <StatusPill tone={hasCompletedCheckInToday ? 'positive' : 'caution'} dot>

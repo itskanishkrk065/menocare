@@ -1,6 +1,8 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Search, X, type LucideIcon } from 'lucide-react';
 import { StatusPill } from '../StatusPill';
+import { PageTransitionContainer, TOGGLE_SPRING, useMotionReduced } from '../motion/MotionPrimitives';
 import {
   prefersReducedMotion,
   revealTargetHorizontally,
@@ -45,6 +47,8 @@ export function SettingsShell({
   const sectionNavRef = useRef<HTMLElement | null>(null);
   const activeSectionRef = useRef<HTMLButtonElement | null>(null);
   const previousActiveSectionRef = useRef(activeSection);
+  const sectionPillId = useId();
+  const reduced = useMotionReduced();
 
   const filteredSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -120,14 +124,22 @@ export function SettingsShell({
         role="tab"
         aria-selected={active}
         onClick={() => onSelectSection(sec.id)}
-        className={`shrink-0 lg:w-full inline-flex items-center gap-2 lg:gap-2.5 min-h-[44px] lg:min-h-0 px-4 sm:px-5 lg:px-3.5 py-2 lg:py-2.5 rounded-full lg:rounded-xl text-left whitespace-nowrap lg:whitespace-normal transition-[background-color,color,border-color,box-shadow] duration-150 border outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
+        className={`relative shrink-0 lg:w-full inline-flex items-center gap-2 lg:gap-2.5 min-h-[44px] lg:min-h-0 px-4 sm:px-5 lg:px-3.5 py-2 lg:py-2.5 rounded-full lg:rounded-xl text-left whitespace-nowrap lg:whitespace-normal transition-colors duration-150 border outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
           active
-            ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)] font-semibold shadow-warm-xs'
+            ? 'text-[var(--primary)] border-transparent font-semibold'
             : 'bg-[var(--card-bg)] lg:bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tint)] border-[var(--border-hairline)] lg:border-transparent shadow-warm-xs lg:shadow-none font-medium'
         }`}
       >
-        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span className="lg:min-w-0 lg:flex-1">
+        {active && (
+          <motion.span
+            layoutId={sectionPillId}
+            transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full lg:rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] shadow-warm-xs"
+          />
+        )}
+        <Icon className="relative z-10 w-4 h-4 shrink-0" aria-hidden="true" />
+        <span className="relative z-10 lg:min-w-0 lg:flex-1">
           <span className="block text-[13px] leading-snug whitespace-nowrap lg:truncate">
             {sec.label}
           </span>
@@ -239,7 +251,9 @@ export function SettingsShell({
         </aside>
 
         {/* Active Section Body */}
-        <div className="lg:col-span-9 min-w-0 space-y-5">{children}</div>
+        <div className="lg:col-span-9 min-w-0 space-y-5">
+          <PageTransitionContainer pageKey={activeSection}>{children}</PageTransitionContainer>
+        </div>
       </div>
     </div>
   );

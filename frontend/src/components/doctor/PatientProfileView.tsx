@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Video,
@@ -47,6 +48,8 @@ import { HrtProtocolAdvisor } from './HrtProtocolAdvisor';
 import { TelehealthConsultationRoom } from './TelehealthConsultationRoom';
 import { DoctorChatHub } from './DoctorChatHub';
 import {
+  AnimatedAccordion,
+  AnimatedCheckmark,
   AnimatedNumber,
   HatchedProgressBar,
   RadialArcGauge,
@@ -57,6 +60,7 @@ import {
   StatusPill,
   SlideDrawer,
   EmptyState,
+  TOGGLE_SPRING,
   useToast,
   MENO_TOOLTIP_CONTENT_STYLE,
   MENO_TOOLTIP_LABEL_STYLE,
@@ -1560,13 +1564,21 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                       aria-selected={isActive}
                       tabIndex={isActive ? 0 : -1}
                       onClick={() => setActiveProfileTab(tab.id)}
-                      className={`min-h-[40px] shrink-0 px-4 py-2 rounded-full text-[13px] motion-safe:transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
+                      className={`relative min-h-[40px] shrink-0 px-4 py-2 rounded-full text-[13px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                         isActive
-                          ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
+                          ? 'text-[var(--text-on-accent)] font-semibold'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tint)] font-medium'
                       }`}
                     >
-                      {tab.label}
+                      {isActive && (
+                        <motion.span
+                          layoutId="doctor-profile-tab-pill"
+                          transition={TOGGLE_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full bg-[var(--primary)] shadow-warm-xs"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
                     </button>
                   );
                 })}
@@ -1943,22 +1955,27 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                                     type="button"
                                     disabled={isAck || Boolean(acknowledgingAlertIds[al.id])}
                                     onClick={() => handleAcknowledgeAlert(al.id)}
-                                    className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-full text-[12px] font-medium transition-colors disabled:opacity-75 cursor-pointer ${
+                                    className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-full text-[12px] font-medium transition-colors disabled:opacity-75 inline-flex items-center gap-1.5 cursor-pointer ${
                                       isAck
                                         ? 'bg-[var(--sage-fill)] text-[var(--sage-text)]'
                                         : 'bg-[var(--card-bg)] border border-[var(--accent-border)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--text-on-accent)] hover:border-[var(--primary)]'
                                     }`}
                                   >
-                                    {isAck
-                                      ? 'Reviewed'
-                                      : acknowledgingAlertIds[al.id]
-                                      ? 'Saving…'
-                                      : 'Mark reviewed'}
+                                    {isAck ? (
+                                      <>
+                                        <AnimatedCheckmark size={13} />
+                                        <span>Reviewed</span>
+                                      </>
+                                    ) : acknowledgingAlertIds[al.id] ? (
+                                      'Saving…'
+                                    ) : (
+                                      'Mark reviewed'
+                                    )}
                                   </button>
                                 </div>
                               </div>
 
-                              {isExpanded && (cleanEvidence || cleanWorkup) && (
+                              <AnimatedAccordion isOpen={isExpanded && Boolean(cleanEvidence || cleanWorkup)}>
                                 <div className="pl-4 pt-2 border-t border-[var(--border-hairline)] space-y-1.5 text-[12.5px]">
                                   {cleanEvidence && (
                                     <p className="text-[var(--text-secondary)] leading-relaxed">{cleanEvidence}</p>
@@ -1970,7 +1987,7 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                                     </p>
                                   )}
                                 </div>
-                              )}
+                              </AnimatedAccordion>
                             </div>
                           );
                         })}

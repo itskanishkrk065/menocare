@@ -13,8 +13,16 @@ import {
   Check,
   ExternalLink,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { api } from '../../api/client';
-import { SegmentedControl, StatusPill, useToast } from '../shared';
+import {
+  CollapsibleListItem,
+  SegmentedControl,
+  StatusPill,
+  SwipeActionRow,
+  TOGGLE_SPRING,
+  useToast,
+} from '../shared';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
 import type {
@@ -399,17 +407,25 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(tab.id)}
-                className={`mc-press shrink-0 whitespace-nowrap min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`relative mc-press shrink-0 whitespace-nowrap min-h-[40px] px-4 py-2 rounded-full text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                   active
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-xs'
+                    ? 'text-[var(--text-on-accent)]'
                     : 'bg-[var(--card-bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                 }`}
                 style={
                   active ? undefined : { border: '1px solid var(--mc-studio-border)' }
                 }
               >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tab.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="journey-subtab-pill"
+                    transition={TOGGLE_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[var(--primary)] shadow-warm-xs"
+                  />
+                )}
+                <Icon className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
@@ -443,13 +459,21 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => selectTimelineCategory(f.id)}
-                      className={`mc-press shrink-0 whitespace-nowrap min-h-[40px] px-3.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
+                      className={`relative mc-press shrink-0 whitespace-nowrap min-h-[40px] px-3.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                         active
-                          ? 'bg-[var(--accent-soft)] text-[var(--primary)]'
+                          ? 'text-[var(--primary)]'
                           : 'bg-[var(--surface-tint)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      {f.label}
+                      {active && (
+                        <motion.span
+                          layoutId="journey-timeline-filter-pill"
+                          transition={TOGGLE_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full bg-[var(--accent-soft)]"
+                        />
+                      )}
+                      <span className="relative z-10">{f.label}</span>
                     </button>
                   );
                 })}
@@ -709,8 +733,15 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
               </div>
             ) : (
               <div className="divide-y divide-[var(--border-hairline)]">
-                {journalEntries.map((entry) => (
-                  <div key={entry.id} className="py-4 first:pt-0 last:pb-0 space-y-2">
+                <AnimatePresence initial={false}>
+                  {journalEntries.map((entry) => (
+                    <CollapsibleListItem key={entry.id}>
+                      <SwipeActionRow
+                        actionLabel="Delete"
+                        actionTone="danger"
+                        onSwipeAction={editingNoteId === entry.id ? undefined : () => handleDeleteNote(entry.id)}
+                      >
+                        <div className="py-4 first:pt-0 last:pb-0 space-y-2 bg-[var(--card-bg)]">
                     {editingNoteId === entry.id ? (
                       <div className="space-y-2.5">
                         <input
@@ -781,8 +812,11 @@ export const MyHealthJourneyView: React.FC<MyHealthJourneyViewProps> = ({
                         </p>
                       </>
                     )}
-                  </div>
-                ))}
+                        </div>
+                      </SwipeActionRow>
+                    </CollapsibleListItem>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </div>

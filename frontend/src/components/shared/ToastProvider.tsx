@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { AnimatedCheckmark, useMotionReduced } from './motion/MotionPrimitives';
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
@@ -58,7 +60,9 @@ const TONE_STYLES: Record<
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const timersRef = useRef<Record<string, number>>({});
+  const reduced = useMotionReduced();
 
   const dismiss = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -102,43 +106,79 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed z-[110] pointer-events-none bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:w-[360px] flex flex-col gap-2.5"
+        onMouseEnter={() => setExpanded(true)}
+        onMouseLeave={() => setExpanded(false)}
+        onFocus={() => setExpanded(true)}
+        onBlur={() => setExpanded(false)}
+        className="fixed z-[110] pointer-events-none bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:w-[360px] flex flex-col-reverse"
       >
-        {items.map((item) => {
-          const style = TONE_STYLES[item.tone];
-          const Icon = style.icon;
-          return (
-            <div
-              key={item.id}
-              role={item.tone === 'error' ? 'alert' : 'status'}
-              className={`mc-animate-toast pointer-events-auto flex items-start gap-3 rounded-2xl bg-[var(--card-bg)] border ${style.border} p-3.5 shadow-warm-lg text-[var(--text-primary)]`}
-            >
-              <div
-                className={`w-8 h-8 rounded-lg ${style.badgeBg} ${style.badgeText} flex items-center justify-center shrink-0 mt-0.5`}
+        <AnimatePresence initial={false}>
+          {items.map((item, rawIdx) => {
+            const style = TONE_STYLES[item.tone];
+            const Icon = style.icon;
+            // Newest toast is at the front (indexFromFront = 0)
+            const indexFromFront = items.length - 1 - rawIdx;
+            const isStacked = !expanded && !reduced && items.length > 1;
+            const scale = isStacked ? Math.max(0.88, 1 - indexFromFront * 0.045) : 1;
+            const yOffset = isStacked ? -indexFromFront * 10 : 0;
+            const opacity = isStacked ? Math.max(0.55, 1 - indexFromFront * 0.18) : 1;
+
+            return (
+              <motion.div
+                key={item.id}
+                layout={!reduced}
+                role={item.tone === 'error' ? 'alert' : 'status'}
+                drag={reduced ? false : 'x'}
+                dragConstraints={{ left: 0, right: 160 }}
+                dragElastic={0.25}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x > 72 || info.velocity.x > 320) {
+                    dismiss(item.id);
+                  }
+                }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.94 }}
+                animate={{
+                  opacity,
+                  y: yOffset,
+                  scale,
+                  marginTop: expanded || indexFromFront === 0 ? 10 : -62,
+                }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, x: 48, scale: 0.92 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                style={{ zIndex: 110 + rawIdx }}
+                className={`pointer-events-auto flex items-start gap-3 rounded-2xl bg-[var(--card-bg)] border ${style.border} p-3.5 shadow-warm-lg text-[var(--text-primary)] cursor-grab active:cursor-grabbing`}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-[var(--text-primary)] leading-snug">
-                  {item.title}
-                </p>
-                {item.description && (
-                  <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                    {item.description}
+                <div
+                  className={`w-8 h-8 rounded-lg ${style.badgeBg} ${style.badgeText} flex items-center justify-center shrink-0 mt-0.5`}
+                >
+                  {item.tone === 'success' ? (
+                    <AnimatedCheckmark size={16} />
+                  ) : (
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-[var(--text-primary)] leading-snug">
+                    {item.title}
                   </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismiss(item.id)}
-                aria-label="Dismiss notification"
-                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shrink-0"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        })}
+                  {item.description && (
+                    <p className="text-[12px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismiss(item.id)}
+                  aria-label="Dismiss notification"
+                  className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

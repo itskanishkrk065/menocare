@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
+import { motion } from 'framer-motion';
 import { SymptomVoiceTextInput } from './SymptomVoiceTextInput';
+import { AnimatedCheckmark, TOGGLE_SPRING } from '../shared';
 
 interface InteractiveCheckInModalProps {
   isOpen: boolean;
@@ -413,14 +415,22 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                             : 0,
                       })
                     }
-                    className={`px-1 py-2.5 min-h-[48px] rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
+                    className={`relative px-1 py-2.5 min-h-[48px] rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                       selected
-                        ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold shadow-warm-sm'
+                        ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
                         : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                     }`}
                   >
-                    <span className="text-xs font-bold tabular-nums">{opt.level}</span>
-                    <span className="text-[10.5px] sm:text-[11px] leading-tight break-words">
+                    {selected && (
+                      <motion.span
+                        layoutId={`likert-${q.code}`}
+                        transition={TOGGLE_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-[var(--primary)] border border-[var(--primary)] shadow-warm-sm"
+                      />
+                    )}
+                    <span className="relative z-10 text-xs font-bold tabular-nums">{opt.level}</span>
+                    <span className="relative z-10 text-[10.5px] sm:text-[11px] leading-tight break-words">
                       <span className="sm:hidden">{opt.shortLabel}</span>
                       <span className="hidden sm:inline">{opt.label}</span>
                     </span>
@@ -713,13 +723,23 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
               )}
             </div>
             {!isLoading && (
-              <p className="text-xs font-semibold text-[var(--primary)] tabular-nums">
-                Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
-                {adaptiveQuestions.length > 0
-                  ? ` (+ ${adaptiveQuestions.length} follow-up)`
-                  : ''}
-                {hasPendingDraftSaves ? ' · Saving progress…' : ''}
-              </p>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--primary)] tabular-nums">
+                  Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
+                  {adaptiveQuestions.length > 0
+                    ? ` (+ ${adaptiveQuestions.length} follow-up)`
+                    : ''}
+                  {hasPendingDraftSaves ? ' · Saving progress…' : ''}
+                </p>
+                <div className="h-1.5 w-full max-w-xs rounded-full bg-[var(--surface-secondary)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--primary)] transition-[width] duration-300 ease-out"
+                    style={{
+                      width: `${totalBaseCount > 0 ? Math.min(100, Math.round((answeredBaseCount / totalBaseCount) * 100)) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
             )}
           </div>
 
@@ -793,10 +813,9 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     }`}
                   >
                     <div className="flex items-start gap-2.5 text-xs text-[var(--text-primary)] min-w-0">
-                      <CheckCircle2
-                        className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
+                      <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] flex items-center justify-center shrink-0 mt-0.5">
+                        <AnimatedCheckmark size={12} />
+                      </span>
                       <span className="leading-relaxed">
                         {isEditingCompleted ? (
                           <>

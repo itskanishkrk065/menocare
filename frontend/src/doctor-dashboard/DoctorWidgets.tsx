@@ -25,6 +25,8 @@ import {
 import { OVERVIEW_COLORS } from '../theme/overviewTokens';
 import {
   AnimatedNumber,
+  NumberOdometer,
+  AvatarFanOut,
   HatchedProgressBar,
   RadialArcGauge,
   MiniSparkline,
@@ -919,9 +921,21 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         <div className="flex items-center justify-between gap-3 w-full">
           <div className="space-y-2 min-w-0">
             <div className="font-sans text-[38px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] leading-none">
-              <AnimatedNumber value={val} />
+              <NumberOdometer value={val} />
             </div>
-            <StatusPill tone="positive">+{newMonth} this month</StatusPill>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StatusPill tone="positive">+{newMonth} this month</StatusPill>
+              {patients.length > 0 && (
+                <AvatarFanOut
+                  items={patients.slice(0, 6).map((p: any, idx: number) => ({
+                    id: String(p.patient_id || p.id || idx),
+                    name: String(p.full_name || p.patient_name || 'Patient'),
+                  }))}
+                  maxVisible={4}
+                  renderAvatar={(item) => <MonogramAvatar name={item.name} size="sm" />}
+                />
+              )}
+            </div>
           </div>
           <RadialArcGauge
             valuePct={engagedPct}
@@ -1019,7 +1033,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         <div className="space-y-2.5 w-full">
           <div className="flex flex-wrap items-baseline gap-2.5">
             <span className="font-sans text-[40px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] leading-none">
-              <AnimatedNumber value={val} />
+              <NumberOdometer value={val} />
             </span>
             {urgentCount > 0 ? (
               <StatusPill tone="urgent" dot>
@@ -1141,7 +1155,7 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         <div className="flex items-end justify-between gap-3 w-full">
           <div className="flex flex-wrap items-baseline gap-2.5">
             <span className="font-sans text-[38px] font-semibold tracking-[-0.03em] text-[var(--text-primary)] leading-none">
-              <AnimatedNumber value={val} />
+              <NumberOdometer value={val} />
             </span>
             <StatusPill tone="positive">{todayCnt} today</StatusPill>
           </div>
@@ -1218,13 +1232,13 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
             <div className="flex items-center justify-between gap-2 text-[var(--text-secondary)] tabular-nums">
               <span className="truncate">Labs awaiting review</span>
               <strong className="font-semibold text-[var(--text-primary)]">
-                <AnimatedNumber value={labsAwaiting} />
+                <NumberOdometer value={labsAwaiting} />
               </strong>
             </div>
             <div className="flex items-center justify-between gap-2 text-[var(--text-secondary)] tabular-nums">
               <span className="truncate">Unread messages</span>
               <strong className="font-semibold text-[var(--text-primary)]">
-                <AnimatedNumber value={unreadMsgs} />
+                <NumberOdometer value={unreadMsgs} />
               </strong>
             </div>
           </div>

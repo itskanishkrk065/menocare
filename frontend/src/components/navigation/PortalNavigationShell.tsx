@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ChevronRight,
   LogOut,
+  Moon,
   Search,
   Settings,
+  Sun,
   type LucideIcon,
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
-import { MonogramAvatar } from '../shared';
+import { toggleThemeWithWipe } from '../../utils/themeManager';
+import { MonogramAvatar, TOGGLE_SPRING, useMotionReduced } from '../shared';
 
 export type PortalNavLayout = 'vertical' | 'horizontal';
 export type PortalSidebarMode = 'expanded' | 'collapsible' | 'compact';
@@ -77,6 +81,21 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
   const triggerQuickJump = () => {
     window.dispatchEvent(new CustomEvent('menocare:open-command-palette'));
   };
+
+  const [isDarkTheme, setIsDarkTheme] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
+  );
+  const navPillId = useId();
+  const railPillId = useId();
+  const reduced = useMotionReduced();
+
+  useEffect(() => {
+    const syncTheme = () => {
+      setIsDarkTheme(document.documentElement.getAttribute('data-theme') === 'dark');
+    };
+    window.addEventListener('menocare:theme-changed', syncTheme);
+    return () => window.removeEventListener('menocare:theme-changed', syncTheme);
+  }, []);
 
   const handleSignOut = () => {
     clearAuthToken();
@@ -155,17 +174,25 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                       type="button"
                       onClick={() => onSelect(tab.id)}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[13px] transition-[background-color,color,box-shadow] duration-150 shrink-0 cursor-pointer ${
+                      className={`relative h-9 flex items-center gap-2 px-3.5 rounded-full text-[13px] transition-colors duration-150 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                         isActive
-                          ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold shadow-warm-xs'
+                          ? 'text-[var(--text-on-accent)] font-semibold'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)] font-medium'
                       }`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{tab.label}</span>
+                      {isActive && (
+                        <motion.span
+                          layoutId={navPillId}
+                          transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full bg-[var(--primary)] shadow-warm-xs"
+                        />
+                      )}
+                      <Icon className="relative z-10 w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="relative z-10">{tab.label}</span>
                       {tab.badge !== null && tab.badge !== undefined && tab.badge > 0 && (
                         <span
-                          className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
+                          className={`relative z-10 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
                             isActive
                               ? 'text-[var(--text-on-accent)]'
                               : tab.badgeTone === 'alert'
@@ -188,6 +215,19 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => setIsDarkTheme(toggleThemeWithWipe(e) === 'dark')}
+                aria-label={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="w-9 h-9 rounded-full bg-[var(--card-bg)] border border-[var(--mc-studio-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center shadow-warm-xs transition-colors cursor-pointer"
+              >
+                {isDarkTheme ? (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
               {showQuickJump && (
                 <button
                   type="button"
@@ -283,25 +323,35 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                       aria-current={isActive ? 'page' : undefined}
                       aria-label={tab.label}
                       title={isCompact ? tab.label : undefined}
-                      className={`group relative flex items-center transition-[background-color,color,box-shadow,transform] duration-150 cursor-pointer ${
+                      className={`group relative flex items-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                         isCompact
                           ? `w-11 h-11 rounded-full justify-center ${
                               isActive
-                                ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-md'
+                                ? 'text-[var(--text-on-accent)]'
                                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)] hover:shadow-warm-xs'
                             }`
                           : `w-full h-11 px-3.5 gap-3 rounded-full text-[13.5px] ${
                               isActive
-                                ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold shadow-warm-sm'
+                                ? 'text-[var(--text-on-accent)] font-semibold'
                                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--card-bg)] font-medium'
                             }`
                       }`}
                     >
-                      <Icon className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                      {!isCompact && <span className="truncate flex-1 text-left">{tab.label}</span>}
+                      {isActive && (
+                        <motion.span
+                          layoutId={railPillId}
+                          transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                          aria-hidden="true"
+                          className={`absolute inset-0 rounded-full bg-[var(--primary)] ${
+                            isCompact ? 'shadow-warm-md' : 'shadow-warm-sm'
+                          }`}
+                        />
+                      )}
+                      <Icon className="relative z-10 w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                      {!isCompact && <span className="relative z-10 truncate flex-1 text-left">{tab.label}</span>}
                       {!isCompact && tab.badge !== null && tab.badge !== undefined && tab.badge > 0 && (
                         <span
-                          className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
+                          className={`relative z-10 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-semibold tabular-nums ${
                             isActive
                               ? 'text-[var(--text-on-accent)]'
                               : tab.badgeTone === 'alert'

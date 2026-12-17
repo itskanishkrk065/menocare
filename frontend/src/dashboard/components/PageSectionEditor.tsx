@@ -185,10 +185,13 @@ const SortablePageSection: React.FC<{
     <div
       ref={setMergedRef}
       style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.65 : 1,
-        zIndex: isDragging ? 30 : undefined,
+        transform: isDragging
+          ? `${CSS.Transform.toString(transform) ? `${CSS.Transform.toString(transform)} ` : ''}scale(1.025) rotate(0.75deg)`
+          : CSS.Transform.toString(transform),
+        transition: isDragging ? 'box-shadow 180ms ease' : transition,
+        opacity: isDragging ? 0.96 : 1,
+        boxShadow: isDragging ? 'var(--mc-studio-shadow-hover)' : undefined,
+        zIndex: isDragging ? 50 : undefined,
         minHeight: customMinHeight ? `${customMinHeight}px` : undefined,
       }}
       className={`${getColSpanClassForUnits(item.width_units)} flex flex-col`}
