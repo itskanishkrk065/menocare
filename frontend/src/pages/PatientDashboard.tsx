@@ -931,7 +931,19 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
             contentClassName="patient-portal-container"
             ariaLabel="Patient Portal Navigation"
           >
-        <PageTransitionContainer pageKey={activeTab}>
+        <PageTransitionContainer
+          pageKey={
+            activeTab === 'calendar' || activeTab === 'medications'
+              ? 'calendar_meds'
+              : activeTab === 'labs' || activeTab === 'telehealth' || activeTab === 'care_companion'
+              ? 'care_visits'
+              : activeTab === 'insights' || activeTab === 'journey'
+              ? 'insights_group'
+              : activeTab === 'settings' || activeTab === 'my_menocare'
+              ? 'settings_group'
+              : activeTab
+          }
+        >
         {/* ============================================================ */}
         {/* LEVEL 1: MAIN HEALTH DASHBOARD (OVERVIEW TAB)                */}
         {/* ============================================================ */}
@@ -1288,16 +1300,20 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                 case 'cm_cycle_calendar':
                   if (careSubTab === 'medications') return null;
                   return (
-                    <CycleCalendarView
-                      history={history}
-                      strawStage={profile?.straw_stage || 'early_transition'}
-                      cyclePrediction={overview?.cycle_prediction ?? null}
-                    />
+                    <PageTransitionContainer pageKey="calendar">
+                      <CycleCalendarView
+                        history={history}
+                        strawStage={profile?.straw_stage || 'early_transition'}
+                        cyclePrediction={overview?.cycle_prediction ?? null}
+                      />
+                    </PageTransitionContainer>
                   );
                 case 'cm_medication_adherence':
                   if (careSubTab !== 'medications') return null;
                   return (
-                    <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
+                    <PageTransitionContainer pageKey="medications">
+                      <MedicationAdherenceCard onLogged={() => loadAllData(selectedDays)} />
+                    </PageTransitionContainer>
                   );
                 default:
                   return null;
@@ -1339,6 +1355,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
               }
             />
 
+            <PageTransitionContainer pageKey={careTeamSubTab}>
             {careTeamSubTab === 'prepare' ? (
               <MyCareCompanionView
                 personalisation={personalisationProfile}
@@ -1476,6 +1493,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                   </div>
                 );
               })()}
+            </PageTransitionContainer>
           </div>
         )}
 
@@ -1559,6 +1577,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                 }
               />
 
+              <PageTransitionContainer pageKey={activeInsightsView}>
               {activeInsightsView === 'history' ? (
                 <MyHealthJourneyView
                   healthPriorities={healthPriorities}
@@ -1595,6 +1614,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
                   onMessageDoctor={() => setActiveTab('telehealth')}
                 />
               )}
+              </PageTransitionContainer>
             </div>
           );
         })()}

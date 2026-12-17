@@ -435,32 +435,20 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
       <div className="mc-studio-card p-4 sm:p-6 space-y-5">
         {/* Filter Strip & View Controls */}
         <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-            {(
-              [
-                { id: 'all', label: `All (${appointments.length})` },
-                { id: 'today', label: `Today (${categorized.today.length})` },
-                { id: 'upcoming', label: `Upcoming (${categorized.upcoming.length})` },
-                { id: 'past_due', label: `Past Due (${categorized.pastDue.length})` },
-                { id: 'completed', label: `Completed (${categorized.completed.length})` },
-                { id: 'cancelled', label: `Cancelled (${categorized.cancelled.length})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={filter === tab.id}
-                onClick={() => setFilter(tab.id)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-full font-medium transition-colors tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
-                  filter === tab.id
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<ConsultFilter>
+            ariaLabel="Consultation status filters"
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'All', badge: appointments.length },
+              { value: 'today', label: 'Today', badge: categorized.today.length },
+              { value: 'upcoming', label: 'Upcoming', badge: categorized.upcoming.length },
+              { value: 'past_due', label: 'Past Due', badge: categorized.pastDue.length },
+              { value: 'completed', label: 'Completed', badge: categorized.completed.length },
+              { value: 'cancelled', label: 'Cancelled', badge: categorized.cancelled.length },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-hairline)]">
             <SegmentedControl<CalendarViewMode>

@@ -27,6 +27,7 @@ import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { cleanAppointmentReason } from '../shared/calendar/AppointmentCard';
 import {
   AnimatedNumber,
+  AnimatedOverlay,
   BotanicalWatermark,
   HatchedProgressBar,
   MiniSparkline,
@@ -520,8 +521,6 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
     : 'unknown';
 
   const renderAiSummaryModal = () => {
-    if (!isAiSummaryOpen) return null;
-
     const statusBadge =
       aiCardState === 'ready' && summary
         ? { tone: 'accent' as StatusTone, label: 'AI-Assisted' }
@@ -534,16 +533,15 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
     const isUnconfirmed = aiCardState === 'probing' || aiCardState === 'unknown';
 
     const modal = (
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="clinical-ai-summary-title"
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[var(--scrim-backdrop)] backdrop-blur-sm mc-animate-fade"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) handleCloseSummary();
-        }}
+      <AnimatedOverlay
+        open={isAiSummaryOpen}
+        onClose={handleCloseSummary}
+        variant="modal"
+        zIndexClassName="z-50"
+        backdropClassName="flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm"
+        ariaLabelledBy="clinical-ai-summary-title"
+        panelClassName="mc-studio-card w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
       >
-        <div className="mc-studio-card w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden mc-animate-modal">
           {/* Modal Header */}
           <div className="flex items-start justify-between gap-3 p-5 sm:p-6 pb-4 border-b border-[var(--border-hairline)] shrink-0">
             <div className="flex items-start gap-3 min-w-0">
@@ -816,8 +814,7 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
               </div>
             )}
           </div>
-        </div>
-      </div>
+      </AnimatedOverlay>
     );
 
     return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;

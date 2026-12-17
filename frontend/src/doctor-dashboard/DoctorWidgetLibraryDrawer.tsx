@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Plus, Check, RotateCcw } from 'lucide-react';
+import { AnimatedOverlay } from '../components/shared';
 import {
   DOCTOR_WIDGET_GROUPS,
   DOCTOR_WIDGET_REGISTRY,
@@ -23,22 +24,18 @@ export const DoctorWidgetLibraryDrawer: React.FC<DoctorWidgetLibraryDrawerProps>
   onRemoveWidget,
   onResetDefault,
 }) => {
-  if (!isOpen) return null;
-
   const activeSet = new Set(activeItems.filter((i) => i.visible !== false).map((i) => i.component_id));
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[1px] flex justify-end"
-      onClick={onClose}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="drawer"
+      zIndexClassName="z-50"
+      backdropClassName="backdrop-blur-[1px] flex justify-end"
+      ariaLabel="Doctor Widget Library"
+      panelClassName="w-full max-w-md bg-[var(--card-bg)] h-full border-l border-[var(--card-border)] p-6 overflow-y-auto overscroll-contain flex flex-col justify-between gap-6 shadow-warm-lg"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Doctor Widget Library"
-        className="w-full max-w-md bg-[var(--card-bg)] h-full border-l border-[var(--card-border)] p-6 overflow-y-auto overscroll-contain flex flex-col justify-between gap-6 shadow-warm-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="space-y-5">
           <div className="flex items-start justify-between gap-3 border-b border-[var(--card-border)] pb-4">
             <div>
@@ -129,7 +126,6 @@ export const DoctorWidgetLibraryDrawer: React.FC<DoctorWidgetLibraryDrawerProps>
             Done
           </button>
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

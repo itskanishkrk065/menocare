@@ -8,7 +8,7 @@ import {
   Award,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { useToast } from '../shared';
+import { AnimatedOverlay, useToast } from '../shared';
 
 interface MRSAssessmentModalProps {
   isOpen: boolean;
@@ -173,8 +173,6 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const handleScoreChange = (code: string, val: number) => {
     setScores((prev) => ({ ...prev, [code]: val }));
   };
@@ -227,19 +225,15 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto mc-animate-fade"
-      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-[70]"
+      backdropClassName="backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+      ariaLabelledBy={titleId}
+      panelClassName="bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full border-t sm:border border-[var(--border-subtle)] shadow-warm-xl overflow-hidden max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overscroll-contain"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full border-t sm:border border-[var(--border-subtle)] shadow-warm-xl overflow-hidden max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overscroll-contain mc-animate-sheet sm:mc-animate-modal"
-      >
         {/* Mobile Swipe / Grab Handle */}
         <div className="sm:hidden w-full pt-3 pb-1 flex justify-center shrink-0" aria-hidden="true">
           <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
@@ -559,7 +553,6 @@ export const MRSAssessmentModal: React.FC<MRSAssessmentModalProps> = ({
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

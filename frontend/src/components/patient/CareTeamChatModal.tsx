@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { EmptyState, MonogramAvatar, useToast } from '../shared';
+import { AnimatedOverlay, EmptyState, MonogramAvatar, useToast } from '../shared';
 import { cleanAppointmentReason } from '../shared/calendar/AppointmentCard';
 import {
   MessageThread,
@@ -826,24 +826,18 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[70] backdrop-blur-[2px] flex items-end sm:items-stretch sm:justify-end mc-animate-fade"
-      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="drawer"
+      zIndexClassName="z-[70]"
+      backdropClassName="backdrop-blur-[2px] flex items-end sm:items-stretch sm:justify-end"
+      ariaLabel="Care team messages"
+      panelClassName={`w-full ${
+        contextExpanded ? 'sm:max-w-[780px]' : 'sm:max-w-lg'
+      } h-[90dvh] sm:h-full bg-[var(--card-bg)] rounded-t-3xl sm:rounded-none sm:border-l border-[var(--border-subtle)] shadow-warm-xl overflow-hidden flex flex-col transition-[max-width] duration-200`}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Care team messages"
-        className={`w-full ${
-          contextExpanded ? 'sm:max-w-[780px]' : 'sm:max-w-lg'
-        } h-[90dvh] sm:h-full bg-[var(--card-bg)] rounded-t-3xl sm:rounded-none sm:border-l border-[var(--border-subtle)] shadow-warm-xl overflow-hidden flex flex-col transition-[max-width] duration-200 mc-animate-sheet sm:mc-animate-drawer`}
-      >
         {/* Mobile Drag Handle Pill */}
         <div
           className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[var(--card-bg)] shrink-0"
@@ -866,7 +860,6 @@ export const CareTeamChatModal: React.FC<CareTeamChatModalProps> = ({
             onClose={onClose}
           />
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

@@ -6,6 +6,7 @@ import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { buildTelehealthRoomUrl } from '../../utils/doctorPreferences';
 
 interface ScheduleMeetingModalProps {
+  open?: boolean;
   patients: any[];
   defaultPatientId?: string | null;
   onClose: () => void;
@@ -18,6 +19,7 @@ const formatStageLabel = (stage?: string | null): string => {
 };
 
 export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
+  open = true,
   patients,
   defaultPatientId,
   onClose,
@@ -42,6 +44,18 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
   useEffect(() => {
     setMeetingLink(buildTelehealthRoomUrl(patientId));
   }, [patientId]);
+
+  useEffect(() => {
+    if (open) {
+      setSuccess(false);
+      setError(null);
+      if (defaultPatientId) {
+        setPatientId(defaultPatientId);
+      } else if (!patientId && patients.length > 0) {
+        setPatientId(patients[0].patient_id || patients[0].id);
+      }
+    }
+  }, [open, defaultPatientId, patients, patientId]);
 
   useEffect(() => {
     return () => {
@@ -83,7 +97,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
 
   return (
     <ModalShell
-      open
+      open={open}
       onClose={onClose}
       title="Schedule Clinical Consultation"
       subtitle="Create a confirmed appointment with a virtual session room."

@@ -5,7 +5,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { StatusPill, useToast } from '../shared';
+import { SegmentedControl, StatusPill, useToast } from '../shared';
 
 interface HrtProtocolAdvisorProps {
   patient: any;
@@ -291,55 +291,29 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--border-subtle)]">
             <span className="font-semibold text-[var(--text-primary)]">Uterine Status</span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => setHasUterus(true)}
-                aria-pressed={hasUterus}
-                className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-full font-semibold text-xs transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
-                  hasUterus
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                    : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                }`}
-              >
-                Intact Uterus
-              </button>
-              <button
-                type="button"
-                onClick={() => setHasUterus(false)}
-                aria-pressed={!hasUterus}
-                className={`min-h-[36px] sm:min-h-0 px-3 py-1 rounded-full font-semibold text-xs transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
-                  !hasUterus
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                    : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                }`}
-              >
-                Hysterectomy
-              </button>
-            </div>
+            <SegmentedControl<'intact' | 'hysterectomy'>
+              ariaLabel="Uterine Status"
+              size="sm"
+              value={hasUterus ? 'intact' : 'hysterectomy'}
+              onChange={(val) => setHasUterus(val === 'intact')}
+              options={[
+                { value: 'intact', label: 'Intact Uterus' },
+                { value: 'hysterectomy', label: 'Hysterectomy' },
+              ]}
+            />
           </div>
 
           <div>
             <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
               Vasomotor Peak Severity (0 to 4)
             </label>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[0, 1, 2, 3, 4].map((sev) => (
-                <button
-                  key={sev}
-                  type="button"
-                  onClick={() => setVasomotorSeverity(sev)}
-                  aria-pressed={vasomotorSeverity === sev}
-                  className={`min-h-[40px] sm:min-h-0 py-1.5 rounded-xl border font-semibold text-xs tabular-nums transition-colors outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
-                    vasomotorSeverity === sev
-                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] shadow-warm-xs'
-                      : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {sev}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<number>
+              ariaLabel="Vasomotor Peak Severity (0 to 4)"
+              size="sm"
+              value={vasomotorSeverity}
+              onChange={setVasomotorSeverity}
+              options={[0, 1, 2, 3, 4].map((sev) => ({ value: sev, label: String(sev) }))}
+            />
           </div>
         </div>
 

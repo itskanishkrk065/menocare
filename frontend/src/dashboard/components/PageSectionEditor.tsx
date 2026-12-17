@@ -45,6 +45,7 @@ import { getColSpanClassForUnits, heightUnitsToPx, pxToHeightUnits } from '../re
 import { AdaptiveDimensionsContext, buildAdaptiveDimensions } from '../contentAdaptation';
 import { getAppearanceContainerStyle } from '../componentAppearance';
 import { ComponentAppearanceModal } from './ComponentAppearanceModal';
+import { AnimatedOverlay } from '../../components/shared';
 
 interface PageSectionEditorProps {
   pageId: string;
@@ -727,15 +728,15 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
       })()}
 
       {/* Page-Specific Component Library Modal */}
-      {libraryOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px]"
-          style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Add component to ${pageTitle}`}
-        >
-          <div className="w-full max-w-2xl rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-4 sm:p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <AnimatedOverlay
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        variant="modal"
+        zIndexClassName="z-50"
+        backdropStyle={{ backgroundColor: 'var(--scrim-backdrop)' }}
+        panelClassName="w-full max-w-2xl rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-4 sm:p-5 space-y-4 max-h-[85vh] overflow-y-auto"
+        ariaLabel={`Add component to ${pageTitle}`}
+      >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
@@ -829,9 +830,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

@@ -3211,17 +3211,16 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
       </SlideDrawer>
 
       {/* Telehealth Live Consultation Room */}
-      {isTelehealthLiveOpen && (
-        <TelehealthConsultationRoom
-          patient={patientDetails}
-          labReports={labReports}
-          overviewData={patientOverview}
-          alerts={alertsList}
-          medications={activeMedsList}
-          onNoteSaved={loadProfileData}
-          onClose={() => setIsTelehealthLiveOpen(false)}
-        />
-      )}
+      <TelehealthConsultationRoom
+        open={isTelehealthLiveOpen}
+        patient={patientDetails}
+        labReports={labReports}
+        overviewData={patientOverview}
+        alerts={alertsList}
+        medications={activeMedsList}
+        onNoteSaved={loadProfileData}
+        onClose={() => setIsTelehealthLiveOpen(false)}
+      />
     </div>
   );
 };

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../../types/patientOverview';
 import { scoreToSeverity } from '../../theme/overviewTokens';
+import { SegmentedControl } from '../shared';
 
 interface SimplifiedDashboardViewProps {
   greetingHeadline: string;
@@ -163,29 +164,14 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div
-            className={`inline-flex rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] p-1 transition-opacity ${
-              isLoadingPeriod ? 'opacity-70' : ''
-            }`}
-            role="group"
-            aria-label="Period"
-          >
-            {PERIOD_OPTIONS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => onSelectDays(d)}
-                aria-pressed={selectedDays === d}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  selectedDays === d
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<ReportingPeriodDays>
+            ariaLabel="Period"
+            size="sm"
+            value={selectedDays}
+            onChange={onSelectDays}
+            options={PERIOD_OPTIONS.map((d) => ({ value: d, label: `${d}d` }))}
+            className={isLoadingPeriod ? 'opacity-70 transition-opacity' : 'transition-opacity'}
+          />
 
           <button
             type="button"

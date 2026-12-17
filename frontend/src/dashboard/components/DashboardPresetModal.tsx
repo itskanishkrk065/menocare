@@ -3,7 +3,7 @@ import { X, Sparkles, Check, AlertCircle } from 'lucide-react';
 import type { DashboardLayout, DashboardRegistryEntry, DashboardRuntimeContext } from '../types';
 import type { DashboardPresetId } from '../../types/personalisation';
 import { DASHBOARD_PRESETS, buildPresetLayout } from '../dashboardPresets';
-import { DepthCarousel } from '../../components/shared';
+import { AnimatedOverlay, DepthCarousel } from '../../components/shared';
 
 interface DashboardPresetModalProps {
   isOpen: boolean;
@@ -26,19 +26,19 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<DashboardPresetId>(activePreset);
 
-  if (!isOpen) return null;
-
   const previewResult = buildPresetLayout(selectedId, registry, ctx, defaultLayout);
   const selectedPreset = DASHBOARD_PRESETS.find((p) => p.id === selectedId) || DASHBOARD_PRESETS[0];
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Dashboard Presets"
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-50"
+      backdropClassName="flex items-center justify-center p-4 backdrop-blur-[2px]"
+      ariaLabel="Dashboard Presets"
+      panelClassName="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[88vh] overflow-y-auto"
     >
-      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[88vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -142,7 +142,6 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
             <span>Apply to Draft</span>
           </button>
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

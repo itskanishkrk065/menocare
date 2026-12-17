@@ -18,7 +18,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { ModalShell, MonogramAvatar, useToast } from '../shared';
+import { ModalShell, MonogramAvatar, SegmentedControl, useToast } from '../shared';
 import {
   MessageThread,
   stripQuotePrefix,
@@ -888,39 +888,23 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
           </div>
 
           {/* Compact Filter Strip */}
-          <div
-            className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-0.5"
-            role="tablist"
-            aria-label="Inbox filters"
-          >
-            {(
-              [
-                { id: 'all', label: 'All' },
-                { id: 'unread', label: totalUnreadCount > 0 ? `Unread (${totalUnreadCount})` : 'Unread' },
-                { id: 'priority', label: 'Priority' },
-                { id: 'pinned', label: 'Pinned' },
-                { id: 'archived', label: 'Archived' },
-              ] as const
-            ).map((f) => {
-              const active = inboxFilter === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setInboxFilter(f.id)}
-                  className={`min-h-[36px] px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tint)]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl<'all' | 'unread' | 'priority' | 'pinned' | 'archived'>
+            ariaLabel="Inbox filters"
+            size="sm"
+            value={inboxFilter}
+            onChange={setInboxFilter}
+            options={[
+              { value: 'all', label: 'All' },
+              {
+                value: 'unread',
+                label: 'Unread',
+                badge: totalUnreadCount > 0 ? totalUnreadCount : undefined,
+              },
+              { value: 'priority', label: 'Priority' },
+              { value: 'pinned', label: 'Pinned' },
+              { value: 'archived', label: 'Archived' },
+            ]}
+          />
         </div>
 
         {/* Grouped Conversation List: Active + Collapsible All Patients */}

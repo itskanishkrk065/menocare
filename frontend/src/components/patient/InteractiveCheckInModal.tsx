@@ -14,7 +14,55 @@ import { api } from '../../api/client';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { motion } from 'framer-motion';
 import { SymptomVoiceTextInput } from './SymptomVoiceTextInput';
-import { AnimatedCheckmark, TOGGLE_SPRING } from '../shared';
+import {
+  AnimatedAccordion,
+  AnimatedCheckmark,
+  AnimatedOverlay,
+  NumberOdometer,
+  TOGGLE_SPRING,
+  useMotionReduced,
+} from '../shared';
+
+const LIKERT_SEVERITY_STYLES: Record<
+  number,
+  { pillBg: string; pillBorder: string; pillText: string; trackColor: string; cardBorder: string }
+> = {
+  0: {
+    pillBg: 'var(--accent-soft)',
+    pillBorder: 'var(--accent-border)',
+    pillText: 'var(--primary)',
+    trackColor: 'var(--primary)',
+    cardBorder: 'var(--primary)',
+  },
+  1: {
+    pillBg: 'var(--sage-fill)',
+    pillBorder: 'var(--accent-border)',
+    pillText: 'var(--sage-text)',
+    trackColor: 'var(--sage-strong)',
+    cardBorder: 'var(--sage-strong)',
+  },
+  2: {
+    pillBg: 'var(--butter-fill)',
+    pillBorder: 'var(--caution-border)',
+    pillText: 'var(--butter-text)',
+    trackColor: 'var(--butter-strong)',
+    cardBorder: 'var(--butter-strong)',
+  },
+  3: {
+    pillBg: 'var(--peach-fill)',
+    pillBorder: 'var(--urgent-border)',
+    pillText: 'var(--blush-text)',
+    trackColor: 'var(--peach-accent)',
+    cardBorder: 'var(--peach-accent)',
+  },
+  4: {
+    pillBg: 'var(--blush-fill)',
+    pillBorder: 'var(--urgent-border)',
+    pillText: 'var(--blush-text)',
+    trackColor: 'var(--blush-strong)',
+    cardBorder: 'var(--blush-strong)',
+  },
+};
 
 interface InteractiveCheckInModalProps {
   isOpen: boolean;
@@ -78,6 +126,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const [error, setError] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<string | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState<string>('');
+  const reduced = useMotionReduced();
 
   const openedAtRef = useRef<number>(Date.now());
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -261,16 +310,25 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
     [coreQuestions, rotatingQuestions]
   );
 
-  const answeredBaseCount = useMemo(() => {
-    return baseQuestions.filter((q) => {
+  const isQuestionAnswered = useCallback(
+    (q: AdaptiveQuestion) => {
       const a = answers[q.code];
       if (a === undefined || a === null) return false;
       if (q.input_type === 'categorical_bleeding') {
         return typeof a === 'object' && Boolean(a.bleeding_status);
       }
+      if (q.input_type === 'single_choice' || q.input_type === 'boolean' || q.input_type === 'text') {
+        const txt = typeof a === 'object' ? a.text_response : a;
+        return typeof txt === 'string' && txt.trim().length > 0;
+      }
       return typeof a === 'object' ? a.intensity !== undefined && a.intensity !== null : true;
-    }).length;
-  }, [baseQuestions, answers]);
+    },
+    [answers]
+  );
+
+  const answeredBaseCount = useMemo(() => {
+    return baseQuestions.filter((q) => isQuestionAnswered(q)).length;
+  }, [baseQuestions, isQuestionAnswered]);
 
   const totalBaseCount = baseQuestions.length || 13;
   const allBaseAnswered = baseQuestions.length === 13 && answeredBaseCount === 13;
@@ -366,21 +424,39 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
     }
   };
 
-  if (!isOpen) return null;
-
   const renderQuestionCard = (q: AdaptiveQuestion, idx: number, badgeText: string) => {
     const ans = answers[q.code];
+    const isAnswered = isQuestionAnswered(q);
+    const likertLevel: number | null =
+      q.input_type === 'likert_0_4'
+        ? ans && typeof ans === 'object' && typeof ans.intensity === 'number'
+          ? ans.intensity
+          : typeof ans === 'number'
+          ? ans
+          : null
+        : null;
+    const sevStyle = likertLevel !== null ? LIKERT_SEVERITY_STYLES[likertLevel] ?? LIKERT_SEVERITY_STYLES[0] : null;
 
     return (
-      <div
+      <motion.div
         key={q.code}
+        layout={!reduced}
         className="p-3.5 sm:p-4 rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] space-y-2.5"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
-                {badgeText} {idx + 1}
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border transition-colors ${
+                  isAnswered
+                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)]'
+                    : 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)]'
+                }`}
+              >
+                {isAnswered && <AnimatedCheckmark size={10} />}
+                <span>
+                  {badgeText} {idx + 1}
+                </span>
               </span>
               <h4 className="text-sm font-semibold text-[var(--text-primary)]">{q.name}</h4>
             </div>
@@ -393,17 +469,16 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
           <div className="space-y-2">
             <div className="grid grid-cols-5 gap-1.5">
               {LIKERT_OPTIONS.map((opt) => {
-                const selected =
-                  ans && typeof ans === 'object'
-                    ? ans.intensity === opt.level
-                    : ans === opt.level;
+                const selected = likertLevel === opt.level;
+                const levelStyle = LIKERT_SEVERITY_STYLES[opt.level] ?? LIKERT_SEVERITY_STYLES[0];
                 return (
-                  <button
+                  <motion.button
                     key={opt.level}
                     type="button"
                     disabled={!isEditable}
                     aria-pressed={selected}
-                    onClick={() =>
+                    whileTap={!isEditable || reduced ? undefined : { scale: 0.94 }}
+                    onClick={() => {
                       updateAnswer(q.code, {
                         ...(typeof ans === 'object' && ans !== null ? ans : {}),
                         intensity: opt.level,
@@ -413,20 +488,25 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                             : opt.level > 0
                             ? 1
                             : 0,
-                      })
-                    }
+                      });
+                    }}
                     className={`relative px-1 py-2.5 min-h-[48px] rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                       selected
-                        ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
+                        ? 'border-transparent font-semibold'
                         : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                     }`}
+                    style={selected ? { color: levelStyle.pillText } : undefined}
                   >
                     {selected && (
                       <motion.span
                         layoutId={`likert-${q.code}`}
-                        transition={TOGGLE_SPRING}
+                        transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-xl bg-[var(--primary)] border border-[var(--primary)] shadow-warm-sm"
+                        className="absolute inset-0 rounded-xl border shadow-warm-sm"
+                        style={{
+                          backgroundColor: levelStyle.pillBg,
+                          borderColor: levelStyle.pillBorder,
+                        }}
                       />
                     )}
                     <span className="relative z-10 text-xs font-bold tabular-nums">{opt.level}</span>
@@ -434,52 +514,58 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                       <span className="sm:hidden">{opt.shortLabel}</span>
                       <span className="hidden sm:inline">{opt.label}</span>
                     </span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
 
-            {q.requires_frequency &&
-              typeof ans === 'object' &&
-              ans !== null &&
-              (ans?.intensity ?? 0) > 0 && (
-                <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[var(--text-secondary)]">
-                  <span>{q.frequency_label || 'Episodes today'}:</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={!isEditable}
-                      aria-label={`Decrease ${q.frequency_label || 'episodes'}`}
-                      onClick={() =>
-                        updateAnswer(q.code, {
-                          ...ans,
-                          frequency_count: Math.max(0, (ans.frequency_count || 0) - 1),
-                        })
-                      }
-                      className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
-                    >
-                      −
-                    </button>
-                    <span className="min-w-[28px] text-center font-semibold text-[var(--text-primary)] tabular-nums">
-                      {ans.frequency_count || 0}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!isEditable}
-                      aria-label={`Increase ${q.frequency_label || 'episodes'}`}
-                      onClick={() =>
-                        updateAnswer(q.code, {
-                          ...ans,
-                          frequency_count: (ans.frequency_count || 0) + 1,
-                        })
-                      }
-                      className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
+            <AnimatedAccordion
+              isOpen={Boolean(
+                q.requires_frequency &&
+                  typeof ans === 'object' &&
+                  ans !== null &&
+                  (ans?.intensity ?? 0) > 0
               )}
+            >
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[var(--text-secondary)]">
+                <span>{q.frequency_label || 'Episodes today'}:</span>
+                <div className="flex items-center gap-2">
+                  <motion.button
+                    type="button"
+                    disabled={!isEditable}
+                    whileTap={!isEditable || reduced ? undefined : { scale: 0.9 }}
+                    aria-label={`Decrease ${q.frequency_label || 'episodes'}`}
+                    onClick={() =>
+                      updateAnswer(q.code, {
+                        ...ans,
+                        frequency_count: Math.max(0, (ans?.frequency_count || 0) - 1),
+                      })
+                    }
+                    className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
+                  >
+                    −
+                  </motion.button>
+                  <span className="min-w-[28px] text-center font-semibold text-[var(--text-primary)] tabular-nums">
+                    <NumberOdometer value={ans?.frequency_count || 0} />
+                  </span>
+                  <motion.button
+                    type="button"
+                    disabled={!isEditable}
+                    whileTap={!isEditable || reduced ? undefined : { scale: 0.9 }}
+                    aria-label={`Increase ${q.frequency_label || 'episodes'}`}
+                    onClick={() =>
+                      updateAnswer(q.code, {
+                        ...ans,
+                        frequency_count: (ans?.frequency_count || 0) + 1,
+                      })
+                    }
+                    className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
+                  >
+                    +
+                  </motion.button>
+                </div>
+              </div>
+            </AnimatedAccordion>
           </div>
         )}
 
@@ -490,26 +576,35 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
               const selected =
                 typeof ans === 'object' && ans !== null && ans?.bleeding_status === opt.value;
               return (
-                <button
+                <motion.button
                   key={opt.value}
                   type="button"
                   disabled={!isEditable}
                   aria-pressed={selected}
-                  onClick={() =>
+                  whileTap={!isEditable || reduced ? undefined : { scale: 0.94 }}
+                  onClick={() => {
                     updateAnswer(q.code, {
                       bleeding_status: opt.value,
                       intensity: 0,
-                    })
-                  }
-                  className={`px-1 py-2.5 min-h-[48px] rounded-xl border text-[10.5px] sm:text-xs leading-tight font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
+                    });
+                  }}
+                  className={`relative px-1 py-2.5 min-h-[48px] rounded-xl border text-[10.5px] sm:text-xs leading-tight font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                     selected
-                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold shadow-warm-sm'
+                      ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
                       : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
-                  <span className="sm:hidden">{opt.shortLabel}</span>
-                  <span className="hidden sm:inline">{opt.label}</span>
-                </button>
+                  {selected && (
+                    <motion.span
+                      layoutId={`bleeding-${q.code}`}
+                      transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[var(--primary)] border border-[var(--primary)] shadow-warm-sm"
+                    />
+                  )}
+                  <span className="relative z-10 sm:hidden">{opt.shortLabel}</span>
+                  <span className="relative z-10 hidden sm:inline">{opt.label}</span>
+                </motion.button>
               );
             })}
           </div>
@@ -524,22 +619,31 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   ? ans?.text_response === opt
                   : ans === opt;
               return (
-                <button
+                <motion.button
                   key={opt}
                   type="button"
                   disabled={!isEditable}
                   aria-pressed={selected}
+                  whileTap={!isEditable || reduced ? undefined : { scale: 0.95 }}
                   onClick={() =>
                     updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
                   }
-                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
+                  className={`relative min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
-                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                      ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
                       : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
-                  {opt}
-                </button>
+                  {selected && (
+                    <motion.span
+                      layoutId={`choice-${q.code}`}
+                      transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[var(--primary)] border border-[var(--primary)] shadow-warm-sm"
+                    />
+                  )}
+                  <span className="relative z-10">{opt}</span>
+                </motion.button>
               );
             })}
           </div>
@@ -554,22 +658,31 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   ? ans?.text_response === opt
                   : ans === opt;
               return (
-                <button
+                <motion.button
                   key={opt}
                   type="button"
                   disabled={!isEditable}
                   aria-pressed={selected}
+                  whileTap={!isEditable || reduced ? undefined : { scale: 0.95 }}
                   onClick={() =>
                     updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
                   }
-                  className={`min-h-[40px] px-5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
+                  className={`relative min-h-[40px] px-5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
-                      ? 'bg-[var(--primary)] text-[var(--text-on-accent)] border-[var(--primary)] font-semibold'
+                      ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
                       : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-border)]'
                   }`}
                 >
-                  {opt}
-                </button>
+                  {selected && (
+                    <motion.span
+                      layoutId={`bool-${q.code}`}
+                      transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[var(--primary)] border border-[var(--primary)] shadow-warm-sm"
+                    />
+                  )}
+                  <span className="relative z-10">{opt}</span>
+                </motion.button>
               );
             })}
           </div>
@@ -588,7 +701,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
             className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default"
           />
         )}
-      </div>
+    </motion.div>
     );
   };
 
@@ -681,19 +794,15 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   );
 
   return (
-    <div
-      className="fixed inset-0 z-[70] backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 mc-animate-fade"
-      style={{ backgroundColor: 'var(--scrim-backdrop)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-[70]"
+      backdropClassName="backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      ariaLabelledBy="daily-checkin-modal-title"
+      panelClassName="bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full border-t sm:border border-[var(--border-subtle)] shadow-warm-xl overflow-hidden max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overscroll-contain"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="daily-checkin-modal-title"
-        className="bg-[var(--card-bg)] rounded-t-3xl sm:rounded-3xl max-w-3xl w-full border-t sm:border border-[var(--border-subtle)] shadow-warm-xl overflow-hidden max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overscroll-contain mc-animate-sheet sm:mc-animate-modal"
-      >
         {/* Mobile grab handle */}
         <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
           <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
@@ -723,13 +832,18 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
               )}
             </div>
             {!isLoading && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-[var(--primary)] tabular-nums">
-                  Daily check-in: {answeredBaseCount} of {totalBaseCount} base questions completed
-                  {adaptiveQuestions.length > 0
-                    ? ` (+ ${adaptiveQuestions.length} follow-up)`
-                    : ''}
-                  {hasPendingDraftSaves ? ' · Saving progress…' : ''}
+              <div className="space-y-1.5 pt-0.5">
+                <p className="text-xs font-semibold text-[var(--primary)] tabular-nums inline-flex items-center gap-1.5 flex-wrap">
+                  {answeredBaseCount === totalBaseCount && totalBaseCount > 0 && (
+                    <AnimatedCheckmark size={14} />
+                  )}
+                  <span>
+                    Daily check-in: <NumberOdometer value={answeredBaseCount} /> of {totalBaseCount} base questions completed
+                    {adaptiveQuestions.length > 0
+                      ? ` (+ ${adaptiveQuestions.length} follow-up)`
+                      : ''}
+                    {hasPendingDraftSaves ? ' · Saving progress…' : ''}
+                  </span>
                 </p>
                 <div className="h-1.5 w-full max-w-xs rounded-full bg-[var(--surface-secondary)] overflow-hidden">
                   <div
@@ -880,7 +994,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                 </section>
 
                 {/* Section 3: Additive Adaptive Follow-Ups & Additional Symptoms */}
-                {adaptiveQuestions.length > 0 && (
+                <AnimatedAccordion isOpen={adaptiveQuestions.length > 0}>
                   <section className="space-y-3" aria-label="Follow-up Questions">
                     <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] pb-2">
                       <ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
@@ -899,7 +1013,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                       )}
                     </div>
                   </section>
-                )}
+                </AnimatedAccordion>
 
                 {/* Optional Free-Text / Voice Additional Symptoms */}
                 <section className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
@@ -969,7 +1083,6 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
             </div>
           )}
         </form>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

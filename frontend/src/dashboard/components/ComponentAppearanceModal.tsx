@@ -14,6 +14,7 @@ import {
   type ShadowOption,
   type VisualEmphasisOption,
 } from '../componentAppearance';
+import { AnimatedOverlay, Switch } from '../../components/shared';
 
 export type StudioSurfaceFinishOption = 'default' | 'sage' | 'sand' | 'terracotta' | 'eucalyptus';
 
@@ -102,13 +103,15 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Style ${componentTitle}`}
+    <AnimatedOverlay
+      open={true}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-50"
+      backdropClassName="flex items-center justify-center p-4 backdrop-blur-xs"
+      ariaLabel={`Style ${componentTitle}`}
+      panelClassName="w-full max-w-lg rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto"
     >
-      <div className="w-full max-w-lg rounded-3xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto mc-animate-modal">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Palette className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -210,19 +213,11 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
               Adds a restrained accent ring and Featured indicator.
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={cfg.highlight}
-            onClick={() => setCfg((p) => ({ ...p, highlight: !p.highlight }))}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-              cfg.highlight
-                ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--text-on-accent)]'
-                : 'bg-[var(--card-bg)] border-[var(--card-border)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {cfg.highlight ? 'Enabled' : 'Disabled'}
-          </button>
+          <Switch
+            checked={Boolean(cfg.highlight)}
+            onChange={(checked) => setCfg((p) => ({ ...p, highlight: checked }))}
+            ariaLabel="Highlight component"
+          />
         </div>
 
         {/* Border Width & Style */}
@@ -459,7 +454,6 @@ export const ComponentAppearanceModal: React.FC<ComponentAppearanceModalProps> =
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

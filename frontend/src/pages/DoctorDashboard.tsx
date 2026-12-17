@@ -506,17 +506,16 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
       />
 
       {/* Schedule Meeting Modal */}
-      {isMeetingModalOpen && (
-        <ScheduleMeetingModal
-          patients={patients}
-          defaultPatientId={meetingModalPatientId}
-          onClose={() => setIsMeetingModalOpen(false)}
-          onScheduled={() => {
-            setIsMeetingModalOpen(false);
-            void loadAllData(true);
-          }}
-        />
-      )}
+      <ScheduleMeetingModal
+        open={isMeetingModalOpen}
+        patients={patients}
+        defaultPatientId={meetingModalPatientId}
+        onClose={() => setIsMeetingModalOpen(false)}
+        onScheduled={() => {
+          setIsMeetingModalOpen(false);
+          void loadAllData(true);
+        }}
+      />
 
       {/* Unified 5-Slot Mobile Bottom Navigation + More Drawer */}
       <DoctorBottomNav

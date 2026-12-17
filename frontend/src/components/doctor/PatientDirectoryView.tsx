@@ -13,6 +13,7 @@ import type { PatientOverviewResponse } from '../../types/patientOverview';
 import {
   OpenCanvasHeader,
   AnimatedNumber,
+  AnimatedOverlay,
   MiniSparkline,
   MonogramAvatar,
   SegmentedControl,
@@ -965,22 +966,17 @@ export const PatientDirectoryView: React.FC<PatientDirectoryViewProps> = ({
       )}
 
       {/* Mobile Dossier Sheet */}
-      {mobileSheetOpen && activePatient && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 mc-animate-fade"
-          onClick={() => setMobileSheetOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Patient clinical dossier"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto overscroll-contain bg-[var(--card-bg)] rounded-t-[28px] sm:rounded-[28px] border border-[var(--mc-studio-border)] shadow-warm-xl mc-animate-sheet sm:mc-animate-modal"
-          >
-            {renderDossierContent(activePatient, true)}
-          </div>
-        </div>
-      )}
+      <AnimatedOverlay
+        open={Boolean(mobileSheetOpen && activePatient)}
+        onClose={() => setMobileSheetOpen(false)}
+        variant="modal"
+        zIndexClassName="z-50 lg:hidden"
+        backdropClassName="backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        ariaLabel="Patient clinical dossier"
+        panelClassName="w-full sm:max-w-lg max-h-[88vh] overflow-y-auto overscroll-contain bg-[var(--card-bg)] rounded-t-[28px] sm:rounded-[28px] border border-[var(--mc-studio-border)] shadow-warm-xl"
+      >
+        {activePatient && renderDossierContent(activePatient, true)}
+      </AnimatedOverlay>
     </div>
   );
 };

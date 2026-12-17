@@ -3,6 +3,7 @@ import { ArrowRight, Check, Clock, RotateCcw } from 'lucide-react';
 import type { NextActionItem } from '../../../types/patientOverview';
 import type { InsightStatus } from '../../../utils/insightsStore';
 import { actionIcon } from '../PatientNextActionsCard';
+import { SegmentedControl } from '../../shared';
 
 export interface StepInsightEntry {
   id: string;
@@ -46,27 +47,16 @@ export const NextStepsSection: React.FC<NextStepsSectionProps> = ({
         <h2 className="font-serif text-[22px] sm:text-2xl font-semibold text-[var(--text-primary)]">
           Suggested next steps
         </h2>
-        <div
-          className="inline-flex bg-[var(--card-bg)] p-1 rounded-xl border border-[var(--card-border)]"
-          role="group"
-          aria-label="Filter next steps"
-        >
-          {(['active', 'earlier'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onFilterChange(tab)}
-              aria-pressed={filter === tab}
-              className={`min-h-[36px] px-3.5 rounded-lg text-sm font-semibold capitalize ${
-                filter === tab
-                  ? 'bg-[var(--primary)] text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl<'active' | 'earlier'>
+          ariaLabel="Filter next steps"
+          size="sm"
+          value={filter}
+          onChange={onFilterChange}
+          options={[
+            { value: 'active', label: 'Active' },
+            { value: 'earlier', label: 'Earlier' },
+          ]}
+        />
       </div>
 
       {visible.length === 0 ? (

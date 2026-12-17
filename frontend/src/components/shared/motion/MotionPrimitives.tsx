@@ -495,3 +495,100 @@ export const StaggerItem: React.FC<{
     </motion.div>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* Animated Overlay (Unified Smooth Modal / Drawer / Fullscreen Backdrop)     */
+/* -------------------------------------------------------------------------- */
+
+export const AnimatedOverlay: React.FC<{
+  open: boolean;
+  onClose?: () => void;
+  variant?: 'modal' | 'drawer' | 'fullscreen';
+  zIndexClassName?: string;
+  backdropClassName?: string;
+  backdropStyle?: React.CSSProperties;
+  panelClassName?: string;
+  panelStyle?: React.CSSProperties;
+  role?: string;
+  ariaModal?: boolean;
+  ariaLabelledBy?: string;
+  ariaLabel?: string;
+  closeOnBackdrop?: boolean;
+  children: React.ReactNode;
+}> = ({
+  open,
+  onClose,
+  variant = 'modal',
+  zIndexClassName = 'z-[70]',
+  backdropClassName = 'flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-[2px]',
+  backdropStyle,
+  panelClassName = '',
+  panelStyle,
+  role = 'dialog',
+  ariaModal = true,
+  ariaLabelledBy,
+  ariaLabel,
+  closeOnBackdrop = true,
+  children,
+}) => {
+  const reduced = useMotionReduced();
+
+  const panelInitial = reduced
+    ? { opacity: 0 }
+    : variant === 'drawer'
+    ? { opacity: 0, x: 36 }
+    : variant === 'fullscreen'
+    ? { opacity: 0, scale: 0.985 }
+    : { opacity: 0, y: 16, scale: 0.965 };
+
+  const panelAnimate = reduced
+    ? { opacity: 1 }
+    : variant === 'drawer'
+    ? { opacity: 1, x: 0 }
+    : variant === 'fullscreen'
+    ? { opacity: 1, scale: 1 }
+    : { opacity: 1, y: 0, scale: 1 };
+
+  const panelExit = reduced
+    ? { opacity: 0 }
+    : variant === 'drawer'
+    ? { opacity: 0, x: 28 }
+    : variant === 'fullscreen'
+    ? { opacity: 0, scale: 0.99 }
+    : { opacity: 0, y: 10, scale: 0.97 };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0.01 : 0.16 }}
+          className={`fixed inset-0 ${zIndexClassName} ${backdropClassName}`}
+          style={backdropStyle ?? { backgroundColor: 'var(--scrim-backdrop)' }}
+          onClick={(e) => {
+            if (closeOnBackdrop && onClose && e.target === e.currentTarget) {
+              onClose();
+            }
+          }}
+        >
+          <motion.div
+            role={role}
+            aria-modal={ariaModal}
+            aria-labelledby={ariaLabelledBy}
+            aria-label={ariaLabel}
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelExit}
+            transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+            style={panelStyle}
+            className={panelClassName}
+          >
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};

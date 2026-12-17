@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import {
   Video,
   VideoOff,
@@ -31,10 +32,14 @@ import {
   MiniSparkline,
   MonogramAvatar,
   HatchedProgressBar,
+  AnimatedOverlay,
+  TOGGLE_SPRING,
+  useMotionReduced,
   useToast,
 } from '../shared';
 
 export interface TelehealthConsultationRoomProps {
+  open?: boolean;
   patient: any;
   onClose: () => void;
   onSaveNote?: (note: string) => void;
@@ -239,6 +244,7 @@ const extractVerifiedAnalytes = (reports: any[]): RealAnalyteItem[] => {
 };
 
 export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProps> = ({
+  open = true,
   patient,
   onClose,
   onSaveNote,
@@ -250,6 +256,7 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
   onNoteSaved,
 }) => {
   const toast = useToast();
+  const reducedMotion = useMotionReduced();
   const [prefs] = useDoctorPreferences();
   const patientId: string = patient?.patient_id || patient?.id || '';
   const patientName: string = patient?.full_name || 'Patient';
@@ -312,6 +319,7 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
 
   // Body scroll lock, Escape handler, and guaranteed media cleanup on unmount
   useEffect(() => {
+    if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -327,15 +335,19 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
       document.body.style.overflow = prevOverflow;
       stopAllMediaTracks();
     };
-  }, [handleCloseSession, stopAllMediaTracks]);
+  }, [open, handleCloseSession, stopAllMediaTracks]);
 
   // Live ticking session timer (1s cadence)
   useEffect(() => {
+    if (!open) {
+      setElapsedSeconds(0);
+      return;
+    }
     const timer = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [open]);
 
   // Attach active MediaStream to <video> whenever stream or camera visibility updates
   useEffect(() => {
@@ -584,11 +596,15 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Clinical telehealth studio with ${patientName}`}
-      className="fixed inset-0 z-[60] bg-[#0B1513] text-[#F2F6F4] flex flex-col p-3 sm:p-5 gap-3.5 overflow-hidden font-sans"
+    <AnimatedOverlay
+      open={open}
+      onClose={handleCloseSession}
+      variant="fullscreen"
+      zIndexClassName="z-[60]"
+      backdropClassName="bg-[#0B1513]/85 backdrop-blur-sm"
+      panelClassName="w-full h-full bg-[#0B1513] text-[#F2F6F4] flex flex-col p-3 sm:p-5 gap-3.5 overflow-hidden font-sans"
+      ariaLabel={`Clinical telehealth studio with ${patientName}`}
+      closeOnBackdrop={false}
     >
       {/* Top Frosted Botanical Studio Bar (Single live ticking timer; End Visit lives in bottom control dock) */}
       <header className="flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 rounded-full bg-white/[0.06] border border-white/10 backdrop-blur-xl shrink-0">
@@ -841,34 +857,40 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
               aria-label="Telehealth clinical tools"
               className="grid grid-cols-2 gap-1 p-1 rounded-full bg-white/[0.06] border border-white/10"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeHudTab === 'chart'}
-                onClick={() => setActiveHudTab('chart')}
-                className={`h-8 rounded-full text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  activeHudTab === 'chart'
-                    ? 'bg-[#247A68] text-white font-semibold shadow-sm'
-                    : 'text-[#A6BCB5] hover:text-[#F2F6F4] font-medium'
-                }`}
-              >
-                <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Patient Chart</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeHudTab === 'soap'}
-                onClick={() => setActiveHudTab('soap')}
-                className={`h-8 rounded-full text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                  activeHudTab === 'soap'
-                    ? 'bg-[#247A68] text-white font-semibold shadow-sm'
-                    : 'text-[#A6BCB5] hover:text-[#F2F6F4] font-medium'
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>SOAP Note</span>
-              </button>
+              {(
+                [
+                  { id: 'chart', label: 'Patient Chart', icon: ClipboardList },
+                  { id: 'soap', label: 'SOAP Note', icon: FileText },
+                ] as const
+              ).map((tab) => {
+                const active = activeHudTab === tab.id;
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveHudTab(tab.id)}
+                    className={`relative h-8 rounded-full text-[12.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      active
+                        ? 'text-white font-semibold'
+                        : 'text-[#A6BCB5] hover:text-[#F2F6F4] font-medium'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="telehealth-hud-tab-pill"
+                        transition={reducedMotion ? { duration: 0.01 } : TOGGLE_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[#247A68] shadow-sm"
+                      />
+                    )}
+                    <Icon className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1177,6 +1199,6 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
           </div>
         </aside>
       </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

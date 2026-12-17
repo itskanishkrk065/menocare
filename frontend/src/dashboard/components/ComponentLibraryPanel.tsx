@@ -7,6 +7,7 @@ import type {
   DashboardRuntimeContext,
 } from '../types';
 import { DASHBOARD_STRINGS } from '../dashboardStrings';
+import { AnimatedOverlay } from '../../components/shared';
 
 interface ComponentLibraryPanelProps {
   isOpen: boolean;
@@ -314,8 +315,6 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
   const [category, setCategory] = useState<string>('all');
   const activeCategories = categories || CATEGORIES;
 
-  if (!isOpen) return null;
-
   const q = search.trim().toLowerCase();
   const visible = entries
     .filter((e) => !e.hideFromLibrary)
@@ -328,13 +327,15 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
     );
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end"
-      role="dialog"
-      aria-modal="true"
-      aria-label={DASHBOARD_STRINGS.editor.libraryTitle}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="drawer"
+      zIndexClassName="z-50"
+      backdropClassName="backdrop-blur-xs flex justify-end"
+      ariaLabel={DASHBOARD_STRINGS.editor.libraryTitle}
+      panelClassName="w-full max-w-md bg-[var(--card-bg)] border-l border-[var(--card-border)] h-full flex flex-col shadow-2xl"
     >
-      <div className="w-full max-w-md bg-[var(--card-bg)] border-l border-[var(--card-border)] h-full flex flex-col shadow-2xl">
         <div className="p-4 border-b border-[var(--card-border)] flex items-center justify-between">
           <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
             {DASHBOARD_STRINGS.editor.libraryTitle}
@@ -436,7 +437,6 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
             );
           })}
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

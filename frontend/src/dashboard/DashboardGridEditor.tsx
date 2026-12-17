@@ -47,6 +47,7 @@ import { ComponentLibraryPanel } from './components/ComponentLibraryPanel';
 import { ComponentSettingsModal } from './components/ComponentSettingsModal';
 import { ComponentAppearanceModal } from './components/ComponentAppearanceModal';
 import { DashboardPresetModal } from './components/DashboardPresetModal';
+import { AnimatedOverlay, SegmentedControl } from '../components/shared';
 import {
   getContextualPresentationNotices,
   isComponentVisibleForRule,
@@ -1203,36 +1204,16 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                   <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <div
-                className="inline-flex rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] p-0.5"
-                role="group"
-                aria-label="Layout placement mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSetLayoutMode('grid')}
-                  aria-pressed={layoutMode === 'grid'}
-                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${layoutMode === 'grid'
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Snap to Grid</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSetLayoutMode('free')}
-                  aria-pressed={layoutMode === 'free'}
-                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${layoutMode === 'free'
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                >
-                  <Move className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Free Move</span>
-                </button>
-              </div>
+              <SegmentedControl<'grid' | 'free'>
+                ariaLabel="Layout placement mode"
+                size="sm"
+                value={layoutMode}
+                onChange={handleSetLayoutMode}
+                options={[
+                  { value: 'grid', label: 'Snap to Grid', icon: <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" /> },
+                  { value: 'free', label: 'Free Move', icon: <Move className="w-3.5 h-3.5" aria-hidden="true" /> },
+                ]}
+              />
               <button
                 type="button"
                 onClick={() => setIsLibraryOpen(true)}
@@ -1783,13 +1764,15 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
         }}
       />
 
-      {confirmResetOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-warm-xl">
+      <AnimatedOverlay
+        open={confirmResetOpen}
+        onClose={() => setConfirmResetOpen(false)}
+        variant="modal"
+        zIndexClassName="z-50"
+        backdropClassName="bg-black/45 backdrop-blur-[2px]"
+        panelClassName="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-warm-xl"
+        ariaLabel="Confirm dashboard reset"
+      >
             <h3 className="font-sans text-[16px] font-semibold text-[var(--text-primary)]">
               {DASHBOARD_STRINGS.editor.restoreDefault}
             </h3>
@@ -1812,9 +1795,7 @@ export const DashboardGridEditor: React.FC<DashboardGridEditorProps> = ({
                 Restore Default
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

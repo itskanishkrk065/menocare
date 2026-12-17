@@ -52,6 +52,7 @@ export {
   CollapsibleListItem,
   PageTransitionContainer,
   AnimatedAccordion,
+  AnimatedOverlay,
   StaggerList,
   StaggerItem,
   TOGGLE_SPRING,

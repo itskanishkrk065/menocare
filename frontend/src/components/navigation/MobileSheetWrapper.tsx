@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { AnimatedOverlay } from '../shared';
 
 interface MobileSheetWrapperProps {
   isOpen: boolean;
@@ -31,21 +32,16 @@ export const MobileSheetWrapper: React.FC<MobileSheetWrapperProps> = ({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-[60] flex items-end md:items-center justify-center p-0 md:p-4">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-charcoal/50 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal / Sheet Container */}
-      <div
-        className={`relative w-full ${maxWidth} bg-cream border-t md:border border-[var(--card-border)] rounded-t-[28px] md:rounded-3xl shadow-warm-lg max-h-[92vh] md:max-h-[88vh] flex flex-col z-10 overflow-hidden transition-all duration-300 ease-out`}
-      >
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-[60]"
+      backdropClassName="flex items-end md:items-center justify-center p-0 md:p-4 backdrop-blur-sm"
+      ariaLabel={title}
+      panelClassName={`relative w-full ${maxWidth} bg-cream border-t md:border border-[var(--card-border)] rounded-t-[28px] md:rounded-3xl shadow-warm-lg max-h-[92vh] md:max-h-[88vh] flex flex-col overflow-hidden`}
+    >
         {/* Mobile Swipe / Grab Handle */}
         <div className="md:hidden w-full pt-3 pb-1 flex justify-center">
           <div className="w-12 h-1.5 rounded-full bg-[var(--card-border)]" />
@@ -75,7 +71,6 @@ export const MobileSheetWrapper: React.FC<MobileSheetWrapperProps> = ({
         <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 space-y-4">
           {children}
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };
