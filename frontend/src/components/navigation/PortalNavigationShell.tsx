@@ -85,9 +85,17 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
   const [isDarkTheme, setIsDarkTheme] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
   );
+  const [isScrolled, setIsScrolled] = useState(false);
   const navPillId = useId();
   const railPillId = useId();
   const reduced = useMotionReduced();
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     const syncTheme = () => {
@@ -106,7 +114,9 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
     <div className="w-full min-h-screen mc-canvas-bg">
       {/* Compact Mobile Header (<lg only) */}
       <header
-        className="lg:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between border-b border-[var(--border-hairline)] backdrop-blur-md"
+        className={`lg:hidden sticky top-0 z-40 h-14 px-4 flex items-center justify-between border-b backdrop-blur-md transition-[border-color,box-shadow] duration-200 ${
+          isScrolled ? 'border-[var(--border-hairline)] shadow-warm-xs' : 'border-transparent'
+        }`}
         style={{ backgroundColor: 'color-mix(in srgb, var(--page-bg) 88%, transparent)' }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
@@ -143,7 +153,11 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
       {/* Horizontal Floating Navigation Bar (lg+, only when user opts into horizontal mode) */}
       {navLayout === 'horizontal' && (
         <div
-          className="hidden lg:block sticky top-0 z-30 backdrop-blur-md border-b border-[var(--mc-studio-border)]"
+          className={`hidden lg:block sticky top-0 z-30 backdrop-blur-md border-b transition-[border-color,box-shadow] duration-200 ${
+            isScrolled
+              ? 'border-[var(--mc-studio-border)] shadow-warm-xs'
+              : 'border-transparent'
+          }`}
           style={{ backgroundColor: 'color-mix(in srgb, var(--page-bg) 86%, transparent)' }}
         >
           <div className="max-w-[1520px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-4">

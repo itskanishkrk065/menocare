@@ -53,6 +53,7 @@ export {
   PageTransitionContainer,
   AnimatedAccordion,
   AnimatedOverlay,
+  ActionButton,
   StaggerList,
   StaggerItem,
   TOGGLE_SPRING,

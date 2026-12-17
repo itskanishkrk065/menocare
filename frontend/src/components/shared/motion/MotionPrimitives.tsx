@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
 
 export function useMotionReduced(): boolean {
   const osReduced = useReducedMotion();
@@ -600,5 +601,85 @@ export const AnimatedOverlay: React.FC<{
         </motion.div>
       )}
     </AnimatePresence>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Action Button (Morphing Idle -> Loading -> Success Micro-Interaction)      */
+/* -------------------------------------------------------------------------- */
+
+export const ActionButton: React.FC<{
+  status?: 'idle' | 'loading' | 'success';
+  idleLabel: string;
+  loadingLabel?: string;
+  successLabel?: string;
+  icon?: React.ReactNode;
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  type?: 'button' | 'submit' | 'reset';
+  disabled?: boolean;
+  className?: string;
+}> = ({
+  status = 'idle',
+  idleLabel,
+  loadingLabel = 'Saving…',
+  successLabel = 'Saved',
+  icon,
+  onClick,
+  type = 'button',
+  disabled = false,
+  className = '',
+}) => {
+  const reduced = useMotionReduced();
+  const isBusy = status === 'loading';
+  return (
+    <motion.button
+      type={type}
+      disabled={disabled || isBusy}
+      onClick={onClick}
+      whileTap={disabled || isBusy || reduced ? undefined : { scale: 0.97 }}
+      layout={!reduced}
+      transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+      className={`mc-press inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer ${className}`}
+    >
+      <AnimatePresence mode="popLayout" initial={false}>
+        {status === 'loading' ? (
+          <motion.span
+            key="loading"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: reduced ? 0.01 : 0.15 }}
+            className="inline-flex items-center gap-1.5"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            <span>{loadingLabel}</span>
+          </motion.span>
+        ) : status === 'success' ? (
+          <motion.span
+            key="success"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+            transition={{ duration: reduced ? 0.01 : 0.16 }}
+            className="inline-flex items-center gap-1.5"
+          >
+            <AnimatedCheckmark size={14} />
+            <span>{successLabel}</span>
+          </motion.span>
+        ) : (
+          <motion.span
+            key="idle"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: reduced ? 0.01 : 0.15 }}
+            className="inline-flex items-center gap-1.5"
+          >
+            {icon}
+            <span>{idleLabel}</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </motion.button>
   );
 };
