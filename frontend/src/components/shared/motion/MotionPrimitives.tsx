@@ -743,3 +743,102 @@ export const DirectionalStepContainer: React.FC<{
     </AnimatePresence>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* Botanical Goal Celebration (Duolingo x Apple Health Organic Completion)    */
+/* -------------------------------------------------------------------------- */
+
+const CELEBRATION_PETALS = [
+  { x: -34, y: -26, delay: 0.08, size: 6, tone: 'var(--primary)' },
+  { x: 36, y: -22, delay: 0.14, size: 5, tone: 'var(--accent-secondary)' },
+  { x: -42, y: 12, delay: 0.18, size: 5, tone: 'var(--accent-border)' },
+  { x: 40, y: 14, delay: 0.12, size: 6, tone: 'var(--primary)' },
+  { x: -16, y: -42, delay: 0.22, size: 4, tone: 'var(--accent-secondary)' },
+  { x: 18, y: -38, delay: 0.16, size: 5, tone: 'var(--sage-text)' },
+];
+
+export const BotanicalGoalCelebration: React.FC<{
+  title: string;
+  subtitle?: string;
+  size?: 'compact' | 'hero';
+  className?: string;
+}> = ({ title, subtitle, size = 'hero', className = '' }) => {
+  const reduced = useMotionReduced();
+  const isHero = size === 'hero';
+  const badgeDim = isHero ? 'w-16 h-16' : 'w-11 h-11';
+  const checkSize = isHero ? 28 : 20;
+
+  return (
+    <div
+      className={`relative flex flex-col items-center justify-center text-center ${
+        isHero ? 'py-14 px-6 gap-4' : 'py-8 px-4 gap-2.5'
+      } ${className}`}
+    >
+      {/* Breathing botanical aura + floating petal particles */}
+      <div className="relative flex items-center justify-center">
+        {!reduced && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ scale: 0.65, opacity: 0 }}
+            animate={{ scale: [0.92, 1.18, 1], opacity: [0.45, 0.22, 0.32] }}
+            transition={{ duration: 1.8, ease: 'easeOut' }}
+            className={`absolute rounded-full bg-[var(--accent-soft)] blur-md ${
+              isHero ? 'w-28 h-28' : 'w-18 h-18'
+            }`}
+          />
+        )}
+
+        {!reduced &&
+          CELEBRATION_PETALS.map((p, idx) => (
+            <motion.span
+              key={idx}
+              aria-hidden="true"
+              initial={{ opacity: 0, x: 0, y: 0, scale: 0.4 }}
+              animate={{
+                opacity: [0, 0.9, 0],
+                x: p.x * (isHero ? 1 : 0.7),
+                y: p.y * (isHero ? 1 : 0.7) - (isHero ? 14 : 8),
+                scale: [0.5, 1.15, 0.8],
+              }}
+              transition={{ duration: 1.15, delay: p.delay, ease: [0.22, 1, 0.36, 1] }}
+              style={{
+                width: p.size,
+                height: p.size,
+                backgroundColor: p.tone,
+              }}
+              className="absolute rounded-full pointer-events-none"
+            />
+          ))}
+
+        <motion.div
+          initial={reduced ? false : { scale: 0.65, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+          className={`relative z-10 ${badgeDim} rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] flex items-center justify-center shadow-warm-md`}
+        >
+          <AnimatedCheckmark size={checkSize} />
+        </motion.div>
+      </div>
+
+      <motion.div
+        initial={reduced ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduced ? { duration: 0.01 } : { delay: 0.12, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="space-y-1 max-w-sm"
+      >
+        <h3
+          className={`font-sans font-semibold text-[var(--text-primary)] ${
+            isHero ? 'text-[18px]' : 'text-[14px]'
+          }`}
+        >
+          {title}
+        </h3>
+        {subtitle && (
+          <p className={`text-[var(--text-secondary)] leading-relaxed ${isHero ? 'text-[13px]' : 'text-[12px]'}`}>
+            {subtitle}
+          </p>
+        )}
+      </motion.div>
+    </div>
+  );
+};

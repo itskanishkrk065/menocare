@@ -51,6 +51,7 @@ import {
   AnimatedAccordion,
   AnimatedCheckmark,
   AnimatedNumber,
+  BotanicalGoalCelebration,
   HatchedProgressBar,
   RadialArcGauge,
   MiniSparkline,
@@ -1871,10 +1872,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     </div>
 
                     {sortedAlerts.length === 0 ? (
-                      <div className="px-6 py-8 flex items-center gap-2.5 text-[13px] text-[var(--text-secondary)]">
-                        <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-                        <span>No unreviewed priority flags for this patient.</span>
-                      </div>
+                      <BotanicalGoalCelebration
+                        size="compact"
+                        title="All caught up"
+                        subtitle="No unreviewed priority flags for this patient."
+                      />
                     ) : (
                       <div className="divide-y divide-[var(--border-hairline)]">
                         {sortedAlerts.map((al: any) => {

@@ -25,6 +25,7 @@ import {
 import { OVERVIEW_COLORS } from '../theme/overviewTokens';
 import {
   AnimatedNumber,
+  BotanicalGoalCelebration,
   NumberOdometer,
   AvatarFanOut,
   HatchedProgressBar,
@@ -2491,9 +2492,16 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
         </div>
 
         {list.length === 0 ? (
-          <div className="flex-1 min-h-[150px] flex items-center justify-center text-center text-[13px] text-[var(--text-muted)]">
-            No clinical observations in this filter.
-          </div>
+          <BotanicalGoalCelebration
+            size="compact"
+            title={queueTab === 'reviewed' ? 'No reviewed observations yet' : 'All caught up'}
+            subtitle={
+              queueTab === 'reviewed'
+                ? 'Observations you acknowledge will appear here.'
+                : 'No unreviewed clinical observations in this filter.'
+            }
+            className="flex-1 min-h-[150px]"
+          />
         ) : (
           <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-hairline)] -mx-2 px-2">
             {list.slice(0, 6).map((al) => {

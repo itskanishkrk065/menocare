@@ -18,6 +18,7 @@ import {
   AnimatedAccordion,
   AnimatedCheckmark,
   AnimatedOverlay,
+  BotanicalGoalCelebration,
   NumberOdometer,
   TOGGLE_SPRING,
   useMotionReduced,
@@ -123,6 +124,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
   const [hasPendingDraftSaves, setHasPendingDraftSaves] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<string | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState<string>('');
@@ -416,7 +418,11 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
         notesRef.current.trim() || undefined
       );
       onSuccess(res?.new_alerts_triggered || []);
-      onClose();
+      setShowCelebration(true);
+      window.setTimeout(() => {
+        setShowCelebration(false);
+        onClose();
+      }, reduced ? 120 : 1250);
     } catch (err: any) {
       setError(err?.message || 'Failed to complete daily check-in.');
     } finally {
@@ -885,7 +891,13 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
             ref={bodyRef}
             className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5 sm:space-y-6"
           >
-            {isLoading ? (
+            {showCelebration ? (
+              <BotanicalGoalCelebration
+                size="hero"
+                title={isCompletedSession ? 'Check-in updated' : 'Check-in saved'}
+                subtitle="Your symptom trajectory and clinical summary have been updated."
+              />
+            ) : isLoading ? (
               <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
                 <Loader2 className="w-6 h-6 animate-spin text-[var(--primary)]" aria-hidden="true" />
                 <span>Loading your 13-question daily assignment…</span>

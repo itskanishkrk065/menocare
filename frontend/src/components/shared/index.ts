@@ -55,6 +55,7 @@ export {
   AnimatedOverlay,
   ActionButton,
   DirectionalStepContainer,
+  BotanicalGoalCelebration,
   StaggerList,
   StaggerItem,
   TOGGLE_SPRING,
