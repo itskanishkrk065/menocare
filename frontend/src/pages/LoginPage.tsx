@@ -19,7 +19,7 @@ import type { ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface LoginPageProps {
   onLoginSuccess: (user: any, origin?: ThemeTransitionOrigin) => void;
-  onBackToHome?: () => void;
+  onBackToHome?: (origin?: ThemeTransitionOrigin) => void;
   initialMode?: 'login' | 'register';
   initialRole?: 'patient' | 'doctor';
 }
@@ -238,7 +238,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {onBackToHome && (
             <button
               type="button"
-              onClick={onBackToHome}
+              onClick={(e) => onBackToHome(e)}
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] border border-[var(--card-border)] text-[12.5px] font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />

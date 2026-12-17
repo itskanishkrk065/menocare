@@ -55,6 +55,12 @@ export function App() {
       setView('landing');
     }
     checkAuth();
+    // Quietly preload portal chunks on idle while on Landing/Login so Login -> Dashboard is instant
+    const timer = window.setTimeout(() => {
+      void loadPatientDashboard().catch(() => {});
+      void loadDoctorDashboard().catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -134,15 +140,19 @@ export function App() {
     if (view === 'landing') {
       return (
         <LandingPage
-          onGetStarted={() => {
-            setInitialRole('patient');
-            setView('login');
-            window.location.hash = '#login';
+          onGetStarted={(origin?: ThemeTransitionOrigin) => {
+            runCircularRevealTransition(() => {
+              setInitialRole('patient');
+              setView('login');
+              window.location.hash = '#login';
+            }, origin);
           }}
-          onSignIn={(role) => {
-            setInitialRole(role || 'patient');
-            setView('login');
-            window.location.hash = '#login';
+          onSignIn={(role, origin?: ThemeTransitionOrigin) => {
+            runCircularRevealTransition(() => {
+              setInitialRole(role || 'patient');
+              setView('login');
+              window.location.hash = '#login';
+            }, origin);
           }}
           onQuickDemoLogin={handleQuickDemoLogin}
         />
@@ -160,9 +170,11 @@ export function App() {
             window.location.hash = '';
           }, origin);
         }}
-        onBackToHome={() => {
-          setView('landing');
-          window.location.hash = '#home';
+        onBackToHome={(origin?: ThemeTransitionOrigin) => {
+          runCircularRevealTransition(() => {
+            setView('landing');
+            window.location.hash = '#home';
+          }, origin);
         }}
         initialMode={view}
         initialRole={initialRole}

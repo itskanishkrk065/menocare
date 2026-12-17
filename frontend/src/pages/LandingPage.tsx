@@ -1,10 +1,11 @@
 import React from 'react';
 import { ArrowRight, Stethoscope } from 'lucide-react';
+import type { ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface LandingPageProps {
-  onGetStarted?: () => void;
-  onSignIn?: (role?: 'patient' | 'doctor') => void;
-  onNavigate?: (view: 'login' | 'register', role?: 'patient' | 'doctor') => void;
+  onGetStarted?: (origin?: ThemeTransitionOrigin) => void;
+  onSignIn?: (role?: 'patient' | 'doctor', origin?: ThemeTransitionOrigin) => void;
+  onNavigate?: (view: 'login' | 'register', role?: 'patient' | 'doctor', origin?: ThemeTransitionOrigin) => void;
   onQuickDemoLogin?: (email: string, role: 'patient' | 'doctor') => void;
 }
 
@@ -13,14 +14,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSignIn,
   onNavigate,
 }) => {
-  const handleStart = (role: 'patient' | 'doctor' = 'patient') => {
+  const handleStart = (
+    role: 'patient' | 'doctor' = 'patient',
+    origin?: ThemeTransitionOrigin
+  ) => {
     if (role === 'doctor' && onSignIn) {
-      onSignIn('doctor');
+      onSignIn('doctor', origin);
       return;
     }
-    if (onGetStarted) onGetStarted();
-    else if (onSignIn) onSignIn(role);
-    else if (onNavigate) onNavigate('login', role);
+    if (onGetStarted) onGetStarted(origin);
+    else if (onSignIn) onSignIn(role, origin);
+    else if (onNavigate) onNavigate('login', role, origin);
   };
 
   return (
@@ -50,14 +54,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => handleStart('doctor')}
+              onClick={(e) => handleStart('doctor', e)}
               className="px-4 py-2 rounded-full text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors cursor-pointer"
             >
               Clinician Sign In
             </button>
             <button
               type="button"
-              onClick={() => handleStart('patient')}
+              onClick={(e) => handleStart('patient', e)}
               className="mc-press px-5 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[13px] font-semibold transition-colors shadow-warm-xs cursor-pointer"
             >
               Sign In
@@ -83,7 +87,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
-              onClick={() => handleStart('patient')}
+              onClick={(e) => handleStart('patient', e)}
               className="mc-press h-12 px-7 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] font-semibold text-[14.5px] shadow-warm-md transition-colors inline-flex items-center gap-2 cursor-pointer"
             >
               <span>Enter Patient Portal</span>
@@ -91,7 +95,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => handleStart('doctor')}
+              onClick={(e) => handleStart('doctor', e)}
               className="mc-press h-12 px-6 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-semibold text-[14px] transition-colors inline-flex items-center gap-2 cursor-pointer"
             >
               <Stethoscope className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />

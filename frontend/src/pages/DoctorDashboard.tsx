@@ -27,7 +27,7 @@ import {
 } from '../components/navigation/PortalNavigationShell';
 import { AnimatedOverlay, PageTransitionContainer, useToast } from '../components/shared';
 import { useDoctorPreferences } from '../utils/doctorPreferences';
-import type { ThemeTransitionOrigin } from '../utils/themeManager';
+import { runCircularRevealTransition, type ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface DoctorDashboardProps {
   user: any;
@@ -349,6 +349,24 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
     }
   };
 
+  const openPatientProfile = useCallback(
+    (pid: string, origin?: ThemeTransitionOrigin) => {
+      runCircularRevealTransition(() => {
+        setSelectedPatientId(pid);
+      }, origin);
+    },
+    [setSelectedPatientId]
+  );
+
+  const closePatientProfile = useCallback(
+    (origin?: ThemeTransitionOrigin) => {
+      runCircularRevealTransition(() => {
+        setSelectedPatientId(null);
+      }, origin);
+    },
+    [setSelectedPatientId]
+  );
+
   const openScheduleModal = (patientId?: string) => {
     setMeetingModalPatientId(patientId || null);
     setIsMeetingModalOpen(true);
@@ -413,8 +431,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
             refreshKey={dataVersion}
             onMutated={handleLiveSyncMutation}
             onAlertReviewed={handleLiveSyncMutation}
-            onSelectPatient={(pid) => setSelectedPatientId(pid)}
-            onBack={() => setSelectedPatientId(null)}
+            onSelectPatient={(pid) => openPatientProfile(pid)}
+            onBack={() => closePatientProfile()}
             onScheduleMeeting={(pid) => openScheduleModal(pid)}
           />
         ) : (
@@ -431,7 +449,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
                 isLoading={isLoading}
                 refreshKey={dataVersion}
                 onMutated={handleLiveSyncMutation}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                onSelectPatient={(pid) => openPatientProfile(pid)}
                 onAcknowledgeAlert={handleAcknowledgeAlert}
                 onOpenScheduleModal={(pid) => openScheduleModal(pid)}
                 onNavigateTab={(tab) => setActiveTab(tab as DoctorTabId)}
@@ -451,7 +469,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
                   setDirectoryDrill(null);
                   setActiveTab('overview');
                 }}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                onSelectPatient={(pid) => openPatientProfile(pid)}
                 onOpenScheduleModal={(pid) => openScheduleModal(pid)}
               />
             )}
@@ -462,7 +480,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
                 refreshKey={dataVersion}
                 onStatusChanged={handleLiveSyncMutation}
                 onMutated={handleLiveSyncMutation}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                onSelectPatient={(pid) => openPatientProfile(pid)}
                 onOpenScheduleModal={(pid) => openScheduleModal(pid)}
               />
             )}
@@ -472,7 +490,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
                 patients={patients}
                 patientsLoading={isLoading}
                 onMutated={handleLiveSyncMutation}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                onSelectPatient={(pid) => openPatientProfile(pid)}
               />
             )}
 
@@ -483,7 +501,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
                 refreshKey={dataVersion}
                 onThreadRead={handleLiveSyncMutation}
                 onMutated={handleLiveSyncMutation}
-                onSelectPatient={(pid) => setSelectedPatientId(pid)}
+                onSelectPatient={(pid) => openPatientProfile(pid)}
               />
             )}
 
