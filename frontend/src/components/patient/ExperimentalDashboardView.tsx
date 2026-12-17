@@ -43,6 +43,7 @@ import {
 } from '../shared';
 import type { StatusTone } from '../shared';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
+import { usePersonalQuirks } from '../../utils/personalQuirks';
 
 interface ExperimentalDashboardViewProps {
   greetingHeadline: string;
@@ -392,14 +393,43 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
     return 'No check-in recorded';
   }, [selectedDayLog, selectedWeekIso, todayIso, hasCompletedCheckInToday]);
 
+  const [quirks, updateQuirks] = usePersonalQuirks();
+  const [editingIntention, setEditingIntention] = useState(false);
+  const [draftIntention, setDraftIntention] = useState('');
+
+  const bannerTintClass =
+    quirks.bannerMood === 'mist'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--accent-wash)] to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'sand'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--peach-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'twilight'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--lavender-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : '';
+
+  const milestoneBadge =
+    overview.period.logged_days >= 30
+      ? '30+ days logged ✨'
+      : overview.period.logged_days >= 14
+      ? '14-day milestone ✨'
+      : overview.period.logged_days >= 7
+      ? '7-day milestone ✨'
+      : null;
+
   return (
     <div className="space-y-4 sm:space-y-7">
       {/* Open-Canvas Hero Header */}
+      <div className={bannerTintClass}>
       <OpenCanvasHeader
         className="gap-3 md:gap-4"
         title={
           <span className="inline-flex items-center gap-2.5">
-            <TextDecode text={greetingHeadline} />
+            <TextDecode
+              text={
+                quirks.customGreetingName
+                  ? greetingHeadline.replace(/,\s*[^.!?]+/, `, ${quirks.customGreetingName}`)
+                  : greetingHeadline
+              }
+            />
             <CelestialGreetingBadge />
           </span>
         }
@@ -428,6 +458,16 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
             <span className="tabular-nums">
               {overview.period.logged_days} of {selectedDays} days
             </span>
+            {milestoneBadge && (
+              <>
+                <span className="text-[var(--border-strong)]" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[11.5px] font-semibold text-[var(--primary)]">
+                  {milestoneBadge}
+                </span>
+              </>
+            )}
           </>
         }
         actions={
@@ -474,12 +514,55 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
           </div>
         }
       />
+      </div>
 
-      {/* Zeigarnik "Today's Care Loop" Micro-Checklist */}
+      {/* Zeigarnik "Today's Care Loop" Micro-Checklist + Inline Intention */}
       <div
         aria-label="Today's Care Loop"
         className="flex flex-wrap items-center gap-2 text-[12px]"
       >
+        {!editingIntention ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDraftIntention(quirks.intentionOrMotto || '');
+              setEditingIntention(true);
+            }}
+            className="mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--accent-wash)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer order-last"
+            title="Personalize your daily intention"
+          >
+            <span>
+              {quirks.intentionOrMotto
+                ? `“${quirks.intentionOrMotto}”`
+                : '+ Set daily intention'}
+            </span>
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateQuirks({ intentionOrMotto: draftIntention.trim() });
+              setEditingIntention(false);
+            }}
+            className="inline-flex items-center gap-1.5 order-last"
+          >
+            <input
+              type="text"
+              value={draftIntention}
+              onChange={(e) => setDraftIntention(e.target.value)}
+              placeholder="e.g., Calm evenings & steady sleep"
+              autoFocus
+              maxLength={60}
+              className="h-7 px-3 rounded-full bg-[var(--card-bg)] border border-[var(--accent-border)] text-[12px] text-[var(--text-primary)] focus:outline-none w-56"
+            />
+            <button
+              type="submit"
+              className="h-7 px-2.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[11px] font-semibold cursor-pointer"
+            >
+              Save
+            </button>
+          </form>
+        )}
         <span className="font-semibold text-[var(--text-muted)] mr-1">Today’s Care Loop:</span>
         <button
           type="button"

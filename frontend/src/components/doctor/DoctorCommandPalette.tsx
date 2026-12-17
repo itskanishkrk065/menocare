@@ -4,13 +4,17 @@ import {
   FlaskConical,
   LayoutDashboard,
   MessageSquare,
+  Moon,
   Search,
   Settings,
+  Sparkles,
   User,
   Users,
   Video,
 } from 'lucide-react';
-import { ModalShell, StatusPill } from '../shared';
+import { ModalShell, StatusPill, useToast } from '../shared';
+import { toggleThemeWithWipe } from '../../utils/themeManager';
+import { playBotanicalDroplet } from '../../utils/soundEffects';
 
 interface DoctorCommandPaletteProps {
   open: boolean;
@@ -31,6 +35,7 @@ export function DoctorCommandPalette({
 }: DoctorCommandPaletteProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (open) {
@@ -48,8 +53,19 @@ export function DoctorCommandPalette({
       { id: 'nav-diagnostics', label: 'Go to Labs & Diagnostics', hint: 'Workspace', icon: FlaskConical, run: () => onNavigateTab('diagnostics') },
       { id: 'nav-messages', label: 'Go to Clinical Messages', hint: 'Workspace', icon: MessageSquare, run: () => onNavigateTab('messages') },
       { id: 'nav-settings', label: 'Go to Settings', hint: 'Workspace', icon: Settings, run: () => onNavigateTab('settings') },
+      { id: 'easter-theme', label: 'Toggle Light / Dark Mode', hint: 'Appearance', icon: Moon, run: () => toggleThemeWithWipe() },
+      {
+        id: 'easter-celebrate',
+        label: 'Celebrate Cohort Progress',
+        hint: 'Easter Egg',
+        icon: Sparkles,
+        run: () => {
+          playBotanicalDroplet('celebrate');
+          toast.success('Cohort appreciation', 'Your attentive care makes every visit count.');
+        },
+      },
     ],
-    [onNavigateTab, onScheduleVisit]
+    [onNavigateTab, onScheduleVisit, toast]
   );
 
   const q = query.trim().toLowerCase();

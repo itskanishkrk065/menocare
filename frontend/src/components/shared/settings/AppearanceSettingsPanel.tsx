@@ -509,6 +509,36 @@ export function AppearanceSettingsPanel({
               />
             }
           />
+
+          <PreferenceRow
+            title="Preferred Greeting Name"
+            description="How MenoCare addresses you in your workspace greeting."
+            control={
+              <input
+                type="text"
+                value={quirks.customGreetingName}
+                onChange={(e) => updateQuirks({ customGreetingName: e.target.value })}
+                placeholder="Optional salutation"
+                maxLength={32}
+                className="h-9 px-3 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none text-[12.5px] text-[var(--text-primary)] w-48"
+              />
+            }
+          />
+
+          <PreferenceRow
+            title="Personal Sign-Off / Reminder Note"
+            description="Optional note or clinical SOAP sign-off saved privately on this device."
+            control={
+              <input
+                type="text"
+                value={quirks.soapSignOff}
+                onChange={(e) => updateQuirks({ soapSignOff: e.target.value })}
+                placeholder="e.g., Dr. Sharma · Midlife Care"
+                maxLength={60}
+                className="h-9 px-3 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] focus:border-[var(--accent-border)] focus:outline-none text-[12.5px] text-[var(--text-primary)] w-56"
+              />
+            }
+          />
         </div>
 
         {footerAction && (

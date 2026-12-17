@@ -26,6 +26,7 @@ import {
   useDoctorPreferences,
   type DoctorSoapTemplate,
 } from '../../utils/doctorPreferences';
+import { readPersonalQuirks } from '../../utils/personalQuirks';
 import {
   BiomarkerRangeBar,
   BotanicalWatermark,
@@ -569,6 +570,10 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
     if (subjective.trim()) parts.push(`S: ${subjective.trim()}`);
     if (assessment.trim()) parts.push(`A: ${assessment.trim()}`);
     if (plan.trim()) parts.push(`P: ${plan.trim()}`);
+    const signOff = readPersonalQuirks().soapSignOff.trim();
+    if (parts.length > 0 && signOff) {
+      parts.push(`— ${signOff}`);
+    }
     return parts.join('\n\n');
   };
 

@@ -17,6 +17,7 @@ import {
   Skeleton,
   useToast,
 } from '../shared';
+import { usePersonalQuirks } from '../../utils/personalQuirks';
 import type { DashboardLayout, DashboardLayoutItem } from '../../dashboard/types';
 import { presetToWidthUnits } from '../../dashboard/resizeConfig';
 import { DashboardGridEditor } from '../../dashboard/DashboardGridEditor';
@@ -500,13 +501,33 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
     setTimeout(() => setCopiedCode(false), 1800);
   };
 
+  const [quirks, updateQuirks] = usePersonalQuirks();
+  const [editingMotto, setEditingMotto] = useState(false);
+  const [draftMotto, setDraftMotto] = useState('');
+
+  const bannerTintClass =
+    quirks.bannerMood === 'mist'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--accent-wash)] to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'sand'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--peach-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'twilight'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--lavender-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : '';
+
+  const pendingUrgentCount = alerts.filter(
+    (a) =>
+      !a.is_acknowledged_by_doctor &&
+      ['emergency', 'urgent', 'high'].includes(String(a.severity_level || '').toLowerCase())
+  ).length;
+
   return (
     <div className="space-y-6 pb-8">
       {/* Open-Canvas Studio Header */}
+      <div className={bannerTintClass}>
       <OpenCanvasHeader
         title={
           <span className="inline-flex items-center gap-2.5">
-            <span>{greeting}, {displayDoctor}</span>
+            <span>{greeting}, {quirks.customGreetingName || displayDoctor}</span>
             <CelestialGreetingBadge />
           </span>
         }
@@ -515,6 +536,54 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
             <span className="font-medium text-[var(--text-secondary)]">
               {clinicName || 'MenoCare Clinical Practice'}
             </span>
+            {patients.length > 0 && pendingUrgentCount === 0 && (
+              <>
+                <span className="hidden sm:inline text-[var(--text-muted)]" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[11.5px] font-semibold text-[var(--primary)]">
+                  Queue cleared ✨
+                </span>
+              </>
+            )}
+            {!editingMotto ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftMotto(quirks.intentionOrMotto || '');
+                  setEditingMotto(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--accent-wash)] border border-[var(--border-hairline)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                title="Set practice motto or daily clinical focus"
+              >
+                <span>{quirks.intentionOrMotto ? `“${quirks.intentionOrMotto}”` : '+ Practice motto'}</span>
+              </button>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateQuirks({ intentionOrMotto: draftMotto.trim() });
+                  setEditingMotto(false);
+                }}
+                className="inline-flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={draftMotto}
+                  onChange={(e) => setDraftMotto(e.target.value)}
+                  placeholder="e.g., Unrushed, evidence-first care"
+                  autoFocus
+                  maxLength={60}
+                  className="h-7 px-3 rounded-full bg-[var(--card-bg)] border border-[var(--accent-border)] text-[11.5px] text-[var(--text-primary)] focus:outline-none w-52"
+                />
+                <button
+                  type="submit"
+                  className="h-7 px-2.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[11px] font-semibold cursor-pointer"
+                >
+                  Save
+                </button>
+              </form>
+            )}
             {practiceCode && (
               <>
                 <span className="hidden sm:inline text-[var(--text-muted)]" aria-hidden="true">
@@ -573,6 +642,7 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
           </div>
         }
       />
+      </div>
 
       {/* Shared Patient-Parity Widget Engine (Drag, Snap, Free Move, 8-Handle Resize, Library, Undo/Redo, Persist) */}
       {(widgetsLoading && !widgetsData) || layoutLoading ? (
