@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
-import { toggleThemeWithWipe } from '../../utils/themeManager';
+import { toggleThemeWithWipe, type ThemeTransitionOrigin } from '../../utils/themeManager';
 import { MonogramAvatar, TOGGLE_SPRING, useMotionReduced } from '../shared';
 
 export type PortalNavLayout = 'vertical' | 'horizontal';
@@ -41,7 +41,7 @@ interface PortalNavigationShellProps {
   primaryAction?: PortalNavAction;
   secondaryAction?: PortalNavAction;
   user?: { full_name?: string; role?: string; email?: string };
-  onLogout?: () => void;
+  onLogout?: (origin?: ThemeTransitionOrigin) => void;
   showQuickJump?: boolean;
   hideGlobalPrimaryAction?: boolean;
   contentClassName?: string;
@@ -105,9 +105,9 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
     return () => window.removeEventListener('menocare:theme-changed', syncTheme);
   }, []);
 
-  const handleSignOut = () => {
+  const handleSignOut = (e?: React.MouseEvent<HTMLButtonElement>) => {
     clearAuthToken();
-    onLogout?.();
+    onLogout?.(e);
   };
 
   return (
@@ -140,7 +140,7 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
           {onLogout && (
             <button
               type="button"
-              onClick={handleSignOut}
+              onClick={(e) => handleSignOut(e)}
               aria-label="Sign out"
               className="w-10 h-10 min-h-[40px] min-w-[40px] shrink-0 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-error)] hover:bg-[var(--card-bg)] transition-colors cursor-pointer"
             >
@@ -273,7 +273,7 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                   {onLogout && (
                     <button
                       type="button"
-                      onClick={handleSignOut}
+                      onClick={(e) => handleSignOut(e)}
                       title="Sign out"
                       aria-label="Sign out"
                       className="w-9 h-9 rounded-full bg-[var(--card-bg)] border border-[var(--mc-studio-border)] text-[var(--text-secondary)] hover:text-[var(--status-error)] flex items-center justify-center transition-colors cursor-pointer"
@@ -463,7 +463,7 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
               {onLogout && (
                 <button
                   type="button"
-                  onClick={handleSignOut}
+                  onClick={(e) => handleSignOut(e)}
                   aria-label="Sign out"
                   title={isCompact ? 'Sign out' : undefined}
                   className={`flex items-center text-[var(--text-muted)] hover:text-[var(--status-error)] hover:bg-[var(--blush-fill)] transition-colors cursor-pointer ${

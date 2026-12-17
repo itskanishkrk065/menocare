@@ -87,7 +87,7 @@ import {
 import { DashboardGridEditor } from '../dashboard/DashboardGridEditor';
 import { getDefaultLayoutClient } from '../dashboard/DashboardComponentRegistry';
 import type { DashboardLayout, DashboardRuntimeContext } from '../dashboard/types';
-import { applyVisualPreferences } from '../utils/themeManager';
+import { applyVisualPreferences, type ThemeTransitionOrigin } from '../utils/themeManager';
 import {
   getContextualGreeting,
   getSecondaryGreeting,
@@ -119,7 +119,7 @@ import { translateStage } from '../utils/terminology';
 
 interface PatientDashboardProps {
   user: any;
-  onLogout?: () => void;
+  onLogout?: (origin?: ThemeTransitionOrigin) => void;
 }
 
 const PLACEHOLDER_NAMES = new Set([
@@ -1753,9 +1753,13 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ user, onLogo
         onOpenScience={() => setIsScienceOpen(true)}
         onOpenChat={() => setIsChatOpen(true)}
         onOpenTelehealth={() => setIsTelehealthOpen(true)}
-        onLogout={() => {
+        onLogout={(origin) => {
           clearAuthToken();
-          window.location.reload();
+          if (onLogout) {
+            onLogout(origin);
+          } else {
+            window.location.reload();
+          }
         }}
       />
     </div>

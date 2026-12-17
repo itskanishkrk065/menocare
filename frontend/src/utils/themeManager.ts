@@ -241,8 +241,9 @@ export function applyVisualPreferencesWithWipe(
 }
 
 /**
- * Runs a DOM state swap inside a circular View Transition expanding radially from
- * the triggering button's coordinates (used for Sign In -> Dashboard portal entry).
+ * Runs a DOM state swap inside a smooth radial colour-wash expansion in the active
+ * `var(--primary)` colour from the triggering button's coordinates, then dissolves
+ * cleanly to reveal the destination view (used for Sign In -> Dashboard & Logout -> Login).
  */
 export function runCircularRevealTransition(
   callback: () => void,
@@ -259,16 +260,8 @@ export function runCircularRevealTransition(
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isReducedMotion =
     root.getAttribute('data-motion') === 'reduced' || osReduced;
-  const startViewTransition = (
-    document as Document & {
-      startViewTransition?: (cb: () => void) => {
-        ready: Promise<void>;
-        finished: Promise<void>;
-      };
-    }
-  ).startViewTransition;
 
-  if (isReducedMotion || typeof startViewTransition !== 'function') {
+  if (isReducedMotion) {
     callback();
     return;
   }
@@ -279,41 +272,49 @@ export function runCircularRevealTransition(
     Math.max(y, window.innerHeight - y)
   );
 
-  root.setAttribute('data-theme-wiping', 'true');
-  try {
-    const transition = startViewTransition.call(document, () => {
+  const veil = document.createElement('div');
+  veil.setAttribute('aria-hidden', 'true');
+  veil.style.position = 'fixed';
+  veil.style.inset = '0';
+  veil.style.zIndex = '99999';
+  veil.style.pointerEvents = 'none';
+  veil.style.background = 'var(--primary)';
+  veil.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+  document.body.appendChild(veil);
+
+  const expandAnim = veil.animate(
+    [
+      { clipPath: `circle(0px at ${x}px ${y}px)` },
+      { clipPath: `circle(${endRadius}px at ${x}px ${y}px)` },
+    ],
+    {
+      duration: 380,
+      easing: 'cubic-bezier(0.35, 0, 0.25, 1)',
+      fill: 'forwards',
+    }
+  );
+
+  expandAnim.onfinish = () => {
+    try {
       flushSync(() => {
         callback();
       });
-    });
+    } catch {
+      callback();
+    }
 
-    transition.ready
-      .then(() => {
-        document.documentElement.animate(
-          {
-            clipPath: [
-              `circle(0px at ${x}px ${y}px)`,
-              `circle(${endRadius}px at ${x}px ${y}px)`,
-            ],
-          },
-          {
-            duration: 520,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            pseudoElement: '::view-transition-new(root)',
-          }
-        );
-      })
-      .catch(() => {});
-
-    transition.finished
-      .catch(() => {})
-      .finally(() => {
-        root.removeAttribute('data-theme-wiping');
-      });
-  } catch {
-    root.removeAttribute('data-theme-wiping');
-    callback();
-  }
+    const fadeAnim = veil.animate(
+      [{ opacity: 1 }, { opacity: 0 }],
+      {
+        duration: 340,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards',
+      }
+    );
+    fadeAnim.onfinish = () => {
+      veil.remove();
+    };
+  };
 }
 
 export function initThemeFromCache(): void {

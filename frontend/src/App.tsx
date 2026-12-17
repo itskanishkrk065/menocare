@@ -165,11 +165,13 @@ export function App() {
     );
   }
 
-  const handleLogout = () => {
-    clearAuthToken();
-    setCurrentUser(null);
-    setView('login');
-    window.location.hash = '';
+  const handleLogout = (origin?: ThemeTransitionOrigin) => {
+    runCircularRevealTransition(() => {
+      clearAuthToken();
+      setCurrentUser(null);
+      setView('login');
+      window.location.hash = '';
+    }, origin);
   };
 
   return (

@@ -15,7 +15,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { clearAuthToken } from '../../api/client';
-import { toggleThemeWithWipe } from '../../utils/themeManager';
+import { toggleThemeWithWipe, type ThemeTransitionOrigin } from '../../utils/themeManager';
 import { SlideDrawer } from '../shared';
 
 interface MobileMoreDrawerProps {
@@ -26,7 +26,7 @@ interface MobileMoreDrawerProps {
   onOpenScience: () => void;
   onOpenChat: () => void;
   onOpenTelehealth: () => void;
-  onLogout: () => void;
+  onLogout: (origin?: ThemeTransitionOrigin) => void;
 }
 
 export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
@@ -72,9 +72,9 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
               clearAuthToken();
-              onLogout();
+              onLogout(e);
             }}
             className="w-full flex items-center justify-center gap-2 p-2.5 rounded-full border border-[var(--urgent-border)] bg-[var(--blush-fill)] text-[var(--blush-text)] text-[13px] font-semibold min-h-[44px] transition-colors"
           >

@@ -27,10 +27,11 @@ import {
 } from '../components/navigation/PortalNavigationShell';
 import { AnimatedOverlay, PageTransitionContainer, useToast } from '../components/shared';
 import { useDoctorPreferences } from '../utils/doctorPreferences';
+import type { ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface DoctorDashboardProps {
   user: any;
-  onLogout?: () => void;
+  onLogout?: (origin?: ThemeTransitionOrigin) => void;
 }
 
 type DoctorTabId = 'overview' | 'patients' | 'consultations' | 'diagnostics' | 'messages' | 'settings';
