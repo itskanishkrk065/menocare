@@ -25,7 +25,7 @@ import {
   type PortalNavLayout,
   type PortalSidebarMode,
 } from '../components/navigation/PortalNavigationShell';
-import { PageTransitionContainer, useToast } from '../components/shared';
+import { AnimatedOverlay, PageTransitionContainer, useToast } from '../components/shared';
 import { useDoctorPreferences } from '../utils/doctorPreferences';
 
 interface DoctorDashboardProps {
@@ -70,6 +70,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
   const [isLoading, setIsLoading] = useState(true);
   const [dataVersion, setDataVersion] = useState(0);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   // Single-key chord shortcut refs (`g` followed by destination key)
   const gChordPendingRef = useRef(false);
@@ -157,6 +158,13 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
 
       if (isEditable) {
         clearGChord();
+        return;
+      }
+
+      if (e.key === '?') {
+        e.preventDefault();
+        clearGChord();
+        setIsShortcutsOpen((prev) => !prev);
         return;
       }
 
@@ -504,6 +512,56 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
         onSelectPatient={(pid) => setSelectedPatientId(pid)}
         onScheduleVisit={() => openScheduleModal()}
       />
+
+      {/* Keyboard Shortcuts Cheat Sheet (?) */}
+      <AnimatedOverlay
+        open={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
+        variant="modal"
+        zIndexClassName="z-[90]"
+        panelClassName="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-warm-xl space-y-4"
+        ariaLabel="Keyboard shortcuts"
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
+          <div>
+            <h2 className="font-sans text-[16px] font-semibold text-[var(--text-primary)]">
+              Keyboard Shortcuts
+            </h2>
+            <p className="text-[12px] text-[var(--text-muted)]">
+              Navigate the clinical workspace without leaving the keyboard.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsShortcutsOpen(false)}
+            className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            Esc
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[12.5px]">
+          {[
+            { keys: '⌘K', label: 'Quick Jump Palette' },
+            { keys: '?', label: 'Toggle Shortcuts' },
+            { keys: 'g o', label: 'Overview' },
+            { keys: 'g p', label: 'Patients Directory' },
+            { keys: 'g c', label: 'Consultations' },
+            { keys: 'g l', label: 'Labs & Biomarkers' },
+            { keys: 'g m', label: 'Messages' },
+            { keys: 'g s', label: 'Settings' },
+          ].map((item) => (
+            <div
+              key={item.keys}
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-hairline)]"
+            >
+              <span className="text-[var(--text-secondary)]">{item.label}</span>
+              <kbd className="px-2 py-0.5 rounded-md bg-[var(--card-bg)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--text-primary)]">
+                {item.keys}
+              </kbd>
+            </div>
+          ))}
+        </div>
+      </AnimatedOverlay>
 
       {/* Schedule Meeting Modal */}
       <ScheduleMeetingModal

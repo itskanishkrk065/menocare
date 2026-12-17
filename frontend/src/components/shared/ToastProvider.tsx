@@ -5,16 +5,24 @@ import { AnimatedCheckmark, useMotionReduced } from './motion/MotionPrimitives';
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastInput {
   title: string;
   description?: string;
   tone?: ToastTone;
   durationMs?: number;
+  action?: ToastAction;
 }
 
 interface ToastItem extends Required<Pick<ToastInput, 'title' | 'tone'>> {
   id: string;
   description?: string;
+  durationMs: number;
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
@@ -72,20 +80,54 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const scheduleDismiss = useCallback(
+    (id: string, durationMs: number) => {
+      if (timersRef.current[id]) {
+        window.clearTimeout(timersRef.current[id]);
+      }
+      timersRef.current[id] = window.setTimeout(() => {
+        dismiss(id);
+      }, durationMs);
+    },
+    [dismiss]
+  );
+
+  const pauseAllTimers = useCallback(() => {
+    setExpanded(true);
+    Object.values(timersRef.current).forEach((t) => window.clearTimeout(t));
+    timersRef.current = {};
+  }, []);
+
+  const resumeAllTimers = useCallback(() => {
+    setExpanded(false);
+    setItems((curr) => {
+      curr.forEach((item) => scheduleDismiss(item.id, 2200));
+      return curr;
+    });
+  }, [scheduleDismiss]);
+
   const toast = useCallback(
     (input: ToastInput | string) => {
       const normalized: ToastInput = typeof input === 'string' ? { title: input } : input;
       const id = `mc_toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const tone: ToastTone = normalized.tone ?? 'info';
-      const duration = normalized.durationMs ?? (tone === 'error' ? 5500 : 3800);
+      const duration = normalized.durationMs ?? (normalized.action ? 6000 : tone === 'error' ? 5500 : 3800);
 
-      setItems((prev) => [...prev.slice(-3), { id, title: normalized.title, description: normalized.description, tone }]);
+      setItems((prev) => [
+        ...prev.slice(-3),
+        {
+          id,
+          title: normalized.title,
+          description: normalized.description,
+          tone,
+          durationMs: duration,
+          action: normalized.action,
+        },
+      ]);
 
-      timersRef.current[id] = window.setTimeout(() => {
-        dismiss(id);
-      }, duration);
+      scheduleDismiss(id, duration);
     },
-    [dismiss]
+    [scheduleDismiss]
   );
 
   const value = useMemo<ToastContextValue>(
@@ -106,10 +148,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        onMouseEnter={() => setExpanded(true)}
-        onMouseLeave={() => setExpanded(false)}
-        onFocus={() => setExpanded(true)}
-        onBlur={() => setExpanded(false)}
+        onMouseEnter={pauseAllTimers}
+        onMouseLeave={resumeAllTimers}
+        onFocus={pauseAllTimers}
+        onBlur={resumeAllTimers}
         className="fixed z-[110] pointer-events-none bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:w-[360px] flex flex-col-reverse"
       >
         <AnimatePresence initial={false}>
@@ -146,7 +188,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 exit={reduced ? { opacity: 0 } : { opacity: 0, x: 48, scale: 0.92 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                 style={{ zIndex: 110 + rawIdx }}
-                className={`pointer-events-auto flex items-start gap-3 rounded-2xl bg-[var(--card-bg)] border ${style.border} p-3.5 shadow-warm-lg text-[var(--text-primary)] cursor-grab active:cursor-grabbing`}
+                className={`relative overflow-hidden pointer-events-auto flex items-start gap-3 rounded-2xl bg-[var(--card-bg)] border ${style.border} p-3.5 shadow-warm-lg text-[var(--text-primary)] cursor-grab active:cursor-grabbing`}
               >
                 <div
                   className={`w-8 h-8 rounded-lg ${style.badgeBg} ${style.badgeText} flex items-center justify-center shrink-0 mt-0.5`}
@@ -166,6 +208,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                       {item.description}
                     </p>
                   )}
+                  {item.action && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        item.action?.onClick();
+                        dismiss(item.id);
+                      }}
+                      className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-[var(--text-on-accent)] text-[11.5px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {item.action.label}
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -175,6 +229,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
+                {!expanded && !reduced && (
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ scaleX: 1 }}
+                    animate={{ scaleX: 0 }}
+                    transition={{ duration: item.durationMs / 1000, ease: 'linear' }}
+                    style={{ transformOrigin: 'left center' }}
+                    className="absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--primary)]/50"
+                  />
+                )}
               </motion.div>
             );
           })}

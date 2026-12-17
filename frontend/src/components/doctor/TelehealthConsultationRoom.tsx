@@ -290,12 +290,44 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
   const [fetchedOverview, setFetchedOverview] = useState<PatientOverviewResponse | null>(null);
   const [isLoadingHud, setIsLoadingHud] = useState(false);
 
-  // Structured SOAP note state
+  // Structured SOAP note state (auto-saved per patient in sessionStorage)
+  const soapDraftKey = patientId ? `menocare_soap_draft_${patientId}` : '';
   const [subjective, setSubjective] = useState('');
   const [assessment, setAssessment] = useState('');
   const [plan, setPlan] = useState('');
   const [isSavingSoap, setIsSavingSoap] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+
+  // Restore SOAP draft when room opens for a patient
+  useEffect(() => {
+    if (!open || !soapDraftKey) return;
+    try {
+      const raw = sessionStorage.getItem(soapDraftKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.subjective === 'string') setSubjective(parsed.subjective);
+        if (typeof parsed.assessment === 'string') setAssessment(parsed.assessment);
+        if (typeof parsed.plan === 'string') setPlan(parsed.plan);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [open, soapDraftKey]);
+
+  // Auto-save SOAP draft locally as clinician types
+  useEffect(() => {
+    if (!open || !soapDraftKey) return;
+    try {
+      if (!subjective && !assessment && !plan) {
+        sessionStorage.removeItem(soapDraftKey);
+      } else {
+        sessionStorage.setItem(soapDraftKey, JSON.stringify({ subjective, assessment, plan }));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [open, soapDraftKey, subjective, assessment, plan]);
 
   const stopAllMediaTracks = useCallback(() => {
     if (mediaStreamRef.current) {
@@ -588,6 +620,13 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
       setSubjective('');
       setAssessment('');
       setPlan('');
+      if (soapDraftKey) {
+        try {
+          sessionStorage.removeItem(soapDraftKey);
+        } catch {
+          // ignore
+        }
+      }
       toast.success('SOAP note saved to patient record');
     } catch (err: any) {
       toast.error('Could not save SOAP note', err?.message || 'Please try again.');

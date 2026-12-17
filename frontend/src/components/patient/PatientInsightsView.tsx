@@ -16,6 +16,7 @@ import {
   EligibilityProgressBanner,
   SegmentedControl,
   StatusPill,
+  useToast,
 } from '../shared';
 
 export { EligibilityProgressBanner };
@@ -152,6 +153,7 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
   onStartCheckIn,
 }) => {
   const [patternFilter, setPatternFilter] = useState<'active' | 'earlier'>('active');
+  const toast = useToast();
 
   const formattedActions = filterAndFormatNextActions(actions, false, appointments);
 
@@ -163,6 +165,14 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
 
   const handleMarkDone = (entry: { id: string; signature: string; alert: any }) => {
     onUpdateInsightStatus(entry.id, 'done', entry.signature);
+    toast.toast({
+      title: 'Moved pattern to Earlier',
+      tone: 'info',
+      action: {
+        label: 'Undo',
+        onClick: () => onUpdateInsightStatus(entry.id, 'active', entry.signature),
+      },
+    });
     // Persist the resolution server-side too so `is_acknowledged_by_patient` stays in sync
     const alertId = entry.alert?.id;
     const alertIdStr = alertId === null || alertId === undefined ? '' : String(alertId);

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowDown,
   Check,
   CheckCheck,
   Copy,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../../api/client';
 import { useToast } from '../ToastProvider';
+import { TOGGLE_SPRING, useMotionReduced } from '../motion/MotionPrimitives';
 
 export interface SharedMessageAttachment {
   id: string;
@@ -379,9 +382,12 @@ export function MessageThread({
   className = '',
 }: MessageThreadProps) {
   const endRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [activeMsgId, setActiveMsgId] = useState<string | null>(null);
+  const [showJumpLatest, setShowJumpLatest] = useState(false);
+  const reducedMotion = useMotionReduced();
 
   useEffect(() => {
     return () => {
@@ -439,7 +445,18 @@ export function MessageThread({
   let shownUnreadDivider = false;
 
   return (
-    <div className={`flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 ${className}`}>
+    <div className="relative flex-1 min-h-0 flex flex-col">
+      <div
+        ref={(el) => {
+          scrollContainerRef.current = el;
+        }}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+          setShowJumpLatest(distFromBottom > 240);
+        }}
+        className={`flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 ${className}`}
+      >
       {messages.map((msg, idx) => {
         const isOutgoing = msg.sender_role === viewerRole;
         const prev = idx > 0 ? messages[idx - 1] : null;
@@ -594,6 +611,29 @@ export function MessageThread({
         );
       })}
       <div ref={endRef} />
+      </div>
+
+      <AnimatePresence>
+        {showJumpLatest && (
+          <motion.button
+            type="button"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.94 }}
+            transition={reducedMotion ? { duration: 0.01 } : TOGGLE_SPRING}
+            onClick={() => {
+              const container = scrollContainerRef.current;
+              if (container) {
+                container.scrollTo({ top: container.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
+              }
+            }}
+            className="mc-press absolute bottom-3 right-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--card-bg)] border border-[var(--border-subtle)] shadow-warm-md text-[11.5px] font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] transition-colors cursor-pointer"
+          >
+            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Jump to latest</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
