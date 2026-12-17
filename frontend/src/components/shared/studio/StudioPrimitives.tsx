@@ -170,6 +170,7 @@ export function RadialArcGauge({
   centerSublabel?: React.ReactNode;
   className?: string;
 }) {
+  const reduced = useMotionReduced();
   const clamped = Math.max(0, Math.min(100, valuePct));
   const r = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * r;
@@ -189,7 +190,7 @@ export function RadialArcGauge({
           stroke={trackColor}
           strokeWidth={strokeWidth}
         />
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -198,10 +199,11 @@ export function RadialArcGauge({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          style={{
-            transition: 'stroke-dashoffset 520ms cubic-bezier(0.16, 1, 0.3, 1)',
-          }}
+          initial={reduced ? false : { strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: dashOffset }}
+          transition={
+            reduced ? { duration: 0.01 } : { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
+          }
         />
       </svg>
       {(centerLabel !== undefined || centerSublabel !== undefined) && (
