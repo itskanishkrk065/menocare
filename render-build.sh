@@ -9,7 +9,7 @@ pip install -r backend/requirements.txt
 
 echo "==> 2. Installing Node dependencies and building React frontend..."
 cd frontend
-npm install
+npm ci || npm install
 npm run build
 cd ..
 

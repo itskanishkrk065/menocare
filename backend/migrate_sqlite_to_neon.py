@@ -2,16 +2,48 @@
 
 import asyncio
 import json
+import os
 import sqlite3
+import sys
 from datetime import datetime, date
+from urllib.parse import urlparse, urlunparse
 from sqlalchemy import text, select, inspect
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from backend.app.core.database import Base
 import backend.app.models as models
 
-NEON_RAW_URL = "postgresql://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb"
-NEON_ASYNC_URL = "postgresql+asyncpg://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb"
+
+def get_neon_async_url() -> str:
+    """Reads and normalizes the target Neon PostgreSQL URL from environment variables."""
+    raw_url = (os.environ.get("NEON_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
+    if not raw_url or "sqlite" in raw_url.lower():
+        print(
+            "Error: Target Neon PostgreSQL URL is not set.\n"
+            "Set NEON_DATABASE_URL (or DATABASE_URL) to your PostgreSQL connection string before running:\n"
+            '  export NEON_DATABASE_URL="postgresql://<user>:<password>@<host>/<db>?sslmode=require"\n'
+            "  python backend/migrate_sqlite_to_neon.py",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if raw_url.startswith("postgres://"):
+        async_url = "postgresql+asyncpg://" + raw_url[len("postgres://"):]
+    elif raw_url.startswith("postgresql://"):
+        async_url = "postgresql+asyncpg://" + raw_url[len("postgresql://"):]
+    elif raw_url.startswith("postgresql+asyncpg://"):
+        async_url = raw_url
+    else:
+        print(
+            "Error: NEON_DATABASE_URL / DATABASE_URL must start with postgres:// or postgresql://.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    parsed = urlparse(async_url)
+    return urlunparse(parsed._replace(query=""))
 
 TABLES_ORDER = [
     ("users", models.User),
@@ -78,9 +110,10 @@ def parse_value(val, col_type):
 
 
 async def run_migration():
+    neon_async_url = get_neon_async_url()
     print("1. Connecting to Neon PostgreSQL...")
     engine = create_async_engine(
-        NEON_ASYNC_URL,
+        neon_async_url,
         connect_args={"ssl": True},
         echo=False,
     )

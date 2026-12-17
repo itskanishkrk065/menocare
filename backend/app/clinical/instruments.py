@@ -98,8 +98,30 @@ MRS_SEVERITY_LEVELS = {
 }
 
 
+def _normalize_mrs_key(raw_key: Any) -> Optional[str]:
+    """Normalizes legacy/canonical MRS keys ('mrs_1', 'MRS_1', 'mrs_01', 'MRS_01') to 'MRS_01'..'MRS_11'."""
+    if not isinstance(raw_key, str):
+        return None
+    key = raw_key.strip().upper().replace("-", "_")
+    if key.startswith("MRS_"):
+        suffix = key[4:]
+        if suffix.isdigit():
+            num = int(suffix)
+            if 1 <= num <= 11:
+                return f"MRS_{num:02d}"
+    elif key.startswith("MRS") and key[3:].isdigit():
+        num = int(key[3:])
+        if 1 <= num <= 11:
+            return f"MRS_{num:02d}"
+    return key
+
+
 def calculate_mrs_score(responses: Dict[str, int]) -> Dict[str, Any]:
     """Calculates total and subscale scores for the 11-item Menopause Rating Scale.
+
+    Defensively normalizes incoming keys ('mrs_1'..'mrs_11', 'MRS_1'..'MRS_11',
+    'MRS_01'..'MRS_11', case-insensitive) so both legacy and canonical payloads
+    compute exact 0-44 scores without double-counting.
 
     Total score: 0-44.
     Subscales:
@@ -115,11 +137,22 @@ def calculate_mrs_score(responses: Dict[str, int]) -> Dict[str, Any]:
     total_score = 0
     subscale_map = {q["code"]: q["subscale"] for q in MRS_QUESTIONS}
 
-    for code, score in responses.items():
-        if code in subscale_map:
+    normalized_responses: Dict[str, int] = {}
+    for raw_code, score in (responses or {}).items():
+        code = _normalize_mrs_key(raw_code)
+        if code not in subscale_map:
+            continue
+        if score is None or isinstance(score, bool):
+            continue
+        try:
             clamped = max(0, min(4, int(score)))
-            total_score += clamped
-            subscale_scores[subscale_map[code]] += clamped
+        except (TypeError, ValueError):
+            continue
+        normalized_responses[code] = clamped
+
+    for code, clamped in normalized_responses.items():
+        total_score += clamped
+        subscale_scores[subscale_map[code]] += clamped
 
     # Clinical interpretation of total MRS score
     if total_score <= 4:

@@ -1,28 +1,21 @@
-import React, { useState } from 'react';
-import {
-  Flame,
-  Moon,
-  Sparkles,
-  Heart,
-  Droplet,
-  Activity,
-  CheckCircle2,
-  Info,
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Flame, Moon, Sparkles, Droplet, Activity } from 'lucide-react';
 
 interface BodyHotspotMapProps {
   onSelectSymptom?: (symptomCode: string) => void;
+  onOpenCheckIn?: () => void;
+  history?: any[];
 }
 
 interface Hotspot {
   id: string;
+  /** Short, clean label that never truncates on 360px/390px screens. */
   name: string;
-  region: string;
+  /** Clinical code the "View Trend" action drills into. */
   symptomCode: string;
-  typicalSymptoms: string[];
-  clinicalSignificance: string;
+  symptoms: string[];
+  summary: string;
   icon: any;
-  color: string;
   badgeBg: string;
 }
 
@@ -30,144 +23,170 @@ const HOTSPOTS: Hotspot[] = [
   {
     id: 'head',
     name: 'Head & Sleep',
-    region: 'Brain, Head & Sleep',
-    symptomCode: 'MD_MS',
-    typicalSymptoms: ['Brain fog & forgetfulness', 'Tension headaches', 'Trouble falling asleep'],
-    clinicalSignificance: 'Shifts in estrogen affect sleep cycles and neurotransmitters, leading to temporary brain fog or restless nights.',
+    symptomCode: 'SL_SQ',
+    symptoms: ['Brain fog', 'Headaches', 'Light sleep'],
+    summary: 'Estrogen shifts can affect sleep cycles and focus.',
     icon: Moon,
-    color: 'text-teal-dark',
-    badgeBg: 'bg-teal-soft text-teal-dark border-teal/20',
+    badgeBg: 'bg-[var(--lavender-fill)] text-[var(--lavender-text)]',
   },
   {
     id: 'chest',
-    name: 'Chest, Neck & Face',
-    region: 'Neck, Face & Chest',
+    name: 'Hot Flashes',
     symptomCode: 'VM_HF',
-    typicalSymptoms: ['Sudden heat wave or flushing', 'Heart fluttering or racing', 'Night sweats'],
-    clinicalSignificance: 'Fluctuating hormones affect the brain\'s internal thermostat, triggering sudden sensations of intense warmth.',
+    symptoms: ['Hot flashes', 'Heart racing', 'Night sweats'],
+    summary: 'Hormone fluctuations can trigger sudden warmth.',
     icon: Flame,
-    color: 'text-peach',
-    badgeBg: 'bg-peach-soft text-peach border-peach/30',
+    badgeBg: 'bg-[var(--blush-fill)] text-[var(--blush-text)]',
   },
   {
     id: 'pelvis',
-    name: 'Period & Pelvic Health',
-    region: 'Pelvis, Cycle & Bladder',
-    symptomCode: 'VM_NS',
-    typicalSymptoms: ['Irregular periods or spotting', 'Pelvic cramps', 'Bladder urgency or dryness'],
-    clinicalSignificance: 'Ovaries gradually produce less estrogen, altering cycle frequency, flow heaviness, and natural tissue moisture.',
+    name: 'Period & Pelvic',
+    // Bleeding / cycle status — deliberately NOT VM_NS (Night Sweats)
+    symptomCode: 'CORE_BL_STAT',
+    symptoms: ['Cycle changes', 'Cramps', 'Dryness'],
+    summary: 'Changing hormone levels alter cycle timing and tissue comfort.',
     icon: Droplet,
-    color: 'text-sage-dark',
-    badgeBg: 'bg-sage-soft text-sage-dark border-sage/30',
+    badgeBg: 'bg-[var(--sage-fill)] text-[var(--sage-text)]',
   },
   {
     id: 'joints',
-    name: 'Joints & Muscles',
-    region: 'Hips, Knees & Hands',
-    symptomCode: 'SO_FT',
-    typicalSymptoms: ['Morning joint stiffness', 'Aching knees or hands', 'Afternoon fatigue'],
-    clinicalSignificance: 'Estrogen helps soothe inflammation in joints and cartilage, so changing levels can cause temporary stiffness.',
+    name: 'Joints & Energy',
+    symptomCode: 'PH_FT',
+    symptoms: ['Morning stiffness', 'Achy joints', 'Low energy'],
+    summary: 'Lower estrogen can temporarily increase joint stiffness.',
     icon: Sparkles,
-    color: 'text-[#B07D38]',
-    badgeBg: 'bg-sand-soft text-[#B07D38] border-sand/40',
+    badgeBg: 'bg-[var(--butter-fill)] text-[var(--butter-text)]',
   },
 ];
 
-export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({ onSelectSymptom }) => {
-  const [activeHotspot, setActiveHotspot] = useState<Hotspot>(HOTSPOTS[1]); // default to chest/vasomotor
+const REGION_CODES: Record<string, string[]> = {
+  head: ['SL_SQ', 'CORE_SL_DIS', 'PS_MD', 'CORE_PS_MOOD', 'MD_MS', 'ROT_COG_FOG', 'ROT_COG_MEM', 'ROT_NEU_HA', 'ROT_SL_EMA'],
+  chest: ['VM_HF', 'CORE_VM_HF', 'VM_NS', 'CORE_VM_NS', 'PS_AX', 'CORE_PS_ANX', 'MD_AN', 'ROT_CAR_PAL'],
+  pelvis: ['CORE_BL_STAT', 'ROT_URO_DRY', 'ROT_URO_URG', 'ROT_URO_PAIN', 'ROT_MSK_BCK'],
+  joints: ['PH_FT', 'CORE_PH_FAT', 'SO_FT', 'ROT_MSK_JNT', 'ROT_MSK_BCK'],
+};
+
+export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
+  onSelectSymptom,
+  onOpenCheckIn,
+  history = [],
+}) => {
+  const [activeId, setActiveId] = useState<string>('chest');
+
+  const countsById = useMemo(() => {
+    const recent = (history || []).slice(0, 30);
+    const counts: Record<string, number> = {};
+    for (const spot of HOTSPOTS) {
+      const codes = REGION_CODES[spot.id] || [spot.symptomCode];
+      counts[spot.id] = recent.filter((h) => {
+        if (spot.id === 'pelvis') {
+          const hasBleed = h.bleeding?.status && h.bleeding.status !== 'none';
+          const hasPain = (h.bleeding?.pelvic_pain_intensity || 0) > 0;
+          if (hasBleed || hasPain) return true;
+        }
+        if (h.responses && !Array.isArray(h.responses) && typeof h.responses === 'object') {
+          return codes.some((c) => (h.responses[c]?.intensity || 0) > 0);
+        }
+        if (Array.isArray(h.responses)) {
+          return h.responses.some((r: any) => codes.includes(r.question_code) && (r.intensity || 0) > 0);
+        }
+        return false;
+      }).length;
+    }
+    return { counts, totalDays: recent.length };
+  }, [history]);
+
+  const activeHotspot = HOTSPOTS.find((h) => h.id === activeId) || HOTSPOTS[1];
+  const activeCount = countsById.counts[activeHotspot.id] || 0;
 
   return (
-    <div className="bg-cream rounded-2xl p-6 border border-[#E2DBD0] shadow-warm-sm space-y-4">
-      <div className="flex items-center justify-between border-b border-[#E2DBD0]/70 pb-3">
-        <div>
-          <h3 className="text-base font-serif font-semibold text-charcoal flex items-center gap-2">
-            <Activity className="w-5 h-5 text-sage-dark" />
-            <span>Where You Feel Symptoms</span>
-          </h3>
-          <p className="text-xs text-charcoal-muted mt-0.5">
-            Tap a region to see which symptoms commonly occur there and why.
-          </p>
-        </div>
+    <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-base font-serif font-semibold text-[var(--text-primary)] flex items-center gap-2">
+          <Activity className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+          <span>Where You Feel Symptoms</span>
+        </h3>
+        <span className="text-[11px] text-[var(--text-secondary)]">Last 30 logs</span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Visual Regions Selection */}
-        <div className="md:col-span-5 space-y-2">
-          {HOTSPOTS.map((spot) => {
-            const Icon = spot.icon;
-            const isSelected = activeHotspot.id === spot.id;
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Symptom body regions">
+        {HOTSPOTS.map((spot) => {
+          const Icon = spot.icon;
+          const selected = spot.id === activeHotspot.id;
+          const cnt = countsById.counts[spot.id] || 0;
+          return (
+            <button
+              key={spot.id}
+              type="button"
+              onClick={() => setActiveId(spot.id)}
+              aria-pressed={selected}
+              className={`mc-press min-h-[64px] min-w-0 p-3 rounded-xl border text-left transition-colors flex flex-col items-start gap-1.5 cursor-pointer ${
+                selected
+                  ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
+                  : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
+              }`}
+            >
+              <span className="flex items-start gap-2 min-w-0 w-full">
+                <Icon
+                  className="w-4 h-4 shrink-0 text-[var(--primary)] mt-px"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 text-xs font-semibold text-[var(--text-primary)] whitespace-normal leading-tight break-words">
+                  {spot.name}
+                </span>
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                {cnt} {cnt === 1 ? 'day' : 'days'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-            return (
-              <button
-                key={spot.id}
-                type="button"
-                onClick={() => setActiveHotspot(spot)}
-                className={`w-full p-3 rounded-xl border text-left transition-colors flex items-center justify-between ${
-                  isSelected
-                    ? 'bg-sage-soft border-sage-dark text-charcoal font-semibold'
-                    : 'bg-white border-[#E2DBD0] text-charcoal-muted hover:border-sage'
-                }`}
-              >
-                <div className="flex items-center space-x-3">
-                  <div className={`p-2 rounded-lg bg-ivory border border-[#E2DBD0] ${spot.color}`}>
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-xs text-charcoal">{spot.name}</div>
-                    <div className="text-xs text-charcoal-muted">{spot.region}</div>
-                  </div>
-                </div>
-                {isSelected && <CheckCircle2 className="w-4 h-4 text-sage-dark shrink-0" />}
-              </button>
-            );
-          })}
+      <div className="p-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${activeHotspot.badgeBg}`}>
+            {activeHotspot.name}
+          </span>
+          <span className="text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+            {countsById.totalDays > 0
+              ? `${activeCount} of ${countsById.totalDays} days`
+              : 'No logs yet'}
+          </span>
         </div>
 
-        {/* Right Column: Deep-Dive Panel for Selected Hotspot */}
-        <div className="md:col-span-7 bg-white p-5 rounded-xl border border-[#E2DBD0] space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${activeHotspot.badgeBg}`}>
-              {activeHotspot.region}
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{activeHotspot.summary}</p>
+
+        <div className="flex flex-wrap gap-1.5">
+          {activeHotspot.symptoms.map((s) => (
+            <span
+              key={s}
+              className="px-2 py-0.5 rounded-md bg-[var(--card-bg)] border border-[var(--card-border)] text-[11px] text-[var(--text-primary)]"
+            >
+              {s}
             </span>
-            <span className="text-xs text-charcoal-muted font-medium">Symptom Guide</span>
-          </div>
+          ))}
+        </div>
 
-          <div>
-            <h4 className="text-sm font-serif font-semibold text-charcoal">{activeHotspot.name}</h4>
-            <p className="text-xs text-charcoal-muted mt-1 leading-relaxed text-pretty">
-              {activeHotspot.clinicalSignificance}
-            </p>
-          </div>
-
-          <div className="space-y-1.5 pt-1">
-            <span className="text-xs font-semibold text-charcoal block">
-              Common Experiences:
-            </span>
-            <div className="space-y-1">
-              {activeHotspot.typicalSymptoms.map((sym, i) => (
-                <div key={i} className="flex items-center space-x-2 text-xs text-charcoal-muted">
-                  <span className="w-1.5 h-1.5 rounded-full bg-sage-dark shrink-0" />
-                  <span>{sym}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-[#E2DBD0] flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs text-charcoal-muted">
-              <Info className="w-3.5 h-3.5 text-sage-dark" />
-              <span>Visible in your doctor summary</span>
-            </div>
-            {onSelectSymptom && (
-              <button
-                type="button"
-                onClick={() => onSelectSymptom(activeHotspot.symptomCode)}
-                className="px-3.5 py-1.5 bg-sage-dark hover:bg-[#3E5437] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm"
-              >
-                Log This Today
-              </button>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {onSelectSymptom && (
+            <button
+              type="button"
+              onClick={() => onSelectSymptom(activeHotspot.symptomCode)}
+              className="mc-press min-h-[40px] px-3 py-2 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--sage-fill)] transition-colors cursor-pointer"
+            >
+              View Trend
+            </button>
+          )}
+          {onOpenCheckIn && (
+            <button
+              type="button"
+              onClick={onOpenCheckIn}
+              className="mc-press min-h-[40px] px-3 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Log Today
+            </button>
+          )}
         </div>
       </div>
     </div>

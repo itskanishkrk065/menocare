@@ -26,7 +26,7 @@ async def list_alerts(
     """Retrieves anomaly and red-flag alerts for the current patient or doctor."""
     if current_user.role == "patient":
         p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalar_one_or_none()
+        patient = p_res.scalars().first()
         if not patient:
             return []
 
@@ -39,13 +39,17 @@ async def list_alerts(
 
     elif current_user.role == "doctor":
         d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalar_one_or_none()
+        doctor = d_res.scalars().first()
         if not doctor:
             return []
 
+        active_patient_ids = select(PatientDoctorAccess.patient_id).where(
+            PatientDoctorAccess.doctor_id == doctor.id,
+            PatientDoctorAccess.status == "active",
+        )
         res = await db.execute(
             select(AnomalyAlert)
-            .where(AnomalyAlert.doctor_id == doctor.id)
+            .where(AnomalyAlert.patient_id.in_(active_patient_ids))
             .order_by(AnomalyAlert.created_at.desc())
         )
         return res.scalars().all()
@@ -61,14 +65,45 @@ async def acknowledge_alert(
 ):
     """Marks an anomaly alert as acknowledged by the patient or doctor."""
     res = await db.execute(select(AnomalyAlert).where(AnomalyAlert.id == alert_id))
-    alert = res.scalar_one_or_none()
+    alert = res.scalars().first()
     if not alert:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found.")
 
     if current_user.role == "patient":
+        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
+        patient = p_res.scalars().first()
+        if not patient or alert.patient_id != patient.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to acknowledge this alert.",
+            )
         alert.is_acknowledged_by_patient = True
     elif current_user.role == "doctor":
+        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
+        doctor = d_res.scalars().first()
+        if not doctor:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Doctor profile not found.",
+            )
+        link_res = await db.execute(
+            select(PatientDoctorAccess).where(
+                PatientDoctorAccess.doctor_id == doctor.id,
+                PatientDoctorAccess.patient_id == alert.patient_id,
+                PatientDoctorAccess.status == "active",
+            )
+        )
+        if not link_res.scalars().first():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to acknowledge this patient's alert.",
+            )
         alert.is_acknowledged_by_doctor = True
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to acknowledge alerts.",
+        )
 
     await db.commit()
     return {"success": True, "message": "Alert marked as acknowledged."}
@@ -88,6 +123,22 @@ async def request_appointment(
     patient = p_res.scalars().first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found.")
+
+    if payload.alert_id:
+        alert_res = await db.execute(
+            select(AnomalyAlert).where(AnomalyAlert.id == payload.alert_id)
+        )
+        linked_alert = alert_res.scalars().first()
+        if not linked_alert:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced alert not found.",
+            )
+        if linked_alert.patient_id != patient.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Referenced alert does not belong to this patient.",
+            )
 
     # Find linked doctor
     link_res = await db.execute(
@@ -134,7 +185,7 @@ async def list_appointments(
     """Lists appointments for either the patient or the attending doctor."""
     if current_user.role == "patient":
         p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalar_one_or_none()
+        patient = p_res.scalars().first()
         if not patient:
             return []
 
@@ -147,9 +198,12 @@ async def list_appointments(
         return [
             {
                 "id": a.id,
+                "doctor_id": a.doctor_id,
                 "requested_date": a.requested_date,
                 "reason": a.reason,
                 "status": a.status,
+                "meeting_link": a.meeting_link,
+                "doctor_notes": a.doctor_notes,
                 "created_at": a.created_at,
             }
             for a in appts
@@ -157,13 +211,20 @@ async def list_appointments(
 
     elif current_user.role == "doctor":
         d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalar_one_or_none()
+        doctor = d_res.scalars().first()
         if not doctor:
             return []
 
+        active_patient_ids = select(PatientDoctorAccess.patient_id).where(
+            PatientDoctorAccess.doctor_id == doctor.id,
+            PatientDoctorAccess.status == "active",
+        )
         res = await db.execute(
             select(AppointmentRequest)
-            .where(AppointmentRequest.doctor_id == doctor.id)
+            .where(
+                AppointmentRequest.doctor_id == doctor.id,
+                AppointmentRequest.patient_id.in_(active_patient_ids),
+            )
             .order_by(AppointmentRequest.created_at.desc())
             .options(selectinload(AppointmentRequest.patient).selectinload(PatientProfile.user))
         )
@@ -176,6 +237,8 @@ async def list_appointments(
                 "requested_date": a.requested_date,
                 "reason": a.reason,
                 "status": a.status,
+                "meeting_link": a.meeting_link,
+                "doctor_notes": a.doctor_notes,
                 "created_at": a.created_at,
             }
             for a in appts

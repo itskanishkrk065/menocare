@@ -25,14 +25,22 @@ build/
 
 # Environment and Secrets (Keep example safe)
 .env
+.env.phone
+.env.*.local
 !.env.example
+!.env.phone.example
 
-# Local SQLite databases & logs (Production is on Neon PostgreSQL)
+# Local SQLite databases, backups, uploads & logs (Production is on Neon PostgreSQL)
 *.db
 *.db-journal
+*.dump
 *.log
+logs/
+backups/
 backend.log
 test_menopause.db
+backend/uploads/
+backend/backend/
 
 # macOS
 .DS_Store
@@ -45,3 +53,13 @@ test_menopause.db
 .vscode/
 *.swp
 *.swo
+
+# Agent & Tool Metadata
+.agent/
+.agents/
+.claude/
+.codex/
+.gemini/
+.impeccable/
+.opencode/
+skills-lock.json

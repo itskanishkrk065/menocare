@@ -9,7 +9,7 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=sqlite+aiosqlite:///./menopause.db
-      - SECRET_KEY=menopause-super-secret-production-key-2026-secure
+      - SECRET_KEY=${SECRET_KEY:-dev-local-secret-change-me}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     volumes:
       - ./backend/uploads:/app/backend/uploads

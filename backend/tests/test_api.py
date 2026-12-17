@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 from httpx import AsyncClient, ASGITransport
 from backend.app.main import app
+from backend.app.core.config import settings
 from backend.app.core.database import engine, Base
 
 
@@ -18,8 +19,9 @@ async def init_db():
 
 
 @pytest.mark.asyncio
-async def test_complete_patient_doctor_workflow():
+async def test_complete_patient_doctor_workflow(monkeypatch):
     """Tests registration, doctor code generation, patient pairing, daily check-in, and analytics."""
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", None)
     uid = str(uuid.uuid4())[:8]
     doc_email = f"dr.sharma_{uid}@testclinic.com"
     patient_email = f"priya.verma_{uid}@testmail.com"
@@ -117,7 +119,7 @@ async def test_complete_patient_doctor_workflow():
 
         # 7. Patient queries analytics time-series charts
         chart_resp = await client.get(
-            "/api/v1/analytics/charts?days=30",
+            f"/api/v1/analytics/charts?days=30&client_date={today_str}",
             headers={"Authorization": f"Bearer {patient_token}"},
         )
         assert chart_resp.status_code == 200
@@ -134,15 +136,19 @@ async def test_complete_patient_doctor_workflow():
         diff_data = diff_resp.json()
         assert "screenings" in diff_data
 
-        # 9. Generate Clinical Summary
+        # 9. Generate Clinical Summary (AI narrative intentionally disabled without GEMINI_API_KEY)
         summary_resp = await client.post(
             "/api/v1/reports/generate?days=30",
             headers={"Authorization": f"Bearer {patient_token}"},
         )
         assert summary_resp.status_code == 200
         summary_data = summary_resp.json()
-        assert "executive_overview" in summary_data["ai_summary"]
-        assert "primary_symptom_drivers" in summary_data["ai_summary"]
+        assert summary_data["ai_summary_enabled"] is False
+        assert summary_data["ai_summary"] is None
+        assert summary_data["ai_disabled_reason"]
+        assert "analytical_payload" in summary_data
+        assert "symptom_trends" in summary_data["analytical_payload"]
+        assert "diagnostic_eligibility" in summary_data["analytical_payload"]
 
         # 10. Download Clinical PDF Report
         pdf_resp = await client.get(
@@ -151,4 +157,5 @@ async def test_complete_patient_doctor_workflow():
         )
         assert pdf_resp.status_code == 200
         assert pdf_resp.headers["content-type"] == "application/pdf"
+        assert pdf_resp.content[:4] == b"%PDF"
         assert len(pdf_resp.content) > 1000  # valid binary PDF payload

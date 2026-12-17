@@ -1,10 +1,13 @@
 """Authentication and registration endpoints."""
 
+import hmac
 import random
 import string
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
+from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.core.security import verify_password, get_password_hash, create_access_token
 from backend.app.models import (
@@ -20,6 +23,12 @@ from backend.app.api.deps import get_current_user
 router = APIRouter()
 
 
+class RegisterRequest(UserCreate):
+    """Registration payload accepting optional clinician invite code."""
+
+    invite_code: Optional[str] = None
+
+
 def _generate_practice_code(doctor_name: str) -> str:
     """Generates an alphanumeric practice code like 'DR-KUMAR-7X9'."""
     clean_name = "".join(c for c in doctor_name if c.isalpha()).upper()[:5] or "DOC"
@@ -28,19 +37,31 @@ def _generate_practice_code(doctor_name: str) -> str:
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
-async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+async def register(user_in: RegisterRequest, db: AsyncSession = Depends(get_db)):
     """Registers a new user (patient or doctor) and creates their initial profile."""
-    # Check if email is already registered
-    existing = await db.execute(select(User).where(User.email == user_in.email))
-    if existing.scalar_one_or_none():
+    clean_email = user_in.email.strip().lower()
+
+    # Check if email is already registered (case-insensitive)
+    existing = await db.execute(select(User).where(func.lower(User.email) == clean_email))
+    if existing.scalars().first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="An account with this email address already exists.",
         )
 
-    # Create User record
+    # Gate clinician self-registration when an invite code is configured
+    expected_invite = (settings.DOCTOR_REGISTRATION_INVITE_CODE or "").strip()
+    if user_in.role == "doctor" and expected_invite:
+        provided_invite = (user_in.invite_code or "").strip()
+        if not provided_invite or not hmac.compare_digest(provided_invite, expected_invite):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="A valid clinician registration invite code is required.",
+            )
+
+    # Create User record with normalized lowercase email
     user = User(
-        email=user_in.email,
+        email=clean_email,
         hashed_password=get_password_hash(user_in.password),
         role=user_in.role,
         full_name=user_in.full_name,
@@ -123,9 +144,9 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 async def login(login_in: UserLogin, db: AsyncSession = Depends(get_db)):
     """Authenticates user credentials and returns JWT token."""
     clean_email = login_in.email.strip().lower()
-    
-    result = await db.execute(select(User).where(User.email == clean_email))
-    user = result.scalar_one_or_none()
+
+    result = await db.execute(select(User).where(func.lower(User.email) == clean_email))
+    user = result.scalars().first()
 
     # Friendly alias fallback for demo convenience
     if not user:
