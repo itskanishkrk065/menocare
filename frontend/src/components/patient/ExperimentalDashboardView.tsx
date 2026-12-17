@@ -475,6 +475,75 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
         }
       />
 
+      {/* Zeigarnik "Today's Care Loop" Micro-Checklist */}
+      <div
+        aria-label="Today's Care Loop"
+        className="flex flex-wrap items-center gap-2 text-[12px]"
+      >
+        <span className="font-semibold text-[var(--text-muted)] mr-1">Today’s Care Loop:</span>
+        <button
+          type="button"
+          onClick={onOpenCheckIn}
+          className={`mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-colors cursor-pointer ${
+            hasCompletedCheckInToday
+              ? 'bg-[var(--sage-fill)] border-[var(--accent-border)] text-[var(--sage-text)] font-semibold'
+              : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--primary)] font-medium'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              hasCompletedCheckInToday ? 'bg-[var(--primary)]' : 'bg-[var(--accent-secondary)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{hasCompletedCheckInToday ? 'Check-in logged ✓' : '1. Daily Check-in'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const activeCount = medications.filter((m) => m?.is_active !== false).length;
+            const takenCount = medications.filter((m) => m?.is_active !== false && m?.taken_today).length;
+            if (activeCount > 0 && takenCount < activeCount) {
+              onOpenTab('medications');
+            } else if (onOpenInsights) {
+              onOpenInsights();
+            } else {
+              onOpenTab('insights');
+            }
+          }}
+          className={`mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-colors cursor-pointer ${
+            medications.filter((m) => m?.is_active !== false).length > 0 &&
+            medications.filter((m) => m?.is_active !== false && m?.taken_today).length >=
+              medications.filter((m) => m?.is_active !== false).length
+              ? 'bg-[var(--sage-fill)] border-[var(--accent-border)] text-[var(--sage-text)] font-semibold'
+              : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--primary)] font-medium'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              medications.filter((m) => m?.is_active !== false).length > 0 &&
+              medications.filter((m) => m?.is_active !== false && m?.taken_today).length >=
+                medications.filter((m) => m?.is_active !== false).length
+                ? 'bg-[var(--primary)]'
+                : 'bg-[var(--border-strong)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>
+            {(() => {
+              const activeCount = medications.filter((m) => m?.is_active !== false).length;
+              const takenCount = medications.filter((m) => m?.is_active !== false && m?.taken_today).length;
+              if (activeCount > 0) {
+                return takenCount >= activeCount
+                  ? `Meds taken (${takenCount}/${activeCount}) ✓`
+                  : `2. Meds (${takenCount}/${activeCount})`;
+              }
+              return '2. Review Insights →';
+            })()}
+          </span>
+        </button>
+      </div>
+
       {/* MindBridge-Grade 8/4 Asymmetric Bento */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start mc-stagger">
         {/* LEFT 8 COLUMNS */}

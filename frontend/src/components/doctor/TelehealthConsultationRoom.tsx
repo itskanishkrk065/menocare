@@ -1142,6 +1142,33 @@ export const TelehealthConsultationRoom: React.FC<TelehealthConsultationRoomProp
                 )}
               </div>
 
+              {/* Hick's Law Quick-Phrase Chips (Recognition over Recall) */}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'VMS improving', field: 's', text: 'Vasomotor symptoms improving since last check-in.' },
+                  { label: 'Sleep persists', field: 's', text: 'Sleep disruption persists; discussed sleep hygiene.' },
+                  { label: 'HRT discussed', field: 'a', text: 'Reviewed HRT risks, benefits, and symptom trajectory.' },
+                  { label: 'Follow-up labs', field: 'p', text: 'Ordered follow-up hormone & metabolic panel.' },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => {
+                      if (chip.field === 's') {
+                        setSubjective((prev) => (prev ? `${prev}\n${chip.text}` : chip.text));
+                      } else if (chip.field === 'a') {
+                        setAssessment((prev) => (prev ? `${prev}\n${chip.text}` : chip.text));
+                      } else {
+                        setPlan((prev) => (prev ? `${prev}\n${chip.text}` : chip.text));
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-[#CFE2DB] transition-colors cursor-pointer"
+                  >
+                    + {chip.label}
+                  </button>
+                ))}
+              </div>
+
               {prefs.soapTemplates.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#8CA69E] block">

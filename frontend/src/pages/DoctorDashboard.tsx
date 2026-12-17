@@ -72,6 +72,14 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
   const [dataVersion, setDataVersion] = useState(0);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [lastPatientContext, setLastPatientContext] = useState<{ id: string; name: string } | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('menocare_last_patient_ctx');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Single-key chord shortcut refs (`g` followed by destination key)
   const gChordPendingRef = useRef(false);
@@ -351,11 +359,21 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
 
   const openPatientProfile = useCallback(
     (pid: string, origin?: ThemeTransitionOrigin) => {
+      const matched = patients.find((p) => String(p.id || p.patient_id) === String(pid));
+      if (matched) {
+        const ctx = { id: String(pid), name: String(matched.full_name || 'Patient') };
+        setLastPatientContext(ctx);
+        try {
+          sessionStorage.setItem('menocare_last_patient_ctx', JSON.stringify(ctx));
+        } catch {
+          // ignore
+        }
+      }
       runCircularRevealTransition(() => {
         setSelectedPatientId(pid);
       }, origin);
     },
-    [setSelectedPatientId]
+    [setSelectedPatientId, patients]
   );
 
   const closePatientProfile = useCallback(
@@ -437,6 +455,37 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
           />
         ) : (
           <>
+            {lastPatientContext && (
+              <div className="mb-4 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[var(--accent-wash)] border border-[var(--accent-border)] text-[12px]">
+                <span className="text-[var(--text-secondary)] truncate">
+                  Interrupted? Resume chart for <strong className="text-[var(--text-primary)]">{lastPatientContext.name}</strong>
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => openPatientProfile(lastPatientContext.id, e)}
+                    className="px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] font-semibold text-[11.5px] cursor-pointer"
+                  >
+                    Resume →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLastPatientContext(null);
+                      try {
+                        sessionStorage.removeItem('menocare_last_patient_ctx');
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    aria-label="Dismiss resume prompt"
+                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
             {activeTab === 'overview' && (
               <DailyCommandCenter
                 doctorName={doctorProfile?.full_name || user?.full_name || overviewData?.doctor_name}

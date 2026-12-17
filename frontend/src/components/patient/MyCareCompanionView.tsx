@@ -1426,6 +1426,54 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
       {/* 4. MEDS & REMINDERS */}
       {subTab === 'reminders' && (
         <div className="space-y-6">
+          {/* If-Then Implementation Intention Habit Anchor */}
+          <div className="mc-studio-card p-4 sm:p-5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                  Daily Habit Anchor (If-Then Cue)
+                </h3>
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Pair your medication &amp; check-in with an existing daily routine so it becomes automatic.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                'After morning coffee',
+                'With breakfast',
+                'After brushing teeth',
+                'Before bed',
+              ].map((cue) => {
+                const savedCue =
+                  typeof window !== 'undefined' ? localStorage.getItem('menocare_habit_cue') : null;
+                const active = savedCue === cue;
+                return (
+                  <button
+                    key={cue}
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem('menocare_habit_cue', cue);
+                      } catch {
+                        // ignore
+                      }
+                      setRemindersSavedMsg(`Anchored: "${cue}"`);
+                      window.setTimeout(() => setRemindersSavedMsg(null), 2200);
+                    }}
+                    className={`mc-press px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--text-on-accent)]'
+                        : 'bg-[var(--surface-tint)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {cue}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="mc-studio-card p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
               <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">

@@ -1052,6 +1052,9 @@ export function EligibilityProgressBanner({
           <h2 className="font-sans text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             30-Day Data Collection
           </h2>
+          <StatusPill tone="positive" className="text-[10.5px]">
+            Baseline Armed ✓
+          </StatusPill>
           <StatusPill tone="accent" dot className="tabular-nums">
             {validDays}/{requiredDays} days · {Math.round(progressPct)}%
           </StatusPill>
