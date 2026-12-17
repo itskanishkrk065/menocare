@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Stethoscope } from 'lucide-react';
 import type { ThemeTransitionOrigin } from '../utils/themeManager';
+import { BreathingAura, MagneticWrapper } from '../components/shared';
 
 interface LandingPageProps {
   onGetStarted?: (origin?: ThemeTransitionOrigin) => void;
@@ -28,7 +29,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen mc-canvas-bg text-[var(--text-primary)] flex flex-col">
+    <div className="relative min-h-screen mc-canvas-bg text-[var(--text-primary)] flex flex-col overflow-hidden">
+      <BreathingAura />
       {/* Top Bar */}
       <header
         className="sticky top-0 z-40 border-b border-[var(--border-hairline)] backdrop-blur-md"
@@ -85,14 +87,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={(e) => handleStart('patient', e)}
-              className="mc-press h-12 px-7 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] font-semibold text-[14.5px] shadow-warm-md transition-colors inline-flex items-center gap-2 cursor-pointer"
-            >
-              <span>Enter Patient Portal</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <MagneticWrapper>
+              <button
+                type="button"
+                onClick={(e) => handleStart('patient', e)}
+                className="mc-press h-12 px-7 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] font-semibold text-[14.5px] shadow-warm-md transition-colors inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>Enter Patient Portal</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </MagneticWrapper>
             <button
               type="button"
               onClick={(e) => handleStart('doctor', e)}

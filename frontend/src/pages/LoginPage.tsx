@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { api, setAuthToken } from '../api/client';
 import { OnboardingPersonalisationWizard } from '../components/patient/OnboardingPersonalisationWizard';
-import { DirectionalStepContainer, SegmentedControl } from '../components/shared';
+import { BreathingAura, DirectionalStepContainer, SegmentedControl } from '../components/shared';
 import type { ThemeTransitionOrigin } from '../utils/themeManager';
 
 interface LoginPageProps {
@@ -212,7 +212,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen mc-canvas-bg text-[var(--text-primary)] font-sans antialiased flex flex-col">
+    <div className="relative min-h-screen mc-canvas-bg text-[var(--text-primary)] font-sans antialiased flex flex-col">
+      <BreathingAura />
       {/* Unified Top Bar */}
       <header
         className="w-full border-b border-[var(--border-hairline)] backdrop-blur-md sticky top-0 z-20"

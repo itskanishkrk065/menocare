@@ -27,6 +27,7 @@ import type { DiagnosticEligibility } from './PatientInsightsView';
 import { scoreToSeverity } from '../../theme/overviewTokens';
 import {
   BotanicalWatermark,
+  CelestialGreetingBadge,
   HatchedProgressBar,
   MiniWeekStrip,
   MonogramAvatar,
@@ -396,7 +397,12 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
       {/* Open-Canvas Hero Header */}
       <OpenCanvasHeader
         className="gap-3 md:gap-4"
-        title={<TextDecode text={greetingHeadline} />}
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <TextDecode text={greetingHeadline} />
+            <CelestialGreetingBadge />
+          </span>
+        }
         subtitle={
           <>
             <StatusPill tone={hasCompletedCheckInToday ? 'positive' : 'caution'} dot>

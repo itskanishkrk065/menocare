@@ -19,7 +19,7 @@ import {
   FileCheck,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { ModalShell, PageTransitionContainer, SegmentedControl, StatusPill, TOGGLE_SPRING } from '../shared';
+import { CalmBreathPacer, ModalShell, PageTransitionContainer, SegmentedControl, StatusPill, TOGGLE_SPRING } from '../shared';
 import { cleanAppointmentReason } from '../shared/calendar/AppointmentCard';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { EMPTY_STATES, FEEDBACK_COPY, toFriendlyErrorMessage } from '../../utils/microcopy';
@@ -1045,13 +1045,16 @@ export const MyCareCompanionView: React.FC<MyCareCompanionViewProps> = ({
       {subTab === 'prep' && (
         <div className="space-y-6">
           <div className="mc-studio-card p-4 sm:p-6 space-y-5">
-            <div>
-              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-                Consultation Summary Builder
-              </h2>
-              <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
-                Choose sections, questions, and optional private notes to include. Preview before saving or sharing.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                  Consultation Summary Builder
+                </h2>
+                <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
+                  Choose sections, questions, and optional private notes to include. Preview before saving or sharing.
+                </p>
+              </div>
+              <CalmBreathPacer />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

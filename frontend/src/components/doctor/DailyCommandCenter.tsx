@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import {
+  CelestialGreetingBadge,
   OpenCanvasHeader,
   SegmentedControl,
   SlideDrawer,
@@ -503,7 +504,12 @@ export const DailyCommandCenter: React.FC<DailyCommandCenterProps> = ({
     <div className="space-y-6 pb-8">
       {/* Open-Canvas Studio Header */}
       <OpenCanvasHeader
-        title={`${greeting}, ${displayDoctor}`}
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <span>{greeting}, {displayDoctor}</span>
+            <CelestialGreetingBadge />
+          </span>
+        }
         subtitle={
           <>
             <span className="font-medium text-[var(--text-secondary)]">

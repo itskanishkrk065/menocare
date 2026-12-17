@@ -1161,6 +1161,30 @@ html[data-theme="dark"] {
   border-color: color-mix(in srgb, var(--primary) 18%, var(--mc-studio-border));
 }
 
+/* Quirk 1: Cursor-tracking warm botanical spotlight */
+.mc-spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+.mc-spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, var(--primary) 7%, transparent),
+    transparent 45%
+  );
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-spotlight-card:hover::after {
+    opacity: 1;
+  }
+}
+
 /* Signature Diagonal-Hatched Capsule Fill (MindBridge-inspired tactile texture in MenoCare palette) */
 .mc-hatched-primary {
   background-color: var(--primary);

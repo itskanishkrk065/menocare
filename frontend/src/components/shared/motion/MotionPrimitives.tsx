@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
+import { CloudSun, Loader2, Moon, Sun, Wind } from 'lucide-react';
+import { playBotanicalDroplet } from '../../../utils/soundEffects';
 
 export function useMotionReduced(): boolean {
   const osReduced = useReducedMotion();
@@ -768,6 +769,12 @@ export const BotanicalGoalCelebration: React.FC<{
   const badgeDim = isHero ? 'w-16 h-16' : 'w-11 h-11';
   const checkSize = isHero ? 28 : 20;
 
+  useEffect(() => {
+    if (isHero) {
+      playBotanicalDroplet('celebrate');
+    }
+  }, [isHero]);
+
   return (
     <div
       className={`relative flex flex-col items-center justify-center text-center ${
@@ -839,6 +846,208 @@ export const BotanicalGoalCelebration: React.FC<{
           </p>
         )}
       </motion.div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Quirk 1: Cursor-Tracking Warm Botanical Spotlight Card                     */
+/* -------------------------------------------------------------------------- */
+
+export const SpotlightCard: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => {
+  const reduced = useMotionReduced();
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (reduced || !ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    ref.current.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+    ref.current.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
+  };
+
+  return (
+    <div
+      ref={ref}
+      onMouseMove={handleMouseMove}
+      className={`mc-spotlight-card ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Quirk 2: Magnetic Cursor-Pull Wrapper for Hero CTAs                        */
+/* -------------------------------------------------------------------------- */
+
+export const MagneticWrapper: React.FC<{
+  children: React.ReactNode;
+  strength?: number;
+  className?: string;
+}> = ({ children, strength = 0.18, className = '' }) => {
+  const reduced = useMotionReduced();
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, { damping: 16, stiffness: 180, mass: 0.12 });
+  const springY = useSpring(y, { damping: 16, stiffness: 180, mass: 0.12 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (reduced) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = Math.max(-6, Math.min(6, (e.clientX - (rect.left + rect.width / 2)) * strength));
+    const dy = Math.max(-5, Math.min(5, (e.clientY - (rect.top + rect.height / 2)) * strength));
+    x.set(dx);
+    y.set(dy);
+  };
+
+  const handleMouseLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  return (
+    <motion.div
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={reduced ? undefined : { x: springX, y: springY }}
+      className={`inline-block ${className}`}
+    >
+      {children}
+    </motion.div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Quirk 3: Biomimetic 8-Second Breathing Ambient Aura (Auth & Landing)       */
+/* -------------------------------------------------------------------------- */
+
+export const BreathingAura: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const reduced = useMotionReduced();
+  if (reduced) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none fixed inset-0 overflow-hidden z-0 ${className}`}
+    >
+      <motion.div
+        animate={{ scale: [1, 1.09, 1], opacity: [0.32, 0.48, 0.32] }}
+        transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+        className="absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full blur-3xl"
+        style={{
+          background: 'radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%)',
+        }}
+      />
+      <motion.div
+        animate={{ scale: [1.06, 0.96, 1.06], opacity: [0.24, 0.38, 0.24] }}
+        transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+        className="absolute -bottom-32 -right-24 w-[500px] h-[500px] rounded-full blur-3xl"
+        style={{
+          background: 'radial-gradient(circle, color-mix(in srgb, var(--accent-secondary) 14%, transparent), transparent 72%)',
+        }}
+      />
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Quirk 5: Time-of-Day Celestial Botanical Greeting Badge                    */
+/* -------------------------------------------------------------------------- */
+
+export const CelestialGreetingBadge: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const reduced = useMotionReduced();
+  const hour = typeof window !== 'undefined' ? new Date().getHours() : 12;
+  const Icon = hour < 12 ? Sun : hour < 17 ? CloudSun : Moon;
+  const label = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+
+  return (
+    <motion.span
+      aria-label={label}
+      title={label}
+      initial={reduced ? false : { opacity: 0, scale: 0.75, rotate: -12 }}
+      animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: 0 }}
+      transition={reduced ? { duration: 0.01 } : TOGGLE_SPRING}
+      className={`inline-flex items-center justify-center w-7 h-7 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] align-middle ${className}`}
+    >
+      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+    </motion.span>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Quirk 6: Interactive 4-4-6 Calm Breath Grounding Pacer                     */
+/* -------------------------------------------------------------------------- */
+
+export const CalmBreathPacer: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<'Inhale' | 'Hold' | 'Exhale'>('Inhale');
+  const reduced = useMotionReduced();
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const cycle = () => {
+      if (cancelled) return;
+      setPhase('Inhale');
+      window.setTimeout(() => {
+        if (cancelled) return;
+        setPhase('Hold');
+        window.setTimeout(() => {
+          if (cancelled) return;
+          setPhase('Exhale');
+        }, 4000);
+      }, 4000);
+    };
+    cycle();
+    const interval = window.setInterval(cycle, 14000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [open]);
+
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="mc-press inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent-wash)] hover:bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[12px] font-semibold text-[var(--primary)] transition-colors cursor-pointer"
+      >
+        <Wind className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>{open ? 'Close breath guide' : 'Take a calm breath'}</span>
+      </button>
+
+      <AnimatedAccordion isOpen={open} className="mt-3">
+        <div className="p-4 rounded-2xl bg-[var(--surface-tint)] border border-[var(--border-hairline)] flex items-center gap-4">
+          <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
+            <motion.div
+              animate={
+                reduced
+                  ? undefined
+                  : phase === 'Inhale'
+                  ? { scale: 1.25 }
+                  : phase === 'Hold'
+                  ? { scale: 1.25 }
+                  : { scale: 0.85 }
+              }
+              transition={{ duration: phase === 'Exhale' ? 5.6 : 3.8, ease: 'easeInOut' }}
+              className="w-10 h-10 rounded-full bg-[var(--accent-soft)] border-2 border-[var(--primary)] flex items-center justify-center"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]" />
+            </motion.div>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13.5px] font-semibold text-[var(--text-primary)]">{phase}…</p>
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              4s inhale · 4s hold · 6s slow exhale to settle before your visit.
+            </p>
+          </div>
+        </div>
+      </AnimatedAccordion>
     </div>
   );
 };

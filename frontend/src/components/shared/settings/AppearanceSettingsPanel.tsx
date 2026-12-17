@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Check,
   Layout,
@@ -18,7 +18,9 @@ import type {
 } from '../../../types/personalisation';
 import type { PortalNavLayout, PortalSidebarMode } from '../../navigation/PortalNavigationShell';
 import { SegmentedControl } from '../SegmentedControl';
+import { Switch } from '../Switch';
 import { SettingsCard } from './SettingsShell';
+import { isSoundCuesEnabled, playBotanicalDroplet, setSoundCuesEnabled } from '../../../utils/soundEffects';
 
 export interface AppearanceSettingsPanelProps {
   appearanceMode: AppearanceMode;
@@ -108,6 +110,7 @@ export function AppearanceSettingsPanel({
   footerAction,
 }: AppearanceSettingsPanelProps) {
   const activePaletteDef = PALETTE_MAP[accentPalette] || OFFICIAL_PALETTES[0];
+  const [soundCues, setSoundCues] = useState<boolean>(() => isSoundCuesEnabled());
   const previewPrimarySwatch = activePaletteDef.swatches[0];
   const previewDarkSwatch = activePaletteDef.darkChartSeries[0];
 
@@ -448,6 +451,22 @@ export function AppearanceSettingsPanel({
               }
             />
           )}
+
+          <PreferenceRow
+            title="Gentle Sound Cues"
+            description="Optional soft acoustic chime on goal completions (off by default)."
+            control={
+              <Switch
+                checked={soundCues}
+                onChange={(checked) => {
+                  setSoundCues(checked);
+                  setSoundCuesEnabled(checked);
+                  if (checked) playBotanicalDroplet('tap');
+                }}
+                ariaLabel="Gentle sound cues"
+              />
+            }
+          />
         </div>
 
         {footerAction && (

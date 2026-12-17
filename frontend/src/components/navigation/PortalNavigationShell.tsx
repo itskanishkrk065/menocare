@@ -202,7 +202,17 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                           className="absolute inset-0 rounded-full bg-[var(--primary)] shadow-warm-xs"
                         />
                       )}
-                      <Icon className="relative z-10 w-4 h-4 shrink-0" aria-hidden="true" />
+                      <motion.span
+                        animate={
+                          isActive && !reduced
+                            ? { scale: [1, 1.18, 1], rotate: [0, -8, 0] }
+                            : undefined
+                        }
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="relative z-10 inline-flex shrink-0"
+                      >
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                      </motion.span>
                       <span className="relative z-10">{tab.label}</span>
                       {tab.badge !== null && tab.badge !== undefined && tab.badge > 0 && (
                         <span
@@ -361,7 +371,17 @@ export const PortalNavigationShell: React.FC<PortalNavigationShellProps> = ({
                           }`}
                         />
                       )}
-                      <Icon className="relative z-10 w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                      <motion.span
+                        animate={
+                          isActive && !reduced
+                            ? { scale: [1, 1.18, 1], rotate: [0, -8, 0] }
+                            : undefined
+                        }
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="relative z-10 inline-flex shrink-0"
+                      >
+                        <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+                      </motion.span>
                       {!isCompact && <span className="relative z-10 truncate flex-1 text-left">{tab.label}</span>}
                       {!isCompact && tab.badge !== null && tab.badge !== undefined && tab.badge > 0 && (
                         <span
