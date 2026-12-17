@@ -842,7 +842,19 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     {adaptiveQuestions.length > 0
                       ? ` (+ ${adaptiveQuestions.length} follow-up)`
                       : ''}
-                    {hasPendingDraftSaves ? ' · Saving progress…' : ''}
+                    {hasPendingDraftSaves
+                      ? ' · Saving progress…'
+                      : totalBaseCount > 0
+                      ? answeredBaseCount === totalBaseCount
+                        ? ' · All set to save'
+                        : answeredBaseCount >= Math.max(totalBaseCount - 2, 1)
+                        ? ' · Almost done'
+                        : answeredBaseCount >= Math.ceil(totalBaseCount / 2)
+                        ? ' · Halfway there'
+                        : answeredBaseCount > 0
+                        ? ' · Steady start'
+                        : ' · Quick 1-min check-in'
+                      : ''}
                   </span>
                 </p>
                 <div className="h-1.5 w-full max-w-xs rounded-full bg-[var(--surface-secondary)] overflow-hidden">

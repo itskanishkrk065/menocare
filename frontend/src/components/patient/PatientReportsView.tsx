@@ -1009,6 +1009,11 @@ export const PatientReportsView: React.FC<PatientReportsViewProps> = ({
                   ? `${labStats.totalPanels} ${labStats.totalPanels === 1 ? 'panel' : 'panels'} · ${labStats.verifiedPanels} verified`
                   : 'No lab panels uploaded yet'}
               </p>
+              {!isLoadingLabs && labStats.flaggedAnalytes > 0 && (
+                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                  Your doctor reviews flagged markers with you — no need to interpret alone.
+                </p>
+              )}
             </div>
           </div>
 

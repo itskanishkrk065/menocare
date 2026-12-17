@@ -32,7 +32,7 @@ export interface AppearanceSettingsPanelProps {
   showExtendedTypography?: boolean;
   showNavigationControls?: boolean;
   onChangeAppearance: (mode: AppearanceMode, event?: React.MouseEvent<HTMLButtonElement>) => void;
-  onChangePalette: (palette: AccentPalette) => void;
+  onChangePalette: (palette: AccentPalette, event?: React.MouseEvent<HTMLButtonElement>) => void;
   onChangeTextScale: (scale: TextScale) => void;
   onChangeMotion: (motion: MotionPreference) => void;
   onChangeFontFamily?: (font: 'default' | 'sans' | 'dyslexia') => void;
@@ -310,7 +310,7 @@ export function AppearanceSettingsPanel({
                   key={pal.id}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => onChangePalette(pal.id)}
+                  onClick={(e) => onChangePalette(pal.id, e)}
                   className={`p-3.5 rounded-2xl text-left transition-[border-color,background-color] duration-150 flex flex-col justify-between gap-3 min-h-[112px] outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer ${
                     selected
                       ? 'border-2 border-[var(--primary)] bg-[var(--accent-wash)]'

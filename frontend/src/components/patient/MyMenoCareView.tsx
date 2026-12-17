@@ -330,7 +330,7 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
       motion_preference: nextMotion,
       experience_settings: nextExp,
     };
-    if (patch.appearance_mode !== undefined) {
+    if (patch.appearance_mode !== undefined || patch.accent_palette !== undefined) {
       applyVisualPreferencesWithWipe(visualPayload, options?.transitionOrigin);
     } else {
       applyVisualPreferences(visualPayload);
@@ -634,7 +634,9 @@ export const MyMenoCareView: React.FC<MyMenoCareViewProps> = ({
           onChangeAppearance={(mode, event) =>
             persistVisualPatch({ appearance_mode: mode }, { transitionOrigin: event })
           }
-          onChangePalette={(pal) => persistVisualPatch({ accent_palette: pal })}
+          onChangePalette={(pal, event) =>
+            persistVisualPatch({ accent_palette: pal }, { transitionOrigin: event })
+          }
           onChangeTextScale={(scale) => persistVisualPatch({ text_scale: scale })}
           onChangeMotion={(motion) => persistVisualPatch({ motion_preference: motion })}
           onChangeFontFamily={(font) =>

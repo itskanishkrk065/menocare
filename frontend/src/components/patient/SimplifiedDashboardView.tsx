@@ -226,7 +226,7 @@ export const SimplifiedDashboardView: React.FC<SimplifiedDashboardViewProps> = (
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-[var(--primary)]">
                 <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-                {streakDays}-day streak
+                {streakDays > 0 ? `${streakDays}-day streak` : 'Ready when you are'}
               </span>
             </div>
           </div>

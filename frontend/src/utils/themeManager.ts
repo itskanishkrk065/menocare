@@ -171,7 +171,9 @@ export function applyVisualPreferencesWithWipe(
   };
   const root = document.documentElement;
   const prevTheme = root.getAttribute('data-theme');
+  const prevAccent = root.getAttribute('data-accent');
   const nextTheme = resolveEffectiveTheme(merged.appearance_mode);
+  const nextAccent = merged.accent_palette;
   const osReduced =
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -185,7 +187,11 @@ export function applyVisualPreferencesWithWipe(
     }
   ).startViewTransition;
 
-  if (prevTheme === nextTheme || isReducedMotion || typeof startViewTransition !== 'function') {
+  if (
+    (prevTheme === nextTheme && prevAccent === nextAccent) ||
+    isReducedMotion ||
+    typeof startViewTransition !== 'function'
+  ) {
     applyVisualPreferences(prefs, persistCache);
     return;
   }
@@ -213,7 +219,7 @@ export function applyVisualPreferencesWithWipe(
           },
           {
             duration: 500,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            easing: 'linear',
             pseudoElement: '::view-transition-new(root)',
           }
         );

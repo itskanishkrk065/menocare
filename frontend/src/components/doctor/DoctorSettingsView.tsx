@@ -552,7 +552,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
     setExtraExpSettings(nextExp);
 
     // Persists directly to menocare_visual_prefs_v1 and updates document attributes live
-    if (next.appearance_mode !== undefined) {
+    if (next.appearance_mode !== undefined || next.accent_palette !== undefined) {
       applyVisualPreferencesWithWipe(merged, transitionOrigin, true);
     } else {
       applyVisualPreferences(merged, true);
@@ -1538,7 +1538,7 @@ export const DoctorSettingsView: React.FC<DoctorSettingsViewProps> = ({
           showExtendedTypography={true}
           showNavigationControls={Boolean(onNavPrefsChange)}
           onChangeAppearance={(mode, event) => updateVisual({ appearance_mode: mode }, event)}
-          onChangePalette={(pal) => updateVisual({ accent_palette: pal })}
+          onChangePalette={(pal, event) => updateVisual({ accent_palette: pal }, event)}
           onChangeTextScale={(scale) => updateVisual({ text_scale: scale })}
           onChangeMotion={(motion) => updateVisual({ motion_preference: motion })}
           onChangeFontFamily={(font) => updateVisual({ font_family: font })}

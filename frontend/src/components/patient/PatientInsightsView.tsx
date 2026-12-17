@@ -234,6 +234,12 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
           />
         </div>
 
+        {patternFilter === 'active' && activePatterns.length > 0 && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-[var(--accent-wash)] border border-[var(--accent-border)] text-[12px] text-[var(--text-secondary)] leading-snug">
+            Flagged patterns are shared with your care team so you can review them together — tap <strong className="font-semibold text-[var(--text-primary)]">Discuss</strong> to prepare visit questions.
+          </div>
+        )}
+
         {displayedPatterns.length === 0 ? (
           <div className="py-8 text-center text-[13.5px] text-[var(--text-muted)]">
             {patternFilter === 'active'

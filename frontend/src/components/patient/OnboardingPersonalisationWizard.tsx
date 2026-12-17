@@ -140,7 +140,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
       motion_preference: ((overrides?.reducedMotion ?? reducedMotion) ? 'reduced' : 'standard') as 'reduced' | 'standard',
       experience_settings: buildCurrentExp('completed'),
     };
-    if (overrides?.appearance !== undefined) {
+    if (overrides?.appearance !== undefined || overrides?.accent !== undefined) {
       applyVisualPreferencesWithWipe(payload, transitionOrigin);
     } else {
       applyVisualPreferences(payload);
@@ -356,9 +356,9 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
                     key={a.id}
                     type="button"
                     aria-pressed={accent === a.id}
-                    onClick={() => {
+                    onClick={(e) => {
                       setAccent(a.id);
-                      livePreview({ accent: a.id });
+                      livePreview({ accent: a.id }, e);
                     }}
                     className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-medium ${
                       accent === a.id

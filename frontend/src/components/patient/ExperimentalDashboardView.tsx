@@ -410,7 +410,11 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                 className="w-3.5 h-3.5 text-[var(--accent-secondary)]"
                 aria-hidden="true"
               />
-              {streakDays}-day streak
+              {streakDays > 0
+                ? `${streakDays}-day streak`
+                : overview.period.logged_days > 0
+                ? 'Welcome back · log when ready'
+                : 'Ready when you are'}
             </span>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·

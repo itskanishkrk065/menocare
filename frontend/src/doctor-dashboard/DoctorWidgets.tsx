@@ -2507,7 +2507,11 @@ export const DoctorWidgetRenderer: React.FC<DoctorWidgetRenderProps> = ({
                   key={al.id}
                   type="button"
                   onClick={() => onInspectAlert(al)}
-                  className="group w-full text-left py-3 px-2.5 rounded-2xl hover:bg-[var(--surface-secondary)] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                  className={`group w-full text-left py-3 px-2.5 pl-3 rounded-2xl border-l-[3px] hover:bg-[var(--surface-secondary)] transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                    isEm || isUrg
+                      ? 'border-l-[var(--blush-strong)]'
+                      : 'border-l-[var(--butter-strong)]'
+                  }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <MonogramAvatar name={pName} size="sm" />
