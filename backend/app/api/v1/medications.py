@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from backend.app.core.database import get_db
 from backend.app.models import User, PatientProfile, DoctorProfile, PatientDoctorAccess, PatientMedication, MedicationLog
+from backend.app.analytics.patient_bundle import invalidate_patient_records
 from backend.app.api.deps import get_current_user, get_current_patient
 
 router = APIRouter()
@@ -122,6 +123,7 @@ async def create_medication(
     )
     db.add(med)
     await db.commit()
+    invalidate_patient_records(str(patient.id))
     await db.refresh(med)
 
     return {
@@ -173,6 +175,7 @@ async def toggle_medication_taken(
     if existing_log:
         await db.delete(existing_log)
         await db.commit()
+        invalidate_patient_records(str(patient.id))
         return {"medication_id": medication_id, "taken_today": False}
     else:
         new_log = MedicationLog(
@@ -183,6 +186,7 @@ async def toggle_medication_taken(
         )
         db.add(new_log)
         await db.commit()
+        invalidate_patient_records(str(patient.id))
         return {"medication_id": medication_id, "taken_today": True}
 
 
@@ -212,6 +216,7 @@ async def delete_medication(
 
     med.is_active = False
     await db.commit()
+    invalidate_patient_records(str(patient.id))
     return {"success": True, "message": "Medication removed from active routine."}
 
 

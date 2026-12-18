@@ -304,10 +304,10 @@ export function AppearanceSettingsPanel({
               Colour Palette
             </span>
             <span className="text-[11.5px] text-[var(--text-muted)]">
-              5 curated themes · Light &amp; Dark calibrated
+              8 curated themes · Light &amp; Dark calibrated
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
             {OFFICIAL_PALETTES.map((pal) => {
               const selected = accentPalette === pal.id;
               return (

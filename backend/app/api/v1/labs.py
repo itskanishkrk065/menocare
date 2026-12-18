@@ -18,6 +18,8 @@ from backend.app.models import (
 from backend.app.schemas import LabReportResponse, VerifyLabReportRequest
 from backend.app.services.local_ocr import LocalOCRExtractionEngine
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.patient_bundle import invalidate_patient_records
+from backend.app.services.clinical_state_service import schedule_snapshot_refresh
 from backend.app.api.deps import get_current_user, get_current_patient
 
 router = APIRouter()
@@ -381,6 +383,13 @@ async def verify_lab_report(
 
     if created_alerts:
         await db.commit()
+
+    # A verified lab changes rule-outs, so the stored unified clinical state is refreshed too,
+    # after this response has gone out.
+    invalidate_patient_records(str(patient.id))
+    schedule_snapshot_refresh(
+        patient_id=patient.id, as_of=datetime.now(timezone.utc).date(), source="lab_verify"
+    )
 
     return {
         "success": True,

@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MenoCare · Engine console</title>
+<style>
+  :root{
+    --ink:#2B2F2A; --ink-2:#55584F; --muted:#7C7F76; --paper:#F5EFE6; --card:#FFFDF9; --line:#E8DFD0; --line-2:#EFE9DD;
+    --primary:#4A5F43; --primary-ink:#FFFDF9; --sage:#E4EFE6; --sage-strong:#5E8F6B; --sage-ink:#264A30;
+    --blush:#F8DDD6; --blush-strong:#D98C7A; --blush-ink:#6E3528; --butter:#F9ECC9; --butter-strong:#E0B04F; --butter-ink:#634A12;
+    --powder:#DAE9F1; --powder-ink:#295066; --off:#D9D2C4;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --serif:Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 var(--sans)}
+  h1{font:600 28px/1.15 var(--serif);letter-spacing:-.015em;margin:0 0 8px}
+  h2{font:600 16px/1.3 var(--sans);margin:0 0 6px}
+  h3{font:600 14px/1.3 var(--sans);margin:0 0 4px}
+  p{margin:6px 0}
+  a{color:var(--primary)}
+  code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--line-2);padding:1px 5px;border-radius:5px}
+  .lead{font-size:16px;color:var(--ink-2);max-width:70ch;margin:0 0 20px}
+  .tiny{font-size:12.5px;color:var(--muted)}
+  .sub{font-size:14px;color:var(--ink-2)}
+
+  header.top{position:sticky;top:0;z-index:6;background:rgba(245,239,230,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .top-in{max-width:1320px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{font:600 18px/1.1 var(--serif);letter-spacing:-.01em}
+  .brand small{display:block;font:500 11.5px/1.3 var(--sans);color:var(--muted);margin-top:2px}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .engine-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;border:1px solid var(--line);background:#fff;font:600 13px/1 var(--sans)}
+  .engine-pill i{width:10px;height:10px;border-radius:50%;background:var(--off)}
+  .engine-pill.on i{background:var(--sage-strong)}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--primary);color:var(--primary-ink);font:600 13.5px/1 var(--sans);padding:11px 16px;border-radius:999px;cursor:pointer;text-decoration:none}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .btn.secondary{background:#fff;color:var(--ink-2);border:1px solid var(--line)}
+  .btn.secondary:hover{background:var(--line-2);filter:none}
+  .btn.small{padding:8px 13px;font-size:12.5px}
+  .btn.quiet{background:transparent;color:var(--primary);padding:8px 10px}
+  .btn.quiet:hover{background:var(--line-2);filter:none}
+  .btn[aria-pressed="true"]{background:var(--sage);color:var(--sage-ink)}
+
+  .shell{max-width:1320px;margin:0 auto;padding:22px 20px 80px;display:grid;grid-template-columns:224px minmax(0,1fr);gap:30px}
+  .side{position:sticky;top:78px;align-self:start}
+  .side .group{font:600 11px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px 12px}
+  .side .group:first-child{margin-top:0}
+  .side button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink-2);font:500 14px/1.2 var(--sans);padding:9px 12px;border-radius:10px;cursor:pointer}
+  .side button:hover{background:var(--line-2)}
+  .side button[aria-current="true"]{background:var(--sage);color:var(--sage-ink);font-weight:600}
+  .side .dot{width:8px;height:8px;border-radius:50%;background:var(--off);flex:none}
+  .side .dot.on{background:var(--sage-strong)}
+  main{min-width:0}
+  @media (max-width:960px){.shell{grid-template-columns:1fr;gap:14px}.side{position:static;display:flex;flex-wrap:wrap;gap:4px}.side .group{display:none}.side button{width:auto}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:16px}
+  .card.tight{padding:16px 18px}
+  .card.accent{border-color:#C7DFCD;background:linear-gradient(180deg,#F3F8F2,var(--card))}
+  .callout{background:var(--powder);color:var(--powder-ink);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .warn{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .err{background:var(--blush);color:var(--blush-ink);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .ok{background:var(--sage);color:var(--sage-ink);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:8px;font:600 12px/1.5 var(--sans);background:var(--line-2);color:var(--ink-2);margin:2px 5px 2px 0;white-space:nowrap}
+  .chip.sage{background:var(--sage);color:var(--sage-ink)}.chip.blush{background:var(--blush);color:var(--blush-ink)}
+  .chip.butter{background:var(--butter);color:var(--butter-ink)}.chip.powder{background:var(--powder);color:var(--powder-ink)}
+  .status-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:18px;font-size:13.5px}
+  .status-strip b{font-weight:600}
+  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  @media (max-width:900px){.steps{grid-template-columns:1fr}}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px}
+  .step .num{width:30px;height:30px;border-radius:50%;background:var(--sage);color:var(--sage-ink);font:600 14px/30px var(--sans);text-align:center}
+  .step b{font-size:15.5px}
+  .step p{color:var(--ink-2);font-size:14px;flex:1}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  @media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .tile b{display:block;font-size:14px;margin-bottom:4px}
+  .tile p{font-size:13px;color:var(--ink-2);margin:0}
+
+  label.field{display:block;font:600 12px/1.3 var(--sans);color:var(--ink-2);margin:12px 0 4px}
+  select,input[type=number],input[type=text]{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:var(--ink)}
+  input[type=range]{width:100%;accent-color:var(--primary)}
+  .two{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:900px){.two{grid-template-columns:1fr}}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+  .toggle{position:relative;display:inline-block;width:46px;height:27px;flex:none}
+  .toggle input{opacity:0;width:0;height:0;position:absolute}
+  .toggle span{position:absolute;inset:0;background:var(--off);border-radius:999px;transition:.18s;cursor:pointer}
+  .toggle span::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.18s}
+  .toggle input:checked + span{background:var(--primary)}
+  .toggle input:checked + span::after{transform:translateX(19px)}
+  .toggle input:disabled + span{opacity:.38;cursor:not-allowed}
+  .master{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .master .toggle{transform:scale(1.35);transform-origin:left center;margin-right:8px}
+  .master b{font-size:17px}
+  .master .state{margin-left:auto;font:600 13px/1 var(--sans);padding:6px 12px;border-radius:999px;background:var(--sage);color:var(--sage-ink)}
+  .master .state.off{background:var(--line-2);color:var(--muted)}
+  .sw{display:flex;align-items:flex-start;gap:16px;padding:13px 0;border-top:1px solid var(--line-2)}
+  .sw:first-of-type{border-top:0}
+  .sw-text{flex:1;min-width:0}
+  .sw-text b{font-size:14.5px}
+  .sw-text p{font-size:13.5px;color:var(--ink-2);margin:2px 0 4px}
+  .sw .where{font-size:12px;color:var(--muted)}
+  .sw .where span{margin-right:10px}
+  .sw.dim{opacity:.5}
+  details.group{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:0 20px;margin-bottom:12px}
+  details.group > summary{list-style:none;cursor:pointer;padding:14px 0;font:600 15px/1.3 var(--sans);display:flex;align-items:center;gap:8px}
+  details.group > summary::-webkit-details-marker{display:none}
+  details.group > summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:.15s;margin-right:4px}
+  details.group[open] > summary::before{transform:rotate(45deg)}
+  details.group > summary .count{margin-left:auto;font:500 12.5px/1 var(--sans);color:var(--muted)}
+  details.group[open] > summary{border-bottom:1px solid var(--line-2)}
+  details.group > .body{padding:4px 0 16px}
+  .radio-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .radio-row label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;flex:1;min-width:190px;font-weight:400}
+  .radio-row label:has(input:checked){border-color:var(--primary);background:var(--sage)}
+  .radio-row b{display:block;font-size:13.5px}
+  .radio-row small{color:var(--ink-2);font-size:12.5px}
+  .changed{font:600 11px/1 var(--sans);color:var(--butter-ink);background:var(--butter);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font:600 12px/1.3 var(--sans);color:var(--muted);padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+  td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line-2);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .hl{background:var(--butter);border-radius:8px;padding:2px 8px;display:inline-block}
+  .meter{position:relative;display:inline-block;height:8px;border-radius:999px;background:var(--line-2);overflow:hidden;vertical-align:middle;min-width:80px;flex:1}
+  .meter>i{position:absolute;top:0;bottom:0;left:0;border-radius:999px;background:var(--sage-strong)}
+  .meter>i.blush{background:var(--blush-strong)}.meter>i.butter{background:var(--butter-strong)}
+  .bar-row{display:flex;align-items:center;gap:12px;margin:7px 0}
+  .bar-row>span:first-child{width:128px;flex:none;font-size:13px;color:var(--ink-2)}
+  .bar-row>span:last-child{width:86px;flex:none;text-align:right;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  details.layer{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 20px;margin-bottom:12px}
+  details.layer>summary{list-style:none;cursor:pointer;padding:14px 0;display:flex;align-items:center;gap:10px}
+  details.layer>summary::-webkit-details-marker{display:none}
+  details.layer>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:.15s;flex:none}
+  details.layer[open]>summary::before{transform:rotate(45deg)}
+  details.layer>summary b{font-size:15px}
+  details.layer>summary .gist{color:var(--ink-2);font-size:13.5px;margin-left:auto;text-align:right}
+  details.layer>.body{padding:0 0 18px;border-top:1px solid var(--line-2);padding-top:14px}
+  .flag{background:var(--blush);border-radius:12px;padding:12px 14px;margin:8px 0;font-size:14px}
+  .flag b{color:var(--blush-ink)}
+  .big{font:600 34px/1 var(--serif);letter-spacing:-.02em}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:14px;margin:8px 0}
+  .kv dt{color:var(--muted)}.kv dd{margin:0}
+  pre{background:#2B2F2A;color:#F3EEE4;padding:12px 14px;border-radius:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word}
+  .list button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 13px;margin:6px 0;cursor:pointer;font:inherit;color:var(--ink)}
+  .list button:hover,.list button[aria-pressed="true"]{border-color:var(--primary);background:var(--sage)}
+  .toc{columns:2;column-gap:28px;font-size:14px}.toc p{break-inside:avoid;margin:0 0 12px}.toc b{color:var(--primary)}
+  @media (max-width:800px){.toc{columns:1}}
+  svg.chart{width:100%;height:auto;display:block}
+  .subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+  .subnav button{border:1px solid var(--line);background:#fff;color:var(--ink-2);font:600 13px/1 var(--sans);padding:9px 14px;border-radius:999px;cursor:pointer}
+  .subnav button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+
+  /* an imitation of the website, for the preview */
+  .site{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:14px}
+  .site-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 1px 3px rgba(60,50,30,.06)}
+  .site-card h3{font:600 15px/1.35 var(--serif);margin:0 0 4px}
+  .site-card p{font-size:13.5px;color:var(--ink-2);margin:4px 0}
+  .site-bar{height:8px;border-radius:999px;background:var(--line-2);overflow:hidden;margin-top:8px}
+  .site-bar i{display:block;height:100%;border-radius:999px;background:var(--sage-strong)}
+  .site-small{font-size:12px;color:var(--muted)}
+  .site-hidden{border:1.5px dashed var(--line);border-radius:16px;padding:18px 20px;color:var(--muted);font-size:13.5px;background:transparent}
+  .site-head{font:600 24px/1.2 var(--serif);margin:0}
+  .site-verdict button{border:1px solid var(--line);background:#fff;color:var(--ink-2);font:600 12px/1 var(--sans);padding:7px 11px;border-radius:12px;cursor:pointer;margin:4px 4px 0 0}
+  .site-verdict button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+  .empty{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand">Engine console<small>MenoCare clinical engine · developer tool</small></div>
+  <div class="top-right">
+    <span class="engine-pill" id="pill"><i></i><span>Engine</span></span>
+    <a class="btn secondary small" id="open-site" target="_blank" rel="noopener">Open the website ↗</a>
+    <button class="btn small" id="unlock">Unlock changes</button>
+  </div>
+</div></header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Sections"></aside>
+  <main id="view"></main>
+</div>
+
+<script>
+const API = '/api/v1';
+const WEBSITE = new URLSearchParams(location.search).get('site') || (location.port === '8000' ? 'http://127.0.0.1:5173' : location.origin);
+const $ = (s, root = document) => root.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (p) => (p == null || Number.isNaN(p)) ? '–' : `${Math.round(p * 100)}%`;
+const f2 = (v) => (v == null || Number.isNaN(v)) ? '–' : Number(v).toFixed(2);
+const signed = (v) => (v == null || Math.abs(v) < 0.005) ? '' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+const STATUS = {safety_flag:'Safety flag', confirmed_by_test:'Confirmed by test', ruled_out_for_now:'Ruled out for now', not_tested:'Not tested', indeterminate:'Inconclusive lab', screening_pattern:'Strong pattern', possible_pattern:'Possible pattern', below_threshold:'Below threshold', not_screened:'Not screened', not_applicable:'Not applicable'};
+const TONE = {safety_flag:'blush', confirmed_by_test:'butter', ruled_out_for_now:'sage', screening_pattern:'butter', possible_pattern:'powder', not_tested:'', indeterminate:'', below_threshold:'', not_screened:'', not_applicable:''};
+const FLAG_STATUSES = ['screening_pattern', 'confirmed_by_test', 'possible_pattern', 'ruled_out_for_now', 'safety_flag'];
+const DEMO = {patient: {email: 'patient1@menocare.com', password: 'Password123#'}, doctor: {email: 'dr.sharma@apollo.com', password: 'Password123#'}};
+
+const state = {token: null, user: null, switches: null, spec: null, result: null, view: 'home', tool: 'stage', queue: null, realToken: null};
+
+async function api(path, body, auth) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth && state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  const res = await fetch(API + path, {method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body)});
+  if (!res.ok) { let detail = ''; try { detail = (await res.json()).detail || ''; } catch { detail = (await res.text()).slice(0, 160); } throw new Error(`${res.status} ${detail}`.trim()); }
+  return res.json();
+}
+const chip = (text, tone) => `<span class="chip ${tone || ''}">${esc(text)}</span>`;
+const meter = (value, max, tone) => `<span class="meter"><i class="${tone || ''}" style="width:${Math.max(2, Math.min(100, (Math.abs(value) / max) * 100))}%"></i></span>`;
+const barRow = (label, value, max, text, tone) => `<div class="bar-row"><span>${esc(label)}</span>${meter(value, max, tone)}<span>${text}</span></div>`;
+const table = (headers, rows) => `<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const showErr = (root, err) => { root.insertAdjacentHTML('beforeend', `<div class="err">${esc(err.message || err)}</div>`); };
+const needsUnlock = (root) => { root.insertAdjacentHTML('beforeend', `<div class="callout">This changes the running application, so it needs a clinician sign-in. Use <b>Unlock changes</b> in the top bar (it signs in as the demo doctor).</div>`); };
+
+// ---- navigation --------------------------------------------------------------------------------
+const NAV = [
+  ['Start here', [['home', 'Home']]],
+  ['Control', [['switches', 'Switches'], ['website', 'On the website']]],
+  ['Understand', [['playground', 'Playground'], ['parts', 'What each part does']]],
+  ['Try a tool', [['tools:stage', 'Stage estimator'], ['tools:forecast', 'Forecast'], ['tools:questions', 'Question ranking'], ['tools:feedback', 'Feedback lab']]],
+  ['Evidence', [['data', 'Real data & experiments'], ['guide', 'Guide']]],
+];
+const side = $('#side');
+side.innerHTML = NAV.map(([group, items]) => `<div class="group">${esc(group)}</div>${items.map(([key, label]) => `<button data-go="${key}">${label}</button>`).join('')}`).join('');
+side.addEventListener('click', (e) => { const b = e.target.closest('button[data-go]'); if (b) go(b.dataset.go); });
+function go(where) {
+  const [view, tool] = where.split(':');
+  state.view = view; if (tool) state.tool = tool;
+  side.querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', 'false'));
+  const active = side.querySelector(`button[data-go="${view}${view === 'tools' ? ':' + state.tool : ''}"]`);
+  if (active) active.setAttribute('aria-current', 'true');
+  window.scrollTo(0, 0);
+  VIEWS[view]($('#view'));
+}
+
+// ---- header ------------------------------------------------------------------------------------
+async function refreshPill() {
+  try {
+    const site = await api('/dev/console/website');
+    const pill = $('#pill');
+    pill.classList.toggle('on', !!site.engine);
+    pill.querySelector('span').textContent = site.engine ? 'Engine on' : 'Engine off · website as before';
+    state.website = site;
+  } catch { $('#pill').querySelector('span').textContent = 'Not connected'; }
+}
+async function unlock() {
+  const btn = $('#unlock'); btn.disabled = true;
+  try {
+    state.user = await api('/auth/login', DEMO.doctor); state.token = state.user.access_token;
+    btn.textContent = `Unlocked as ${state.user.full_name || 'demo doctor'}`; btn.disabled = false; btn.setAttribute('aria-pressed', 'true');
+  } catch (err) { btn.textContent = 'Unlock changes'; btn.disabled = false; alert(`Could not sign in as the demo doctor: ${err.message || err}`); }
+}
+$('#unlock').addEventListener('click', unlock);
+$('#open-site').href = `${WEBSITE}/`;
+
+// =================================================================================================
+// HOME
+// =================================================================================================
+const VIEWS = {};
+VIEWS.home = async (el) => {
+  el.innerHTML = `<h1>Engine console</h1>
+    <p class="lead">This is where you switch the MenoCare clinical engine on and off, part by part, and see what each part does to the website.</p>
+    <div class="status-strip" id="home-status"><span class="empty">Checking the switches…</span></div>
+    <div class="steps">
+      <div class="step"><span class="num">1</span><b>Switch it on or off</b><p>One master switch. Off, the website and the app behave exactly as they did before the engine existed. Under it, each part has its own switch.</p><button class="btn" data-go="switches">Open the switches</button></div>
+      <div class="step"><span class="num">2</span><b>See it on the website</b><p>Open the real patient or doctor portal, or preview what they show right here with the demo accounts.</p><button class="btn" data-go="website">See the website</button></div>
+      <div class="step"><span class="num">3</span><b>Learn what it does</b><p>Run the engine on a made-up patient and read the answer layer by layer. Then switch one part off and watch which numbers move.</p><button class="btn" data-go="playground">Open the playground</button></div>
+    </div>
+    <div class="card" style="margin-top:18px"><h2>What the engine is, in four ideas</h2>
+      <div class="tiles">
+        <div class="tile"><b>Trust in the log</b><p>One number, R, for how much the symptom log can be trusted right now: coverage, flare-only logging, late-typed days and identical answers all count.</p></div>
+        <div class="tile"><b>Evidence, condition by condition</b><p>For fifteen conditions, the probability is built from parts that add up exactly: population prior, symptoms, labs, and rule-out.</p></div>
+        <div class="tile"><b>Stage and the week ahead</b><p>The menopause stage derived from the patient's own records, and a plain-language outlook for the next week.</p></div>
+        <div class="tile"><b>Learning</b><p>Clinicians record a verdict on each flag. Those verdicts recalibrate the numbers and fit the weights. Nothing is refitted automatically.</p></div>
+      </div>
+    </div>
+    <div class="callout">Nothing here is proven on real patients yet. The probabilities are evidence scores, not diagnoses. Use the console to understand the machinery, not to judge accuracy.</div>`;
+  el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
+  try {
+    const s = await api('/dev/console/switches'); state.switches = s;
+    const w = s.website;
+    $('#home-status').innerHTML = `<b>Right now:</b> ${s.switches.engine ? chip('engine on', 'sage') : chip('engine off', '')}${w.panels.patient_note ? chip('patient: where you stand', 'sage') : chip('patient: where you stand hidden', '')}${w.panels.patient_outlook ? chip('patient: week ahead', 'sage') : chip('patient: week ahead hidden', '')}${w.panels.doctor_evidence ? chip('doctor: clinical evidence', 'sage') : chip('doctor: clinical evidence hidden', '')}${chip(`triage queue: ${esc(w.triage_mode)}`, w.triage_mode === 'on' ? 'butter' : '')}${w.question_ranking ? chip('questions ranked', 'butter') : ''}${s.changed_from_default.length ? chip(`${s.changed_from_default.length} switch(es) changed from default`, 'butter') : chip('default settings', '')}`;
+  } catch (err) { $('#home-status').innerHTML = `<span class="empty">Could not read the switches: ${esc(err.message || err)}</span>`; }
+};
+
+// =================================================================================================
+// SWITCHES
+// =================================================================================================
+const INFO = {
+  engine: {label: 'Unified engine', what: 'The whole engine. Off: the website and the app behave exactly as before it existed. On: everything below applies.', where: ['Everywhere']},
+  panel_patient_note: {label: 'Patient panel: "Where you stand"', what: 'One headline and one next step on the Health Insights page, with the days logged towards screening.', where: ['Patient portal › Health Insights']},
+  panel_patient_outlook: {label: 'Patient panel: "Week ahead"', what: 'The outlook for the coming week in words, one small bar per symptom. Also needs "Week-ahead forecast" on.', where: ['Patient portal › Health Insights']},
+  panel_doctor_evidence: {label: 'Doctor panel: "Clinical evidence"', what: 'On a patient\'s Overview: trust in the log, safety flags, stage from records, evidence per condition, and verdict buttons.', where: ['Doctor portal › Patients › Overview']},
+  gate: {label: '30-day screening gate', what: 'Symptom rules run only after 30 qualifying check-in days. Red flags and verified labs are never gated.', where: ['Engine output', 'Doctor panel', 'Triage']},
+  factor_flare_only: {label: 'Flare-only logging', what: 'Logging only on bad days lowers trust in the log.', where: ['Trust in the log', 'Evidence']},
+  factor_backfill: {label: 'Late-typed days', what: 'Days typed in more than 72 hours late lower trust in the log.', where: ['Trust in the log', 'Evidence']},
+  factor_straight_lining: {label: 'Identical answers', what: 'Ten or more identical non-zero answers in a row lower trust in the log.', where: ['Trust in the log', 'Evidence']},
+  lab_rule_out: {label: 'Lab rule-out', what: 'A fresh normal lab argues against the condition it tests.', where: ['Evidence', 'Doctor panel']},
+  lab_facts_while_paused: {label: 'Lab facts while screening is paused', what: 'Keep lab-confirmed and lab-ruled-out conditions visible when check-ins have become too inconsistent to screen symptoms.', where: ['Evidence', 'Doctor panel']},
+  period_priors: {label: 'Period-status priors', what: 'Iron deficiency and mood start from different probabilities depending on whether periods have stopped (measured in NHANES).', where: ['Evidence']},
+  stage_estimation: {label: 'Stage from records', what: 'Derive the STRAW+10 stage from bleeding history, surgery, medication and FSH, and compare it with the profile.', where: ['Doctor panel', 'Engine output']},
+  forecast: {label: 'Week-ahead forecast', what: 'The outlook for the next week, with an interval from the patient\'s own backtest.', where: ['Patient: Week ahead', 'GET /analytics/forecast']},
+  question_ranking: {label: 'Question ranking by information gain', what: 'Ask first the question whose answer is expected to teach the most. Same questions, new order.', where: ['Daily questionnaire']},
+  feedback_summary: {label: 'Clinician feedback in the output', what: 'Show what clinicians have said about flags inside the engine output.', where: ['Doctor panel', 'Engine output']},
+  fitted_weights_enabled: {label: 'Fitted weights', what: 'Report probabilities from fitted weights next to the shipped ones. Needs a weights file below.', where: ['Evidence', 'Doctor panel']},
+  reconciliation: {label: 'Write lab rule-outs to alerts', what: 'Close alerts that a fresh lab has ruled out. Only acts when the triage mode is "on".', where: ['Alerts', 'Triage queue']},
+};
+const GROUPS = [
+  ['On the website', 'panel_patient_note', 'panel_patient_outlook', 'panel_doctor_evidence'],
+  ['How data is processed', 'gate', 'factor_flare_only', 'factor_backfill', 'factor_straight_lining', 'lab_rule_out', 'lab_facts_while_paused', 'period_priors', 'stage_estimation', 'forecast'],
+  ['Doctor\'s triage queue', 'TRIAGE', 'reconciliation'],
+  ['Learning and asking', 'question_ranking', 'feedback_summary', 'fitted_weights_enabled', 'FITTED'],
+];
+function switchRow(key, s, defaults, engineOn) {
+  const info = INFO[key]; const changed = s[key] !== defaults[key];
+  return `<div class="sw ${engineOn ? '' : 'dim'}" data-row="${key}"><div class="sw-text"><b>${esc(info.label)}</b>${changed ? '<span class="changed">changed</span>' : ''}<p>${esc(info.what)}</p><div class="where">${info.where.map((w) => `<span>↳ ${esc(w)}</span>`).join('')}</div></div><label class="toggle" title="${esc(info.label)}"><input type="checkbox" data-switch="${key}" ${s[key] ? 'checked' : ''}><span></span></label></div>`;
+}
+VIEWS.switches = async (el) => {
+  el.innerHTML = `<h1>Switches</h1><p class="lead">Changes apply at once to everyone using this server, and are kept when it restarts.</p><div id="sw-body"><div class="empty">Loading…</div></div>`;
+  const body = $('#sw-body', el);
+  let payload;
+  try { payload = await api('/dev/console/switches'); } catch (err) { return showErr(body, err); }
+  state.switches = payload;
+  const s = payload.switches, d = payload.defaults, on = !!s.engine;
+  body.innerHTML = `
+    <div class="card accent"><div class="master"><label class="toggle" title="Unified engine"><input type="checkbox" data-switch="engine" ${on ? 'checked' : ''}><span></span></label><div><b>Unified engine</b><p class="sub">${on ? 'On. The engine runs and the website shows the panels switched on below.' : 'Off. Every engine endpoint answers "not found", the website shows none of its panels, and triage is the original triage.'}</p></div><span class="state ${on ? '' : 'off'}">${on ? 'ON' : 'OFF'}</span></div></div>
+    ${payload.looks_like_a_deployment ? '<div class="warn">This server looks like a real deployment (custom secret key, non-SQLite database). Set <code>MENOCARE_DEV_CONSOLE=false</code> on any server other people can reach.</div>' : ''}
+    <div class="card tight"><h2>Quick set</h2><p class="sub">Presets apply several switches at once.</p><div class="actions">${Object.entries(payload.presets).map(([key, text]) => `<button class="btn secondary small" data-preset="${key}" title="${esc(text)}">${esc(text.split(':')[0])}</button>`).join('')}</div></div>
+    ${GROUPS.map(([title, ...keys]) => `<details class="group" ${title === 'On the website' ? 'open' : ''}><summary>${esc(title)}<span class="count">${keys.filter((k) => INFO[k]).filter((k) => s[k]).length} on</span></summary><div class="body">
+      ${keys.map((k) => {
+        if (k === 'TRIAGE') return `<div class="sw"><div class="sw-text"><b>How the doctor's triage queue uses the engine</b>${s.triage_mode !== d.triage_mode ? '<span class="changed">changed</span>' : ''}<p>Off: the original queue. Shadow: the unified view is computed alongside and shown to doctors as a comparison; the original still decides. On: the unified view decides, in two ways only: an uncovered live red flag makes the patient urgent, and a lab-ruled-out alert stops counting.</p><div class="where"><span>↳ Doctor portal › Triage queue</span></div></div></div>
+          <div class="radio-row">${payload.triage_modes.map((m) => `<label><input type="radio" name="triage_mode" value="${m}" ${s.triage_mode === m ? 'checked' : ''}><span><b>${m}</b><small>${m === 'off' ? 'Original queue only' : m === 'shadow' ? 'Compare, original decides' : 'Unified view decides'}</small></span></label>`).join('')}</div>`;
+        if (k === 'FITTED') return `<div class="sw"><div class="sw-text"><b>Weights file</b><p>Path on this server to a file written by <code>backend/scripts/fit_evidence_model.py</code>. Leave blank to use the shipped weights only.</p></div><input type="text" id="fitted-path" placeholder="docs/models/evidence-fit.json" value="${esc(s.fitted_weights)}" style="max-width:330px"></div>`;
+        return switchRow(k, s, d, on);
+      }).join('')}</div></details>`).join('')}
+    <p class="tiny">Saved in <code>${esc(payload.file)}</code>. ${esc(payload.note)}</p>`;
+  const apply = async (changes, node) => {
+    try {
+      const updated = await api('/dev/console/switches', {changes}, true);
+      state.switches = updated; refreshPill(); VIEWS.switches(el);
+    } catch (err) { if (String(err.message).startsWith('401') || String(err.message).startsWith('403')) needsUnlock(node); else showErr(body, err); }
+  };
+  body.querySelectorAll('input[data-switch]').forEach((input) => input.addEventListener('change', () => apply({[input.dataset.switch]: input.checked}, input.closest('.sw, .card'))));
+  body.querySelectorAll('input[name="triage_mode"]').forEach((input) => input.addEventListener('change', () => apply({triage_mode: input.value}, input.closest('.sw'))));
+  body.querySelectorAll('button[data-preset]').forEach((b) => b.addEventListener('click', async () => {
+    try { state.switches = await api('/dev/console/switches', {preset: b.dataset.preset}, true); refreshPill(); VIEWS.switches(el); }
+    catch (err) { if (String(err.message).startsWith('401') || String(err.message).startsWith('403')) needsUnlock(body); else showErr(body, err); }
+  }));
+  $('#fitted-path', body)?.addEventListener('change', (e) => apply({fitted_weights: e.target.value.trim()}, e.target.closest('.sw')));
+};
+
+// =================================================================================================
+// ON THE WEBSITE
+// =================================================================================================
+function siteWhereYouStand(us) {
+  const rel = us.reliability, urgent = (us.tier_a || []).length > 0, s = us.patient_summary, locked = rel.gate === 'locked' && !urgent;
+  const progress = Math.max(0, Math.min(100, (rel.gate_count_days / Math.max(1, rel.gate_required_days)) * 100));
+  return `<div class="site-card"><h3>${esc(urgent ? s.headline : locked ? 'Screening builds as you log.' : s.headline)}</h3><p>${esc(urgent ? s.message : locked ? 'Regular check-ins are what let patterns become visible.' : s.message)}</p>
+    ${locked ? `<div class="site-bar"><i style="width:${progress}%"></i></div><p class="site-small">${rel.gate_count_days} of ${rel.gate_required_days} days logged. ${rel.gate_required_days - rel.gate_count_days} more unlocks pattern screening.</p>` : ''}</div>`;
+}
+function siteWeekAhead(fc) {
+  const symptoms = Object.values(fc?.symptoms || {}).filter((x) => x.confidence !== 'low');
+  if (!fc || symptoms.length === 0) return `<div class="site-hidden">Week ahead: hidden for this patient right now (too few recent check-ins to say anything useful).</div>`;
+  const word = (m) => m < 1 ? 'likely mild' : m < 2 ? 'mild to moderate' : m < 3 ? 'moderate' : 'heavy';
+  const tone = (m) => m >= 3 ? 'blush' : m >= 2 ? 'butter' : '';
+  return `<div class="site-card"><h3>${esc(fc.headline)}</h3><p>${esc(fc.message)}</p>${symptoms.map((x) => barRow(x.name, x.mean_week, 4, word(x.mean_week), tone(x.mean_week))).join('')}<p class="site-small">Based on ${symptoms.reduce((t, x) => Math.max(t, x.logged_days_30d), 0)} check-ins in the last 30 days. An outlook, not a promise.</p></div>`;
+}
+function siteClinicalEvidence(us, verdicts) {
+  const rel = us.reliability, conds = us.conditions.filter((c) => !['below_threshold', 'not_screened', 'not_applicable'].includes(c.status) || c.testing_recommended);
+  const gateLabel = rel.gate === 'open' ? 'Screening open' : rel.gate === 'degraded' ? 'Screening provisional' : rel.gate === 'paused' ? 'Screening paused' : `Screening locked · ${rel.gate_count_days} of ${rel.gate_required_days} days`;
+  const trust = rel.reliability_score >= 0.85 ? 'Trustworthy log' : rel.reliability_score >= 0.65 ? 'Thinner log' : 'Sparse log';
+  const st = us.stage || {};
+  const recorded = (code) => us.feedback?.by_condition?.[code]?.outcomes || {};
+  const term = (label, value) => Math.abs(value) < 0.005 ? '' : `<span class="chip ${value < 0 ? 'blush' : 'sage'}">${label} ${signed(value)}</span>`;
+  return `<div class="site-card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start"><div><h3>Clinical evidence</h3><p>As of ${esc(us.as_of)}. Evidence scores, not diagnoses; calibrated on no real outcomes yet.</p></div><div>${chip(gateLabel, rel.gate === 'open' || rel.gate === 'degraded' ? 'sage' : '')}${chip(trust + (rel.reporting_bias_suspected ? ' · logs mostly bad days' : ''))}</div></div>
+    ${(us.tier_a || []).map((f) => `<div class="flag"><b>${esc(f.title)}</b><br>${esc(f.evidence)}</div>`).join('')}
+    ${st.stage_label ? `<p><b>Stage from records:</b> ${esc(st.stage_label)} (${esc(st.confidence)} confidence)${['adjacent', 'disagree'].includes(st.agreement) && st.notes?.length ? ' · ' + esc(st.notes[st.notes.length - 1]) : ''}</p>` : ''}
+    ${conds.length === 0 ? `<p>${rel.gate === 'open' || rel.gate === 'degraded' ? 'No condition stands out from the current evidence.' : 'Symptom screening is paused, so no pattern is being assessed right now. Verified lab results still appear here.'}</p>` : conds.map((c) => `<div style="padding:9px 0;border-top:1px solid var(--line-2)"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>${esc(c.name)}</b>${chip(STATUS[c.status] || esc(c.status), TONE[c.status])}<span class="site-small" style="margin-left:auto">${pct(c.p)} evidence</span></div>
+      <div style="margin:5px 0">${term('Symptoms', c.symptom_logit)}${term('Labs', c.objective_logit)}${term('Rule-out', c.lab_logit)}</div>
+      ${verdicts ? `<div class="site-verdict"><span class="site-small">Your verdict:</span><br>${['confirmed', 'ruled_out', 'false_alarm', 'not_applicable'].map((o) => `<button data-code="${esc(c.code)}" data-outcome="${o}" aria-pressed="${recorded(c.code)[o] > 0}">${o.replace('_', ' ')}</button>`).join('')}</div>` : ''}</div>`).join('')}
+    ${us.feedback?.reviews ? `<p class="site-small">${us.feedback.reviews} verdict(s) recorded for this patient.</p>` : ''}</div>`;
+}
+function hidden(what) { return `<div class="site-hidden">${esc(what)}: hidden right now (its switch is off).</div>`; }
+function fromUnifiedState(response, extra) {
+  const us = response.unified_state || response, flags = FLAG_STATUSES;
+  return {patient: {name: 'Real patient', description: 'Loaded through the same endpoints the website uses.', kind: 'real'}, as_of: us.as_of,
+    baseline: {reliability: us.reliability, patient_summary: us.patient_summary, notable: us.conditions.filter((c) => flags.includes(c.status) || c.testing_recommended).map((c) => c.code),
+      conditions: us.conditions.map((c) => ({...c, criteria: c.legacy_criteria, workup: c.recommended_workup, notable: flags.includes(c.status) || c.testing_recommended}))},
+    stage: us.stage, tier_a: us.tier_a, triage_evidence: us.triage_evidence, forecast: extra?.forecast, full: us, feedback: us.feedback};
+}
+VIEWS.website = async (el) => {
+  el.innerHTML = `<h1>On the website</h1><p class="lead">With the switches as they are now, this is what the website shows. Open the real site, or preview it here with the demo accounts.</p>
+    <div class="card tight" id="w-now"><div class="empty">Checking…</div></div>
+    <div class="two"><div class="card"><h2>Preview here</h2><p class="sub">Sign in as a demo account. The preview calls the same endpoints the website calls.</p>
+        <div class="actions"><button class="btn" id="w-patient">Preview as demo patient</button><button class="btn secondary" id="w-doctor">Preview as demo doctor</button></div>
+        <p class="tiny" id="w-who" style="margin-top:10px"></p></div>
+      <div class="card"><h2>Open the real website</h2><p class="sub">Sign in there with the demo accounts.</p>
+        <div class="actions"><a class="btn secondary" target="_blank" rel="noopener" href="${WEBSITE}/#tab=insights">Patient portal › Health Insights ↗</a><a class="btn secondary" target="_blank" rel="noopener" href="${WEBSITE}/#tab=patients">Doctor portal › Patients ↗</a></div>
+        <p class="tiny">Patient <code>patient1@menocare.com</code> · Doctor <code>dr.sharma@apollo.com</code> · password <code>Password123#</code></p></div></div>
+    <div id="w-preview"></div>`;
+  try { const s = await api('/dev/console/website'); $('#w-now', el).innerHTML = `<b>Right now:</b> ${esc(s.summary)}`; } catch (err) { showErr($('#w-now', el), err); }
+  const preview = $('#w-preview', el);
+  const signIn = async (role) => { const user = await api('/auth/login', DEMO[role]); state.user = user; state.token = user.access_token; $('#w-who', el).textContent = `Signed in as ${user.full_name || user.email} (${user.role})`; return user; };
+  $('#w-patient', el).addEventListener('click', async () => {
+    preview.innerHTML = '<div class="empty">Loading (the dev server takes a few seconds)…</div>';
+    try {
+      await signIn('patient'); const site = (await api('/dev/console/website'));
+      let us = null, fc = null; try { us = await api('/analytics/unified-state', undefined, true); } catch (e) { if (!/404/.test(e.message)) throw e; }
+      try { fc = await api('/analytics/forecast', undefined, true); } catch (e) { if (!/404/.test(e.message)) throw e; }
+      preview.innerHTML = `<h2 style="margin:6px 0 10px">Patient portal · Health Insights</h2><div class="site"><p class="site-head">Health Insights</p>
+        ${site.panels.patient_note ? (us ? siteWhereYouStand(us.unified_state) : hidden('"Where you stand"')) : hidden('"Where you stand"')}
+        ${site.panels.patient_outlook ? (fc ? siteWeekAhead(fc) : hidden('"Week ahead"')) : hidden('"Week ahead"')}
+        ${us ? `<details><summary class="sub" style="cursor:pointer">Full detail of this patient's engine output</summary><div style="margin-top:12px">${renderDetail(fromUnifiedState(us, {forecast: fc}))}</div></details>` : '<p class="tiny">The engine is off, so there is nothing more to show: this is the website as it was before.</p>'}</div>`;
+    } catch (err) { preview.innerHTML = ''; showErr(preview, err); }
+  });
+  $('#w-doctor', el).addEventListener('click', async () => {
+    preview.innerHTML = '<div class="empty">Loading the triage queue (about seven seconds)…</div>';
+    try {
+      await signIn('doctor'); const queue = await api('/triage/queue', undefined, true); state.queue = queue;
+      preview.innerHTML = `<h2 style="margin:6px 0 10px">Doctor portal</h2><div class="card tight"><h2>Your patients</h2><p class="sub">Pick a patient to open her Overview, as the doctor sees it.</p><div class="list">${queue.map((t) => `<button data-pid="${esc(t.patient_id)}"><b>${esc(t.patient_name)}</b> · ${esc(t.priority_tier)} · score ${esc(t.priority_score)}<br><span class="tiny">${(t.reasons || []).slice(0, 2).map((r) => esc(r.reason_text)).join(' · ') || 'no reasons'}</span></button>`).join('')}</div></div><div id="w-patient-view"></div>`;
+      preview.querySelectorAll('button[data-pid]').forEach((b) => b.addEventListener('click', () => {
+        preview.querySelectorAll('button[data-pid]').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true');
+        loadDoctorPatient($('#w-patient-view', preview), b.dataset.pid);
+      }));
+      const first = preview.querySelector('button[data-pid]'); if (first) { first.setAttribute('aria-pressed', 'true'); loadDoctorPatient($('#w-patient-view', preview), first.dataset.pid); }
+    } catch (err) { preview.innerHTML = ''; showErr(preview, err); }
+  });
+};
+async function loadDoctorPatient(node, patientId) {
+  node.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const q = `?patient_id=${encodeURIComponent(patientId)}`;
+    let us = null; try { us = await api(`/analytics/unified-state${q}`, undefined, true); } catch (e) { if (!/404/.test(e.message)) throw e; }
+    const site = (await api('/dev/console/website'));
+    const t = (state.queue || []).find((x) => x.patient_id === patientId) || {};
+    node.innerHTML = `<div class="site" style="margin-top:14px"><p class="site-head">${esc(t.patient_name || 'Patient')}</p><p class="site-small">Overview · ${esc(t.straw_stage || '')} · triage ${esc(t.priority_tier || '')}${t.unified_evaluation?.changes?.length ? ` · unified view would change: ${esc(t.unified_evaluation.changes.join('; '))}` : ''}</p>
+      ${site.panels.doctor_evidence ? (us ? siteClinicalEvidence(us.unified_state, true) : hidden('"Clinical evidence"')) : hidden('"Clinical evidence"')}
+      ${us ? `<details><summary class="sub" style="cursor:pointer">Full detail</summary><div style="margin-top:12px">${renderDetail(fromUnifiedState(us))}</div></details>` : ''}</div>`;
+    node.querySelectorAll('button[data-outcome]').forEach((b) => b.addEventListener('click', async () => {
+      if (!window.confirm('Record this verdict on the real feedback table?')) return;
+      try { await api('/triage/feedback', {patient_id: patientId, condition_code: b.dataset.code, outcome: b.dataset.outcome}, true); loadDoctorPatient(node, patientId); } catch (err) { showErr(node, err); }
+    }));
+  } catch (err) { node.innerHTML = ''; showErr(node, err); }
+}
+
+// =================================================================================================
+// PLAYGROUND
+// =================================================================================================
+function pickerHtml() {
+  return `<label class="field">Where the patient comes from</label>
+    <select id="p-kind"><option value="scenario">A named scenario (each shows one behaviour)</option><option value="cohort">One of the seven clinical cohorts</option><option value="random">A generated patient (truth known)</option></select>
+    <div id="p-scenario-wrap"><label class="field">Scenario</label><select id="p-scenario"></select><p class="tiny" id="p-scenario-desc"></p></div>
+    <div id="p-cohort-wrap" hidden><label class="field">Cohort</label><select id="p-cohort"></select><label class="field">Day of the 180-day history</label><input type="number" id="p-days" min="1" max="180" value="180"></div>
+    <div id="p-random-wrap" hidden><label class="field">How she logs</label><select id="p-logger"><option value="daily">Daily</option><option value="sporadic">Sporadic (a random third of days)</option><option value="flare_only">Flare-only (mostly bad days)</option><option value="batch">Batch (typed in about twelve days late)</option></select><label class="field">Seed</label><input type="number" id="p-seed" min="1" max="9999" value="1"></div>
+    <label class="field">Evaluate this many days after the last entry</label><input type="number" id="p-later" min="0" max="400" value="0"><p class="tiny">Lets a red flag age out of its window, or a pause become "stale".</p>`;
+}
+function pickerInit(root, spec) {
+  const c = state.catalog;
+  $('#p-scenario', root).innerHTML = c.scenarios.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');
+  if (!spec) $('#p-scenario', root).value = 'hypothyroid_high_tsh';
+  $('#p-cohort', root).innerHTML = c.cohorts.map((s) => `<option value="${esc(s.name)}">${esc(s.label)}</option>`).join('');
+  if (spec) { $('#p-kind', root).value = spec.kind || 'scenario'; if (spec.name) { if (spec.kind === 'scenario') $('#p-scenario', root).value = spec.name; if (spec.kind === 'cohort') $('#p-cohort', root).value = spec.name; } if (spec.days) $('#p-days', root).value = spec.days; if (spec.logger) $('#p-logger', root).value = spec.logger; if (spec.seed) $('#p-seed', root).value = spec.seed; if (spec.days_later) $('#p-later', root).value = spec.days_later; }
+  const show = () => {
+    const kind = $('#p-kind', root).value;
+    $('#p-scenario-wrap', root).hidden = kind !== 'scenario'; $('#p-cohort-wrap', root).hidden = kind !== 'cohort'; $('#p-random-wrap', root).hidden = kind !== 'random';
+    const s = c.scenarios.find((x) => x.name === $('#p-scenario', root).value); $('#p-scenario-desc', root).textContent = s ? s.description : '';
+  };
+  ['p-kind', 'p-scenario'].forEach((id) => $('#' + id, root).addEventListener('change', show)); show();
+}
+function pickerSpec(root) {
+  const kind = $('#p-kind', root).value, spec = {kind, days_later: Number($('#p-later', root).value) || 0};
+  if (kind === 'scenario') spec.name = $('#p-scenario', root).value;
+  if (kind === 'cohort') { spec.name = $('#p-cohort', root).value; spec.days = Number($('#p-days', root).value) || 180; }
+  if (kind === 'random') { spec.logger = $('#p-logger', root).value; spec.seed = Number($('#p-seed', root).value) || 1; }
+  return spec;
+}
+function conditionsTable(conds) {
+  const row = (c) => `<tr><td><b>${esc(c.name)}</b><br><span class="tiny">${esc(c.kind === 'test_defined' ? 'test-defined' : 'symptom-pattern')} · prior ${pct(c.prior_p)} (${esc(c.prior_basis)})</span>${c.testing_recommended ? '<br>' + chip('test worth discussing', 'butter') : ''}</td>
+      <td>${chip(STATUS[c.status] || esc(c.status), TONE[c.status])}<br><span class="tiny">${esc(c.status_reason || '')}</span></td>
+      <td class="num">${pct(c.p)}${c.band_high - c.band_low > 0.01 ? `<br><span class="tiny">band ${pct(c.band_low)} to ${pct(c.band_high)}</span>` : ''}</td>
+      <td>${barRow('Symptoms', c.symptom_logit, 4, signed(c.symptom_logit) || '0', c.symptom_logit < 0 ? 'blush' : '')}${barRow('Labs and tests', c.objective_logit, 4, signed(c.objective_logit) || '0', c.objective_logit < 0 ? 'blush' : 'butter')}${barRow('Lab rule-out', c.lab_logit, 4, signed(c.lab_logit) || '0', 'blush')}<span class="tiny">${c.symptom_points} symptom points · ${c.objective_points} objective points</span>
+        ${(c.criteria || []).slice(0, 2).map((x) => `<br><span class="tiny">${esc(x)}</span>`).join('')}${c.workup && c.notable ? `<br><span class="tiny">Work-up: ${esc(c.workup)}</span>` : ''}</td></tr>`;
+  const notable = conds.filter((c) => c.notable), quiet = conds.filter((c) => !c.notable);
+  const head = '<colgroup><col style="width:26%"><col style="width:23%"><col style="width:11%"><col style="width:40%"></colgroup><thead><tr><th>Condition</th><th>Status</th><th class="num">Evidence</th><th>Why: the parts that add up</th></tr></thead>';
+  return `${notable.length ? `<table>${head}<tbody>${notable.map(row).join('')}</tbody></table>` : '<p class="empty">Nothing to report for this patient.</p>'}
+    ${quiet.length ? `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">${quiet.length} conditions with nothing to report right now</summary><table style="margin-top:8px">${head}<tbody>${quiet.map(row).join('')}</tbody></table></details>` : ''}`;
+}
+function renderDetail(data) {
+  const b = data.baseline, rel = b.reliability, conds = b.conditions, notable = conds.filter((c) => c.notable);
+  const st = data.stage || {}, fc = data.forecast || {}, te = data.triage_evidence || {};
+  const factors = [['Coverage', rel.factors.coverage], ['Flare-only', rel.factors.flare_only], ['Late-typed days', rel.factors.backfill], ['Identical answers', rel.factors.straight_lining]];
+  const h = [];
+  h.push(`<div class="card accent"><h2>${esc(data.patient.name)}</h2><p class="sub">${esc(data.patient.description || '')}</p><div>${chip(`as of ${esc(data.as_of)}`)}${data.patient.logger ? chip(`logger: ${esc(data.patient.logger)}`) : ''}${data.patient.seed != null ? chip(`seed ${esc(data.patient.seed)}`) : ''}${data.patient.days_later ? chip(`${esc(data.patient.days_later)} days after the last entry`) : ''}${(data.patient.truth || []).map((t) => chip(`truth: ${esc(t)}`, 'butter')).join('') || (data.patient.kind === 'random' ? chip('truth: nothing', 'sage') : '')}</div>
+    <p style="margin-top:10px"><b>What the patient is told:</b> ${esc(b.patient_summary.headline)} <span class="sub">${esc(b.patient_summary.message)}</span></p></div>`);
+  h.push(`<details class="layer" open><summary><b>Can the log be trusted?</b><span class="gist">${chip(`gate: ${esc(rel.gate)}`, rel.gate === 'open' ? 'sage' : rel.gate === 'degraded' ? 'butter' : '')} R = <b>${f2(rel.r)}</b></span></summary><div class="body">
+      <p class="sub">R is the weight on symptom evidence: 0 before the gate opens, 1 for a log that can be fully trusted. Lab evidence and red flags are never discounted.</p>
+      <div class="big" style="margin:6px 0 2px">R = ${f2(rel.r)}</div>
+      ${factors.map(([label, value]) => barRow(label, value, 1, f2(value))).join('')}
+      <p class="tiny">${esc(rel.gate_count_days)} of ${esc(rel.gate_required_days)} qualifying days recorded.${rel.legacy_continuity_gate && rel.legacy_continuity_gate !== rel.gate ? ` The legacy continuity check alone says "${esc(rel.legacy_continuity_gate)}".` : ''}${rel.gate_reason && rel.gate !== 'locked' ? ' ' + esc(rel.gate_reason) : ''}</p></div></details>`);
+  h.push(`<details class="layer" ${(data.tier_a || []).length ? 'open' : ''}><summary><b>Safety flags</b><span class="gist">${(data.tier_a || []).length ? chip(`${(data.tier_a || []).length} flag(s)`, 'blush') : 'none'}</span></summary><div class="body">
+      ${(data.tier_a || []).length ? data.tier_a.map((f) => `<div class="flag"><b>${esc(f.title)}</b> · ${esc(f.severity)}<br>${esc(f.evidence)}<br><span class="tiny">from ${esc((f.sources || []).join(', '))}${f.recency_window_days ? ` · windows ${esc(JSON.stringify(f.recency_window_days))}` : ''}</span></div>`).join('') : '<p class="sub">None. The four red flags (postmenopausal bleeding, chest pain, a swollen or painful leg, a crisis signal) are checked from day one.</p>'}</div></details>`);
+  h.push(`<details class="layer"><summary><b>Stage from records</b><span class="gist">${st.stage_label ? esc(st.stage_label) + ' · ' + esc(st.confidence) : 'not estimable'}</span></summary><div class="body">${st.stage_label ? `<p>${(st.basis || []).map(esc).join(' ')}</p>${(st.notes || []).map((n) => `<p class="tiny">${esc(n)}</p>`).join('')}${st.poi_suspected ? chip('POI possible', 'blush') : ''}` : `<p class="sub">Not estimable from the records.</p>${(st.notes || []).map((n) => `<p class="tiny">${esc(n)}</p>`).join('')}`}</div></details>`);
+  h.push(`<details class="layer" open><summary><b>Conditions</b><span class="gist">${notable.length ? notable.map((c) => esc(c.name.split('(')[0].trim())).join(', ') : 'nothing to report'}</span></summary><div class="body">
+      <p class="tiny">Green helps the condition, red argues against it. Test-defined conditions are decided by their test.</p>${conditionsTable(conds)}</div></details>`);
+  if (fc.symptoms && Object.keys(fc.symptoms).length) {
+    const first = Object.values(fc.symptoms)[0];
+    h.push(`<details class="layer"><summary><b>Week ahead</b><span class="gist">${esc(fc.headline)}</span></summary><div class="body"><p class="sub">${esc(fc.message)}</p>${Object.values(fc.symptoms).map((s) => barRow(s.name, s.mean_week, 4, `${esc(s.confidence)} confidence`, s.mean_week >= 3 ? 'blush' : s.mean_week >= 2 ? 'butter' : '')).join('')}<p class="tiny">Own backtest: forecast error ${f2(first.backtest.mae_forecast)} against "last value" ${f2(first.backtest.mae_last_value)} (0–4 scale).</p></div></details>`);
+  }
+  h.push(`<details class="layer"><summary><b>What the triage queue reads</b><span class="gist">${te.tier_a_present ? chip('red flag present', 'blush') : 'no red flag'}</span></summary><div class="body"><div>${chip(`stage from records: ${esc(te.data_stage || 'not estimable')}`)}${te.stage_disagreement ? chip('stage disagrees with the profile', 'butter') : ''}${(te.screening_pattern_codes || []).map((x) => chip(`strong: ${esc(x)}`, 'butter')).join('')}${(te.confirmed_by_test_codes || []).map((x) => chip(`lab-confirmed: ${esc(x)}`, 'butter')).join('')}${(te.ruled_out_codes || []).map((x) => chip(`ruled out: ${esc(x)}`, 'sage')).join('')}</div><p class="tiny">The queue never takes a tier from here. In "on" mode it changes in two ways only: an uncovered live red flag makes the patient urgent, and a lab-ruled-out alert stops counting.</p></div></details>`);
+  h.push(`<details><summary class="sub" style="cursor:pointer">Raw JSON (everything the engine returned)</summary><pre>${esc(JSON.stringify(data.full || data, null, 1))}</pre></details>`);
+  return h.join('');
+}
+VIEWS.playground = async (el) => {
+  el.innerHTML = `<h1>Playground</h1><p class="lead">Run the engine on a made-up patient and read the answer layer by layer. No real patient is involved.</p><div class="empty">Loading the patients…</div>`;
+  if (!state.catalog) state.catalog = await api('/dev/console/catalog');
+  el.innerHTML = `<h1>Playground</h1><p class="lead">Run the engine on a made-up patient and read the answer layer by layer. No real patient is involved.</p>
+    <div class="two"><div class="card"><h2>Pick a patient</h2>${pickerHtml()}<div class="actions"><button class="btn" id="p-run">Run the engine</button><button class="btn secondary" id="p-surprise">Surprise me</button></div></div>
+      <div id="p-results"><div class="card"><div class="empty">Pick a patient and run the engine.</div></div></div></div>`;
+  pickerInit(el, state.spec);
+  const run = async () => {
+    const btn = $('#p-run', el); if (btn) btn.disabled = true; const out = $('#p-results', el); out.innerHTML = '<div class="empty">Running…</div>';
+    try { state.spec = pickerSpec(el); const data = await api('/dev/console/evaluate', {spec: state.spec, parts_off: []}); state.result = data; out.innerHTML = renderDetail(data) + `<div class="actions"><button class="btn" data-go="parts">See what each part does for this patient →</button></div>`; out.querySelector('[data-go]').addEventListener('click', () => go('parts')); }
+    catch (err) { out.innerHTML = ''; showErr(out, err); } finally { if (btn) btn.disabled = false; }
+  };
+  $('#p-run', el).addEventListener('click', run);
+  $('#p-surprise', el).addEventListener('click', () => {
+    const kind = ['scenario', 'cohort', 'random'][Math.floor(Math.random() * 3)];
+    $('#p-kind', el).value = kind; $('#p-kind', el).dispatchEvent(new Event('change'));
+    if (kind === 'scenario') $('#p-scenario', el).selectedIndex = Math.floor(Math.random() * $('#p-scenario', el).options.length);
+    if (kind === 'cohort') { $('#p-cohort', el).selectedIndex = Math.floor(Math.random() * $('#p-cohort', el).options.length); $('#p-days', el).value = 1 + Math.floor(Math.random() * 180); }
+    if (kind === 'random') { $('#p-logger', el).selectedIndex = Math.floor(Math.random() * 4); $('#p-seed', el).value = 1 + Math.floor(Math.random() * 999); }
+    $('#p-kind', el).dispatchEvent(new Event('change')); run();
+  });
+  run();
+};
+
+// =================================================================================================
+// WHAT EACH PART DOES
+// =================================================================================================
+VIEWS.parts = async (el) => {
+  el.innerHTML = `<h1>What each part does</h1><p class="lead">The same patient with one part of the model switched off at a time. Only the cells that changed are highlighted, so each part's job is visible directly. These are practice switches: they change nothing on the website. To change the website, use <a href="#" data-go="switches">Switches</a>.</p>
+    <div class="card tight"><h2>Patient</h2><div id="parts-patient" class="sub"><button class="btn secondary small" id="parts-pick">Choose a patient in the Playground</button></div></div><div id="parts-results"></div>`;
+  el.querySelector('[data-go]').addEventListener('click', (e) => { e.preventDefault(); go('switches'); });
+  $('#parts-pick', el).addEventListener('click', () => go('playground'));
+  if (!state.result) return;
+  $('#parts-patient', el).innerHTML = `<b>${esc(state.result.patient.name)}</b> · ${esc(state.result.patient.description || '')} <button class="btn quiet small" id="parts-change">change</button>`;
+  $('#parts-change', el).addEventListener('click', () => go('playground'));
+  const parts = state.catalog?.parts || (state.catalog = await api('/dev/console/catalog')).parts;
+  $('#parts-results', el).innerHTML = `<div class="card"><h2>Compare</h2><p class="sub">Tick the parts to compare.</p>${parts.map((p) => `<label style="display:flex;gap:9px;align-items:flex-start;margin:8px 0;font-weight:400"><input type="checkbox" class="part" value="${esc(p.key)}" checked><span><b>${esc(p.label)}</b><br><span class="tiny">${esc(p.explanation)}</span></span></label>`).join('')}<div class="actions"><button class="btn" id="parts-run">Compare</button></div></div><div id="parts-out"></div>`;
+  const compare = async () => {
+    const chosen = [...el.querySelectorAll('.part:checked')].map((x) => x.value); if (!chosen.length) return;
+    const out = $('#parts-out', el); out.innerHTML = '<div class="empty">Running…</div>';
+    try {
+      const data = await api('/dev/console/evaluate', {spec: state.spec, parts_off: chosen}); const base = data.baseline;
+      const cards = chosen.map((key) => {
+        const v = data.variants[key]; if (!v) return '';
+        const part = parts.find((p) => p.key === key);
+        const rows = base.conditions.map((c) => ({base: c, off: v.conditions.find((x) => x.code === c.code)})).filter((r) => r.base.status !== r.off.status || Math.abs(r.base.p - r.off.p) >= 0.005);
+        return {key, changed: rows.length > 0 || base.reliability.r !== v.reliability.r, html: `<div class="card"><h2>${esc(part.label)} switched off</h2><p class="sub">${esc(part.explanation)}</p>
+          <div>${chip(`R: ${f2(base.reliability.r)} → ${f2(v.reliability.r)}`, base.reliability.r !== v.reliability.r ? 'butter' : 'sage')}${chip(`gate: ${esc(v.reliability.gate)}`)}${chip(`flagged: ${base.notable.length} → ${v.notable.length}`, base.notable.length !== v.notable.length ? 'butter' : 'sage')}</div>
+          ${rows.length ? `<table style="margin-top:12px"><thead><tr><th>Condition</th><th>As shipped</th><th>With the part off</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.base.name)}</td><td>${chip(STATUS[r.base.status] || esc(r.base.status), TONE[r.base.status])} ${pct(r.base.p)}</td><td><span class="hl">${chip(STATUS[r.off.status] || esc(r.off.status), TONE[r.off.status])} ${pct(r.off.p)}</span></td></tr>`).join('')}</tbody></table>` : '<p class="empty" style="margin-top:10px">Nothing changed for this patient: the part has nothing to act on here.</p>'}</div>`};
+      });
+      out.innerHTML = cards.sort((a, b) => Number(b.changed) - Number(a.changed)).map((c) => c.html).join('') + (!cards.some((c) => c.changed) ? '<div class="callout">No part changed anything for this patient. Try the backfilled, flare-only or day-29 scenarios, or a generated flare-only patient.</div>' : '');
+    } catch (err) { out.innerHTML = ''; showErr(out, err); }
+  };
+  $('#parts-run', el).addEventListener('click', compare);
+  compare();
+};
+
+// =================================================================================================
+// TOOLS
+// =================================================================================================
+const TOOLS = [['stage', 'Stage estimator'], ['forecast', 'Forecast'], ['questions', 'Question ranking'], ['feedback', 'Feedback lab']];
+VIEWS.tools = async (el) => {
+  el.innerHTML = `<h1>Tools</h1><p class="lead">Small sandboxes, one for each part of the engine. Nothing here touches the website.</p><div class="subnav">${TOOLS.map(([key, label]) => `<button data-tool="${key}" aria-pressed="${key === state.tool}">${label}</button>`).join('')}</div><div id="tool-body"></div>`;
+  el.querySelectorAll('button[data-tool]').forEach((b) => b.addEventListener('click', () => { state.tool = b.dataset.tool; el.querySelectorAll('button[data-tool]').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); side.querySelectorAll('button').forEach((x) => x.setAttribute('aria-current', 'false')); side.querySelector(`button[data-go="tools:${state.tool}"]`)?.setAttribute('aria-current', 'true'); TOOL_VIEWS[state.tool]($('#tool-body', el)); }));
+  TOOL_VIEWS[state.tool]($('#tool-body', el));
+};
+function answerBlock(name, outcomes) {
+  const touched = Object.keys(outcomes[0]?.conditions || {});
+  const inner = touched.length
+    ? `<table><thead><tr><th>Answer</th><th class="num">Likely</th>${touched.map((c) => `<th class="num">${esc(c.replace(/_/g, ' ').toLowerCase())}</th>`).join('')}</tr></thead><tbody>${outcomes.map((a) => `<tr><td>${a.level}</td><td class="num">${pct(a.likelihood)}</td>${touched.map((c) => `<td class="num">${pct(a.conditions[c])}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+    : '<p class="empty">This question does not feed any condition in the model yet.</p>';
+  return `<h3 style="margin-top:14px">${esc(name)}</h3>${inner}`;
+}
+const TOOL_VIEWS = {};
+TOOL_VIEWS.stage = (el) => {
+  el.innerHTML = `<div class="two"><div class="card"><h2>Derive the stage from records</h2><p class="sub">STRAW+10 applied to bleeding history, surgery, medication and FSH.</p>
+      <label class="field">Consecutive cycle lengths in days</label><input type="text" id="s-cycles" value="28, 28, 36, 30, 38, 29, 37">
+      <label class="field">Days since the last period (0 uses the cycles)</label><input type="number" id="s-amen" min="0" max="4000" value="0">
+      <label class="field">Age</label><input type="number" id="s-age" min="20" max="80" value="48">
+      <label class="field">Stage on the profile</label><select id="s-reported"><option value="">Not recorded</option><option value="reproductive_late">Late reproductive</option><option value="early_transition" selected>Early transition</option><option value="late_transition">Late transition</option><option value="early_postmenopause">Early postmenopause</option><option value="late_postmenopause">Late postmenopause</option><option value="induced_or_surgical">Induced or surgical</option></select>
+      <label class="field">Surgery</label><select id="s-surgical"><option value="">None recorded</option><option value="hysterectomy">Hysterectomy</option><option value="ablation">Endometrial ablation</option><option value="oophorectomy">Both ovaries removed</option></select>
+      <label class="field">Hormonal method</label><select id="s-hormonal"><option value="">None</option><option value="iud">Hormonal IUD (Mirena)</option><option value="progestin">Progestin-only pill or implant</option><option value="combined_pill">Combined pill</option><option value="cyclical_hrt">Cyclical HRT</option></select>
+      <label class="field">FSH results in mIU/mL (blank for none)</label><input type="text" id="s-fsh" value="">
+      <label class="field">Days ago each was drawn</label><input type="text" id="s-fsh-ago" value="">
+      <div class="actions"><button class="btn" id="s-run">Estimate the stage</button></div><p class="tiny">Try: <code>28, 28, 28, 28, 28</code> · <code>28, 36, 30, 38, 29, 37</code> · 400 days since the last period · a hormonal IUD · FSH <code>31, 28</code> drawn <code>40, 5</code> days ago at age 33.</p></div>
+      <div id="s-results"><div class="card"><div class="empty">The result appears here.</div></div></div></div>`;
+  $('#s-run', el).addEventListener('click', async () => {
+    const nums = (id) => $(id, el).value.split(',').map((x) => Number(x.trim())).filter((x) => !Number.isNaN(x));
+    try {
+      const r = await api('/dev/console/stage', {cycle_lengths: nums('#s-cycles'), amenorrhea_days: Number($('#s-amen', el).value) || 0, age: Number($('#s-age', el).value) || 48, reported_stage: $('#s-reported', el).value, surgical: $('#s-surgical', el).value, hormonal: $('#s-hormonal', el).value, fsh_values: nums('#s-fsh'), fsh_days_ago: nums('#s-fsh-ago')});
+      const label = r.agreement === 'agree' ? chip('matches the profile', 'sage') : r.agreement === 'adjacent' ? chip('one stage away from the profile', 'butter') : r.agreement === 'disagree' ? chip('disagrees with the profile', 'blush') : chip('cannot be compared with the profile', '');
+      $('#s-results', el).innerHTML = `<div class="card accent"><h2>${r.stage_label ? esc(r.stage_label) : 'Not estimable from cycles'}</h2><div>${chip(`${esc(r.confidence)} confidence`)}${chip(`from ${esc(r.applicability)}`)}${label}${r.poi_suspected ? chip('POI possible', 'blush') : ''}</div>
+        <dl class="kv"><dt>Why</dt><dd>${(r.basis || []).map(esc).join(' ') || '–'}</dd><dt>Notes</dt><dd>${(r.notes || []).map(esc).join(' ') || '–'}</dd><dt>Cycle intervals</dt><dd>${esc((r.evidence.cycle_intervals || []).join(', ') || 'none')}</dd><dt>Largest change between consecutive cycles</dt><dd>${r.evidence.largest_consecutive_difference_days} days</dd><dt>Days since last period</dt><dd>${r.evidence.amenorrhea_days}</dd><dt>FSH above 25 twice, four weeks apart</dt><dd>${r.fsh.elevated_on_two_occasions ? 'yes' : 'no'}</dd></dl></div>`;
+    } catch (err) { $('#s-results', el).innerHTML = ''; showErr($('#s-results', el), err); }
+  });
+};
+TOOL_VIEWS.forecast = (el) => {
+  el.innerHTML = `<div class="two"><div class="card"><h2>Forecast the week ahead</h2><p class="sub">A damped-trend forecast. The band comes from the patient's own backtest errors, and the backtest is shown against two naive rivals.</p>
+      <label class="field">Shape of the last 45 days</label><select id="f-pattern"><option value="flat">Flat and calm</option><option value="rising">Getting worse</option><option value="falling">Easing</option><option value="cyclical">Cyclical (roughly fortnightly)</option><option value="noisy" selected>Noise around moderate</option></select>
+      <label class="field">Day-to-day noise</label><input type="range" id="f-noise" min="0" max="2" step="0.1" value="0.4">
+      <label class="field">Days ahead</label><input type="range" id="f-horizon" min="1" max="14" step="1" value="7">
+      <label class="field">Symptom</label><select id="f-symptom"><option value="PH_FT">Fatigue</option><option value="SL_SQ">Sleep disruption</option><option value="VM_NS">Night sweats</option><option value="PS_MD">Mood</option></select>
+      <div class="actions"><button class="btn" id="f-run">Forecast</button></div></div><div id="f-results"><div class="card"><div class="empty">The forecast appears here.</div></div></div></div>`;
+  const run = async () => {
+    try {
+      const r = await api('/dev/console/forecast', {pattern: $('#f-pattern', el).value, horizon: Number($('#f-horizon', el).value), noise: Number($('#f-noise', el).value), symptom: $('#f-symptom', el).value});
+      const s = r.symptoms[$('#f-symptom', el).value] || Object.values(r.symptoms)[0]; if (!s) return;
+      const hist = r.history, path = s.mean_by_day, n = hist.length, w = 640, hgt = 170, pad = 8;
+      const all = hist.concat(path), lo = Math.min(...all) - 0.3, hi = Math.max(...all) + 0.3;
+      const x = (i) => pad + (i / (n + path.length - 1)) * (w - 2 * pad), y = (v) => hgt - pad - ((v - lo) / (hi - lo)) * (hgt - 2 * pad);
+      const line = (arr, off) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i + off).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      const half = s.interval_high != null ? (s.interval_high - path[0]) : 0;
+      const upper = path.map((v, i) => `${x(i + n).toFixed(1)},${y(Math.min(4, v + half)).toFixed(1)}`);
+      const lower = path.map((v, i) => `${x(i + n).toFixed(1)},${y(Math.max(0, v - half)).toFixed(1)}`).reverse();
+      const band = upper.concat(lower).join(' ');
+      $('#f-results', el).innerHTML = `<div class="card accent"><h2>${esc(r.headline)}</h2><p class="sub">${esc(r.message)}</p><svg class="chart" viewBox="0 0 ${w} ${hgt + 20}" role="img" aria-label="History and forecast"><path d="M${x(n - 1)},${y(lo)} L${x(n - 1)},${y(hi)}" stroke="#E8DFD0" stroke-dasharray="4 4"/>${half ? `<polygon points="${band}" fill="#F9ECC9" opacity=".85"/>` : ''}<path d="${line(hist, 0)}" fill="none" stroke="#5E8F6B" stroke-width="2"/><path d="${line(path, n)}" fill="none" stroke="#4A5F43" stroke-width="2.5"/><text x="${x(n - 1).toFixed(0)}" y="13" font-size="11" fill="#7C7F76" text-anchor="end">logged</text><text x="${(x(n) + 6).toFixed(0)}" y="13" font-size="11" fill="#4A5F43">forecast</text></svg>
+        <dl class="kv"><dt>Week average</dt><dd>${f2(s.mean_week)} of 4</dd><dt>Chance of a flare (3 or 4) in the next 7 days</dt><dd>${s.flare_chance_7d == null ? '–' : pct(s.flare_chance_7d)}</dd><dt>Backtest: forecast error</dt><dd>${f2(s.backtest.mae_forecast)}</dd><dt>Backtest: "last value" error</dt><dd>${f2(s.backtest.mae_last_value)}</dd><dt>Beats the naive rival</dt><dd>${s.beats_naive ? 'yes (or within 5%)' : 'no: the forecast admits it is guessing'}</dd><dt>Confidence</dt><dd>${esc(s.confidence)}</dd></dl>
+        <p class="tiny">Left of the dashed line: ${n} days of history. Right: the forecast for the next ${r.horizon_days} days; the band is the 80% interval sized from this patient's own one-step errors.</p></div>`;
+    } catch (err) { $('#f-results', el).innerHTML = ''; showErr($('#f-results', el), err); }
+  };
+  $('#f-run', el).addEventListener('click', run); run();
+};
+TOOL_VIEWS.questions = (el) => {
+  el.innerHTML = `<div class="card"><h2>Which question to ask next, and why</h2><p class="sub">Each rotating question is played forward for every possible answer. The one whose answer is expected to shrink uncertainty most goes first. A question the patient always answers the same way carries nothing. Uses the Playground's current patient.</p><div class="actions"><button class="btn" id="q-run">Rank</button><button class="btn secondary" id="q-pick">Pick a patient</button></div></div><div id="q-results"><div class="card"><div class="empty">${state.result ? 'Press Rank.' : 'Pick a patient in the Playground first.'}</div></div></div>`;
+  $('#q-pick', el).addEventListener('click', () => go('playground'));
+  const run = async () => {
+    if (!state.result) return go('playground');
+    try {
+      const p = state.result.question_plan, names = Object.fromEntries(p.questions.map((q) => [q.code, q.name])), max = Math.max(...p.questions.map((q) => q.expected_information_gain_bits), 0.0001);
+      $('#q-results', el).innerHTML = `<div class="two"><div class="card"><h2>Ranking</h2><p class="tiny">Uncertainty before asking: ${f2(p.entropy_before_bits)} bits across the 15 conditions.</p><table><thead><tr><th>Question</th><th>Expected gain</th><th>Tells us about</th></tr></thead><tbody>${p.questions.slice(0, 10).map((q, i) => `<tr><td>${i + 1}. ${esc(q.name)}<br><span class="tiny">${esc(q.code)}</span></td><td>${barRow('', q.expected_information_gain_bits, max, f2(q.expected_information_gain_bits) + ' bits', 'butter')}</td><td class="tiny">${(q.conditions || []).map((c) => esc(c.replace(/_/g, ' ').toLowerCase())).join(', ') || 'nothing modelled yet'}</td></tr>`).join('')}</tbody></table></div>
+        <div class="card"><h2>What each answer would do</h2><p class="tiny">Probability of each condition after the answer, and how likely that answer is for this patient.</p>${Object.keys(p.answers || {}).slice(0, 3).map((code) => answerBlock(names[code] || code, p.answers[code])).join('')}</div></div>`;
+    } catch (err) { $('#q-results', el).innerHTML = ''; showErr($('#q-results', el), err); }
+  };
+  $('#q-run', el).addEventListener('click', run);
+};
+TOOL_VIEWS.feedback = (el) => {
+  el.innerHTML = `<div class="two"><div class="card"><h2>What clinician feedback does</h2><p class="sub">A sandbox with a known truth. You decide how often clinicians would confirm a flag and how much symptoms really drive it. The engine then fits its weights to those verdicts and reports how far off its own numbers were.</p>
+      <label class="field">Number of verdicts: <span id="fb-n-v"></span></label><input type="range" id="fb-n" min="40" max="600" step="10" value="160">
+      <label class="field">Share of flags clinicians confirm: <span id="fb-rate-v"></span></label><input type="range" id="fb-rate" min="0.1" max="0.9" step="0.05" value="0.6">
+      <label class="field">How much symptoms truly matter: <span id="fb-effect-v"></span></label><input type="range" id="fb-effect" min="0" max="0.8" step="0.05" value="0.6">
+      <label class="field">What the shipped model implied at the low end: <span id="fb-low-v"></span></label><input type="range" id="fb-low" min="0.05" max="0.95" step="0.05" value="0.2">
+      <label class="field">…and at the high end: <span id="fb-high-v"></span></label><input type="range" id="fb-high" min="0.05" max="0.95" step="0.05" value="0.6">
+      <div class="actions"><button class="btn" id="fb-run">Fit to the verdicts</button></div></div><div id="fb-results"><div class="card"><div class="empty">The fit appears here.</div></div></div></div>`;
+  const bind = (id) => { const input = $('#' + id, el), out = $('#' + id + '-v', el); const update = () => { out.textContent = id === 'fb-n' ? input.value : Number(input.value).toFixed(2); }; input.addEventListener('input', update); update(); };
+  ['fb-n', 'fb-rate', 'fb-effect', 'fb-low', 'fb-high'].forEach(bind);
+  const run = async () => {
+    try {
+      const r = await api('/dev/console/feedback-lab', {verdicts: Number($('#fb-n', el).value), confirmed_rate: Number($('#fb-rate', el).value), symptom_effect: Number($('#fb-effect', el).value), model_p_low: Number($('#fb-low', el).value), model_p_high: Number($('#fb-high', el).value)});
+      const f = r.fit, rec = f.recalibration_of_shipped_model, m = f.metrics;
+      $('#fb-results', el).innerHTML = (f.fitted ? `<div class="card accent"><h2>Weights fitted to the verdicts</h2><div>${chip(`from ${f.n} verdicts`)}${chip(`version ${esc(r.version)}`)}</div><dl class="kv"><dt>Learned weight on symptoms</dt><dd>${f2(f.weights.symptom_points)} per 50 points</dd><dt>Learned weight on labs</dt><dd>${f2(f.weights.objective_points)}</dd><dt>Learned weight on trust in the log</dt><dd>${f2(f.weights.reliability)}</dd><dt>Discrimination on unseen verdicts</dt><dd>AUROC ${f2(m.auroc)} (0.5 is chance)</dd><dt>Brier score</dt><dd>${f2(m.brier)} (lower is better)</dd></dl></div>` : `<div class="card"><h2>Not fitted</h2><p class="sub">${esc(f.reason || '')}</p></div>`)
+        + (rec ? `<div class="card"><h2>How far the shipped numbers were off</h2><p class="sub">A slope of 1 and an intercept of 0 would mean they were right.</p><div>${chip(`slope ${f2(rec.calibration_slope)}${rec.calibration_slope < 0.9 ? ' (too extreme)' : ''}`, rec.calibration_slope < 0.9 ? 'butter' : 'sage')}${chip(`intercept ${signed(rec.calibration_intercept) || '0'}${rec.calibration_intercept > 0.2 ? ' (under-confident)' : rec.calibration_intercept < -0.2 ? ' (over-confident)' : ''}`, Math.abs(rec.calibration_intercept) > 0.2 ? 'butter' : 'sage')}</div></div>` : '');
+    } catch (err) { $('#fb-results', el).innerHTML = ''; showErr($('#fb-results', el), err); }
+  };
+  $('#fb-run', el).addEventListener('click', run); run();
+};
+
+// =================================================================================================
+// DATA
+// =================================================================================================
+const VARIANT_NAMES = {unified:'unified', no_reliability:'no reliability discount', no_gate:'no 30-day gate', no_lab_rule_out:'no lab rule-out', legacy:'legacy alert rule', logistic:'logistic regression (fitted)'};
+const ablationTable = (a) => table(['Variant', 'Called', 'Sensitivity', 'False positives', 'AUROC', 'Brier', 'Calibration slope'], Object.entries(a.variants).map(([k, m]) => [esc(VARIANT_NAMES[k] || k), pct(m.call_rate), f2(m.sensitivity), (m.false_positive_rate * 100).toFixed(1) + '%', f2(m.auroc), f2(m.brier), f2(m.calibration_slope)]));
+VIEWS.data = async (el) => {
+  el.innerHTML = `<h1>Real data and experiments</h1><p class="lead">The numbers behind the priors (NHANES, real public data) and the ablation study (synthetic patients).</p><div id="d-results"><div class="empty">Loading…</div></div>`;
+  const out = $('#d-results', el);
+  try {
+    const d = await api('/dev/console/data'); const n = d.files['nhanes-priors.json'], a = d.files['unified-ablation-synthetic-2026-12-17.json']; let html = '';
+    if (n) {
+      const rows = n.prevalence.filter((r) => r.group === 'all' || r.group === 'periods_stopped').map((r) => [esc(r.flag.replace(/_/g, ' ')), esc(r.group === 'all' ? 'all women 40–59' : r.value === 'True' ? 'periods stopped' : 'periods continuing'), `${r.n}`, `${(r.prevalence * 100).toFixed(1)}%`, `${(r.ci_low * 100).toFixed(1)} to ${(r.ci_high * 100).toFixed(1)}`]);
+      html += `<div class="card"><h2>NHANES: real public data behind the priors</h2><p class="sub">${n.n_main} women aged 40–59 (2017–2018) and ${n.n_thyroid} (2011–2012, thyroid), weighted to the US population.</p>${table(['Measure', 'Group', 'n', 'Prevalence', '95% interval'], rows)}<h3 style="margin-top:14px">Symptoms alone (out-of-fold AUROC, 0.5 is chance)</h3>${table(['Outcome', 'AUROC'], Object.entries(n.symptom_only || {}).map(([k, v]) => [esc(k.replace(/_/g, ' ')), v.auroc != null ? f2(v.auroc) : esc(v.note || '')]))}</div>`;
+    }
+    if (a) html += `<div class="card"><h2>Ablation on synthetic patients</h2><p class="sub">${a.n_test} test patients, seed ${a.seed}. Simulation, not evidence.</p>${ablationTable(a)}</div>`;
+    html += `<div class="card tight"><h2>Re-run the ablation</h2><p class="sub">A smaller fresh run (120 + 120 patients, about ten seconds). Changing nothing on the website; it needs a clinician sign-in because it uses the server's processor.</p><div class="actions"><button class="btn" id="d-ablation">Run it</button></div></div><div id="d-abl"></div>`;
+    out.innerHTML = html || '<div class="card">No saved reports found.</div>';
+    $('#d-ablation', el).addEventListener('click', async (e) => {
+      const btn = e.currentTarget; if (!state.user || state.user.role !== 'doctor') return needsUnlock($('#d-abl', el));
+      btn.disabled = true; $('#d-abl', el).innerHTML = '<div class="empty">Running…</div>';
+      try { $('#d-abl', el).innerHTML = `<div class="card accent"><h2>Fresh run</h2>${ablationTable(await api('/dev/console/ablation', {n: 120, seed: 7}, true))}</div>`; }
+      catch (err) { $('#d-abl', el).innerHTML = ''; showErr($('#d-abl', el), err); } finally { btn.disabled = false; }
+    });
+  } catch (err) { out.innerHTML = ''; showErr(out, err); }
+};
+
+// =================================================================================================
+// GUIDE
+// =================================================================================================
+VIEWS.guide = (el) => {
+  el.innerHTML = `<h1>Guide</h1><p class="lead">Every idea the console shows, in plain words.</p><div class="card"><div class="toc">
+    <p><b>Symptom score.</b> One 0–24 number: an exponentially weighted mean (10-day half-life) of the six daily core symptoms, on complete check-in days only. Missing days are not zeros.</p>
+    <p><b>The gate.</b> Symptom rules need 30 qualifying days (complete, logged on time, with at most three late-typed days counted) plus a recent density. Before that the engine refuses to screen symptoms, and says so. Red flags and verified labs are never gated.</p>
+    <p><b>R, the reliability weight.</b> A 0-to-1 number for how much the symptom log can be trusted right now. Coverage, flare-only logging, late-typed days and identical answers multiply. It scales symptom evidence only.</p>
+    <p><b>Log-odds attribution.</b> Each condition's probability is built from parts that add up exactly: the prior (population prevalence), symptom evidence (scaled by R), objective evidence (labs and tests) and the lab rule-out. Green helps the condition, red argues against it.</p>
+    <p><b>The band.</b> The same evidence at the patient's R and at full trust. A thin log gives a wide band. It is derived, not assigned.</p>
+    <p><b>Statuses.</b> Test-defined conditions (thyroid, blood sugar, iron, bone, sleep apnoea, POI, lipids) are decided by the test; symptoms only ask whether to test. Symptom-pattern conditions are decided by the evidence.</p>
+    <p><b>Tier A.</b> Four red flags evaluated from day one and never discounted: postmenopausal bleeding, chest pain, a unilateral swollen or painful leg, and a crisis signal.</p>
+    <p><b>Triage modes.</b> Off: the original queue. Shadow: the unified view is computed alongside as a comparison. On: the unified view decides, in two ways only.</p>
+    <p><b>Not calibrated.</b> The probabilities are evidence scores on a probability scale. Five priors come from NHANES; the rest are provisional. No claim about real-world accuracy has been validated.</p>
+  </div></div>`;
+};
+
+// ---- boot ---------------------------------------------------------------------------------------
+refreshPill();
+go('home');
+</script>
+</body>
+</html>

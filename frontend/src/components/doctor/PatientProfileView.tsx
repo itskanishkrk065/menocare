@@ -46,6 +46,7 @@ import {
 import { SymptomTrendsChart } from '../patient/SymptomTrendsChart';
 import { HrtProtocolAdvisor } from './HrtProtocolAdvisor';
 import { TelehealthConsultationRoom } from './TelehealthConsultationRoom';
+import { ClinicalStatePanel } from '../shared/clinical/ClinicalStatePanel';
 import { DoctorChatHub } from './DoctorChatHub';
 import {
   AnimatedAccordion,
@@ -1852,6 +1853,9 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
                     </button>
                   </div>
                 </section>
+
+                {/* Unified clinical evidence: data quality, safety flags, stage from records, per-condition evidence */}
+                <ClinicalStatePanel patientId={patientId} />
 
                 {/* BAND 2: Balanced 7/5 Row (Priority Flags + Latest Symptom Updates) */}
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
