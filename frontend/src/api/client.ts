@@ -389,4 +389,37 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ status: newStatus }),
     }),
+
+  // Unified clinical engine (state, stage, forecast, question ranking, clinician feedback)
+  getUnifiedState: (patientId?: string, clientDate?: string) => {
+    const params = new URLSearchParams();
+    if (patientId) params.set('patient_id', patientId);
+    if (clientDate) params.set('client_date', clientDate);
+    const query = params.toString();
+    return apiRequest<any>(`/analytics/unified-state${query ? `?${query}` : ''}`);
+  },
+  getStageEstimate: (patientId?: string, clientDate?: string) => {
+    const params = new URLSearchParams();
+    if (patientId) params.set('patient_id', patientId);
+    if (clientDate) params.set('client_date', clientDate);
+    const query = params.toString();
+    return apiRequest<any>(`/analytics/stage${query ? `?${query}` : ''}`);
+  },
+  getSymptomForecast: (horizonDays: number = 7, patientId?: string, clientDate?: string) => {
+    const params = new URLSearchParams({ horizon_days: String(horizonDays) });
+    if (patientId) params.set('patient_id', patientId);
+    if (clientDate) params.set('client_date', clientDate);
+    return apiRequest<any>(`/analytics/forecast?${params.toString()}`);
+  },
+  getQuestionPlan: (patientId?: string, clientDate?: string) => {
+    const params = new URLSearchParams();
+    if (patientId) params.set('patient_id', patientId);
+    if (clientDate) params.set('client_date', clientDate);
+    const query = params.toString();
+    return apiRequest<any>(`/analytics/question-plan${query ? `?${query}` : ''}`);
+  },
+  submitFeedback: (payload: import('../types/clinicalState').FeedbackRequest) =>
+    apiRequest<any>('/triage/feedback', { method: 'POST', body: JSON.stringify(payload) }),
+  getFeedback: (patientId?: string) =>
+    apiRequest<any>(`/triage/feedback${patientId ? `?patient_id=${patientId}` : ''}`),
 };

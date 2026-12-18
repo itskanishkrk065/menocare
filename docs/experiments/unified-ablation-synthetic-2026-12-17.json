@@ -1,0 +1,160 @@
+{
+ "as_of": "2027-06-30",
+ "by_logger": {
+  "batch": {
+   "legacy": {
+    "call_rate": 0.308,
+    "false_positive_rate": 0.015012510425354461,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.7465667915106118
+   },
+   "no_gate": {
+    "call_rate": 0.2685,
+    "false_positive_rate": 0.0025020850708924102,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6666666666666666
+   },
+   "no_reliability": {
+    "call_rate": 0.2685,
+    "false_positive_rate": 0.0025020850708924102,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6666666666666666
+   },
+   "unified": {
+    "call_rate": 0.2685,
+    "false_positive_rate": 0.0025020850708924102,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6666666666666666
+   }
+  },
+  "daily": {
+   "legacy": {
+    "call_rate": 0.303,
+    "false_positive_rate": 0.009884678747940691,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.7557251908396947
+   },
+   "no_gate": {
+    "call_rate": 0.2705,
+    "false_positive_rate": 0.002471169686985173,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6844783715012722
+   },
+   "no_reliability": {
+    "call_rate": 0.2705,
+    "false_positive_rate": 0.002471169686985173,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6844783715012722
+   },
+   "unified": {
+    "call_rate": 0.2705,
+    "false_positive_rate": 0.002471169686985173,
+    "screens_open_share": 1.0,
+    "sensitivity": 0.6844783715012722
+   }
+  },
+  "flare_only": {
+   "legacy": {
+    "call_rate": 0.1745,
+    "false_positive_rate": 0.008278145695364239,
+    "screens_open_share": 0.656,
+    "sensitivity": 0.42803030303030304
+   },
+   "no_gate": {
+    "call_rate": 0.1715,
+    "false_positive_rate": 0.0024834437086092716,
+    "screens_open_share": 0.656,
+    "sensitivity": 0.4292929292929293
+   },
+   "no_reliability": {
+    "call_rate": 0.1515,
+    "false_positive_rate": 0.0016556291390728477,
+    "screens_open_share": 0.656,
+    "sensitivity": 0.380050505050505
+   },
+   "unified": {
+    "call_rate": 0.1515,
+    "false_positive_rate": 0.0016556291390728477,
+    "screens_open_share": 0.656,
+    "sensitivity": 0.380050505050505
+   }
+  },
+  "sporadic": {
+   "legacy": {
+    "call_rate": 0.046,
+    "false_positive_rate": 0.0,
+    "screens_open_share": 0.468,
+    "sensitivity": 0.11543287327478043
+   },
+   "no_gate": {
+    "call_rate": 0.104,
+    "false_positive_rate": 0.0033250207813798837,
+    "screens_open_share": 0.468,
+    "sensitivity": 0.2559598494353827
+   },
+   "no_reliability": {
+    "call_rate": 0.046,
+    "false_positive_rate": 0.0,
+    "screens_open_share": 0.468,
+    "sensitivity": 0.11543287327478043
+   },
+   "unified": {
+    "call_rate": 0.046,
+    "false_positive_rate": 0.0,
+    "screens_open_share": 0.468,
+    "sensitivity": 0.11543287327478043
+   }
+  }
+ },
+ "n_test": 1000,
+ "n_train": 1000,
+ "seed": 7,
+ "variants": {
+  "legacy": {
+   "auroc": 0.808275967715996,
+   "call_rate": 0.207875,
+   "false_positive_rate": 0.008291873963515755,
+   "sensitivity": 0.5110201511335013
+  },
+  "logistic": {
+   "auroc": 0.9236548734002494,
+   "brier": 0.1008720152065972,
+   "calibration_slope": 1.0608894122248862,
+   "call_rate": 0.2362857142857143,
+   "false_positive_rate": 0.005719733079122974,
+   "sensitivity": 0.5813124108416547
+  },
+  "no_gate": {
+   "auroc": 0.8995277665513741,
+   "brier": 0.12377086870591873,
+   "calibration_slope": 1.1539463140355424,
+   "call_rate": 0.203625,
+   "false_positive_rate": 0.00269485903814262,
+   "sensitivity": 0.5088161209068011
+  },
+  "no_lab_rule_out": {
+   "auroc": 0.7580387577227214,
+   "brier": 0.1663449549316823,
+   "calibration_slope": 0.9912084297560362,
+   "call_rate": 0.184125,
+   "false_positive_rate": 0.001658374792703151,
+   "sensitivity": 0.461272040302267
+  },
+  "no_reliability": {
+   "auroc": 0.8230936130639832,
+   "brier": 0.15106353299840727,
+   "calibration_slope": 0.961114314609958,
+   "call_rate": 0.184125,
+   "false_positive_rate": 0.001658374792703151,
+   "sensitivity": 0.461272040302267
+  },
+  "unified": {
+   "auroc": 0.8113927633035494,
+   "brier": 0.1612957111085625,
+   "calibration_slope": 0.9516633760401305,
+   "call_rate": 0.184125,
+   "false_positive_rate": 0.001658374792703151,
+   "sensitivity": 0.461272040302267
+  }
+ }
+}

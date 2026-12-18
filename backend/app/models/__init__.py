@@ -360,8 +360,57 @@ class AnomalyAlert(Base):
     is_acknowledged_by_patient: Mapped[bool] = mapped_column(Boolean, default=False)
     is_acknowledged_by_doctor: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    # Set when current evidence no longer supports a chronic disease-pattern alert (for example
+    # a fresh normal lab rules the condition out). Tier A and statistical alerts never use these.
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolution_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     patient: Mapped["PatientProfile"] = relationship("PatientProfile", back_populates="alerts")
+
+
+class ClinicalStateSnapshot(Base):
+    """The latest unified clinical state for one patient (one row per patient, replaced on refresh).
+
+    Written when the patient's data changes (check-in, lab verification, adaptive session) and
+    refreshed at most once a day when the triage queue finds it stale, so the queue reads one
+    row per patient instead of re-running every engine on each request.
+    """
+
+    __tablename__ = "clinical_state_snapshots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    patient_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    as_of: Mapped[date] = mapped_column(Date, nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), default="1.0.0")
+    engine_version: Mapped[str] = mapped_column(String(16), default="1.0.0")
+    source: Mapped[str] = mapped_column(String(32), default="on_demand")   # what triggered the refresh
+    clock_source: Mapped[str] = mapped_column(String(48), default="explicit")
+    payload: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
+    triage_evidence: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    patient: Mapped["PatientProfile"] = relationship("PatientProfile")
+
+
+class AlertFeedback(Base):
+    """A clinician's verdict on one flagged condition: the labelled data the model learns from."""
+
+    __tablename__ = "alert_feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    patient_id: Mapped[str] = mapped_column(String(36), ForeignKey("patient_profiles.id", ondelete="CASCADE"), index=True)
+    doctor_id: Mapped[str] = mapped_column(String(36), ForeignKey("doctor_profiles.id", ondelete="CASCADE"), index=True)
+    alert_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("anomaly_alerts.id", ondelete="SET NULL"), nullable=True, index=True)
+    condition_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 'confirmed', 'ruled_out', 'not_applicable' (the question does not apply to this patient), 'false_alarm'
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    evidence: Mapped[Dict[str, Any]] = mapped_column(SafeJSON(dict), default=dict)  # what the model said at the time
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    __table_args__ = (UniqueConstraint("doctor_id", "alert_id", name="uq_alert_feedback_doctor_alert"),)
 
 
 class AppointmentRequest(Base):

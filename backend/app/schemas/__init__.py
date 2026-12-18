@@ -306,7 +306,16 @@ SECONDARY_SECTION_KEYS: List[SecondarySectionKey] = [
 
 
 AppearanceMode = Literal["light", "dark", "system"]
-AccentPalette = Literal["sage", "blush", "lavender", "teal", "terracotta"]
+AccentPalette = Literal[
+    "sage",
+    "blush",
+    "lavender",
+    "teal",
+    "terracotta",
+    "olive",
+    "espresso",
+    "indigo",
+]
 TextScale = Literal["standard", "large", "xlarge"]
 DisplayDensity = Literal["comfortable", "compact"]
 MotionPreference = Literal["standard", "reduced"]

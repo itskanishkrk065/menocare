@@ -55,3 +55,6 @@ test_menopause.db
 .impeccable/
 .opencode/
 skills-lock.json
+
+# Local cache for downloaded public datasets (NHANES)
+.data_cache/

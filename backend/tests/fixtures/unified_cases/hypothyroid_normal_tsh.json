@@ -1,0 +1,947 @@
+{
+ "expected": {
+  "alert_reconciliation": {
+   "open_alerts_considered": 2,
+   "policy": "Only lab rule-outs are applied automatically. Confidence-drop and Tier A alerts stay open for a clinician.",
+   "recommended_resolutions": [
+    {
+     "alert_id": "alert-thyroid",
+     "basis": "lab_rule_out",
+     "condition_code": "THYROID_HYPO",
+     "reason": "Ruled out by fresh normal TSH (2.00 uIU/mL)"
+    }
+   ]
+  },
+  "conditions": [
+   {
+    "attribution": [
+     {
+      "logit": -2.350828,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.087,
+    "band_low": 0.087,
+    "code": "PCOD_PCOS",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": 0.0,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Polycystic Ovarian Syndrome (PCOD/PCOS)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.087,
+    "posterior_logit": -2.350828,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -2.350828,
+    "prior_p": 0.087,
+    "prior_source": {
+     "status": "cited",
+     "text": "8.7% of US women aged 20-49 ever diagnosed with PCOS (NHANES, 2022-2023).",
+     "url": "https://cdc.gov/nchs/data/hestat/hestat121.htm"
+    },
+    "r": 1.0,
+    "recommended_workup": "Pelvic transvaginal ultrasound (ovarian morphology/follicle count), hormonal panel (LH, FSH, Total Testosterone, DHEAS), fasting glucose and insulin.",
+    "status": "below_threshold",
+    "status_reason": "Little or no evidence right now.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -2.824774,
+      "term": "prior"
+     },
+     {
+      "logit": 1.783738,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": -2.5,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.028167,
+    "band_low": 0.028167,
+    "code": "THYROID_HYPO",
+    "confounder_notes": [],
+    "data_adequacy": "objective",
+    "evidence_logit": -0.716262,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": -2.5,
+    "legacy_confidence": null,
+    "legacy_criteria": [
+     "Persistent severe fatigue on 50 of 50 recent tracked days",
+     "Reported characteristic hypothyroid symptoms (cold sensitivity on 50 recent tracked days)"
+    ],
+    "legacy_emitted": false,
+    "likelihood_ratio": 0.49,
+    "name": "Hypothyroidism (Primary or Hashimoto's)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.028167,
+    "posterior_logit": -3.541036,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -2.824774,
+    "prior_p": 0.056,
+    "prior_source": {
+     "status": "cited",
+     "text": "NHANES 2011-2012: TSH above 4.5 uIU/mL in 5.6% (approximate 95% interval 2.6 to 10.6) of US women aged 40-59 (n = 258). Treated hypothyroidism has a normal TSH and is not counted, which is the right prior for 'would the test come back positive'.",
+     "url": "https://wwwn.cdc.gov/nchs/nhanes/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Serum TSH, Free T4, Anti-TPO antibodies test, thyroid ultrasonography if nodules suspected.",
+    "status": "ruled_out_for_now",
+    "status_reason": "Ruled out by fresh normal TSH (2.00 uIU/mL)",
+    "symptom_logit": 1.783738,
+    "symptom_points": 50.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -3.89182,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.02,
+    "band_low": 0.02,
+    "code": "ENDOMETRIAL_HYPERPLASIA",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Endometrial Hyperplasia / Postmenopausal Bleeding",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.02,
+    "posterior_logit": -3.89182,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -3.89182,
+    "prior_p": 0.02,
+    "prior_source": {
+     "status": "provisional",
+     "text": "2% baseline is a placeholder. Given postmenopausal bleeding, about 1 in 10 women has endometrial cancer (NHS Scotland PMB pathway); hyperplasia is additional.",
+     "url": "https://rightdecisions.scot.nhs.uk/gynaecology-pathways/post-menopausal-bleeding"
+    },
+    "r": 1.0,
+    "recommended_workup": "Transvaginal ultrasound (measurement of endometrial stripe), pipelle endometrial biopsy / hysteroscopy D&C.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -1.386294,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.2,
+    "band_low": 0.2,
+    "code": "UTERINE_FIBROIDS",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": 0.0,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Uterine Leiomyomas (Fibroids)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.2,
+    "posterior_logit": -1.386294,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -1.386294,
+    "prior_p": 0.2,
+    "prior_source": {
+     "status": "provisional",
+     "text": "Cumulative incidence by age 50 is about 70% (white women) to over 80% (Black women) on ultrasound (NICE CKS), but only 7.8% are ever diagnosed (CDC). 20% targets clinically significant fibroids.",
+     "url": "https://cks.nice.org.uk/topics/fibroids/background-information/prevalence/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Pelvic ultrasound (transabdominal + transvaginal) for fibroid mapping, complete blood count (CBC), serum ferritin.",
+    "status": "below_threshold",
+    "status_reason": "Little or no evidence right now.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -2.442347,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.08,
+    "band_low": 0.08,
+    "code": "FUNCTIONAL_OVARIAN_CYST",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": 0.0,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Functional Ovarian Cyst (Follicular / Corpus Luteum)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.08,
+    "posterior_logit": -2.442347,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -2.442347,
+    "prior_p": 0.08,
+    "prior_source": {
+     "status": "provisional",
+     "text": "No population figure sourced yet."
+    },
+    "r": 1.0,
+    "recommended_workup": "Pelvic transvaginal ultrasound, follow-up scan in 6-8 weeks to confirm spontaneous regression.",
+    "status": "below_threshold",
+    "status_reason": "Little or no evidence right now.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -0.343333,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.415,
+    "band_low": 0.415,
+    "code": "IRON_DEFICIENCY_ANEMIA",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": 0.0,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Iron Deficiency Anemia",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.415,
+    "posterior_logit": -0.343333,
+    "pre_test_p": 0.415,
+    "prior_basis": "periods ongoing",
+    "prior_logit": -0.343333,
+    "prior_p": 0.415,
+    "prior_source": {
+     "status": "cited",
+     "text": "NHANES 2017-2018: haemoglobin below 12 g/dL or ferritin below 30 ng/mL in 22.2% (18.1 to 26.9) of US women aged 40-59 (n = 848); 41.5% while periods continue, 8.6% once they have stopped.",
+     "url": "https://wwwn.cdc.gov/nchs/nhanes/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Complete Blood Count (CBC), serum ferritin, total iron binding capacity (TIBC), transferrin saturation.",
+    "status": "not_tested",
+    "status_reason": "No relevant lab on file.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -3.31678,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.035,
+    "band_low": 0.035,
+    "code": "POI_EARLY_MENOPAUSE",
+    "confounder_notes": [],
+    "data_adequacy": "objective",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Premature Ovarian Insufficiency (POI)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.035,
+    "posterior_logit": -3.31678,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -3.31678,
+    "prior_p": 0.035,
+    "prior_source": {
+     "status": "provisional",
+     "text": "About 3.5% of women under 40 is the commonly quoted ESHRE figure; not verified here."
+    },
+    "r": 1.0,
+    "recommended_workup": "Repeat serum FSH and Estradiol (spaced 4-6 weeks), Anti-M\u00fcllerian Hormone (AMH), karyotype, FMR1 premutation, autoimmune screen.",
+    "status": "not_applicable",
+    "status_reason": "Screened only under age 40.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -0.847298,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.3,
+    "band_low": 0.3,
+    "code": "OSTEOPENIA_OSTEOPOROSIS",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": 0.0,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Osteopenia / Osteoporosis",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.3,
+    "posterior_logit": -0.847298,
+    "pre_test_p": 0.3,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -0.847298,
+    "prior_p": 0.3,
+    "prior_source": {
+     "status": "provisional",
+     "text": "Osteopenia and osteoporosis are one entry here. As a floor, 4.9% of US women aged 40-59 report osteoporosis (NHANES 2017-2018; 7.4% once periods have stopped)."
+    },
+    "r": 1.0,
+    "recommended_workup": "Dual-energy X-ray absorptiometry (DEXA) scan of lumbar spine and femoral neck, 25-hydroxy Vitamin D, serum Calcium, Alkaline Phosphatase.",
+    "status": "not_tested",
+    "status_reason": "No relevant lab on file.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": 0.772216,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.684,
+    "band_low": 0.684,
+    "code": "GSM_ATROPHIC_VAGINITIS",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Genitourinary Syndrome of Menopause (GSM)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.684,
+    "posterior_logit": 0.772216,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": 0.772216,
+    "prior_p": 0.684,
+    "prior_source": {
+     "status": "cited",
+     "text": "68.4% (95% CI 60.6-75.4) of perimenopausal and postmenopausal women.",
+     "url": "https://jsafog.com/abstractArticleContentBrowse/JSAFOG/39574/JPJ/fullText"
+    },
+    "r": 1.0,
+    "recommended_workup": "Gynecological speculum examination, vaginal pH assessment, urine microscopy/culture to rule out bacterial cystitis.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": 0.828322,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.696,
+    "band_low": 0.696,
+    "code": "CVD_DYSLIPIDEMIA",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Cardiovascular Dyslipidemia & Endothelial Risk",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.696,
+    "posterior_logit": 0.828322,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": 0.828322,
+    "prior_p": 0.696,
+    "prior_source": {
+     "status": "cited",
+     "text": "NHANES 2017-2018: LDL of 130 or more, total cholesterol of 200 or more, triglycerides of 150 or more, or HDL under 50 (mg/dL) in 69.6% (64.5 to 74.3) of US women aged 40-59 (n = 832).",
+     "url": "https://wwwn.cdc.gov/nchs/nhanes/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Fasting lipid profile, 12-lead ECG, ambulatory blood pressure monitoring, Framingham / QRISK3 cardiovascular risk calculation.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -0.588409,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.357,
+    "band_low": 0.357,
+    "code": "METABOLIC_SYNDROME_T2D",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Metabolic Syndrome / Dysglycemia",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.357,
+    "posterior_logit": -0.588409,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -0.588409,
+    "prior_p": 0.357,
+    "prior_source": {
+     "status": "cited",
+     "text": "NHANES 2017-2018: HbA1c of 5.7% or more in 35.7% (30.9 to 41.0) of US women aged 40-59 (n = 848).",
+     "url": "https://wwwn.cdc.gov/nchs/nhanes/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Fasting blood glucose, Glycated Hemoglobin (HbA1c), oral glucose tolerance test (OGTT), lipid profile.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -2.197225,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.1,
+    "band_low": 0.1,
+    "code": "ADENOMYOSIS",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Adenomyosis",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.1,
+    "posterior_logit": -2.197225,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -2.197225,
+    "prior_p": 0.1,
+    "prior_source": {
+     "status": "provisional",
+     "text": "Published figures range from a few percent to well over half depending on definition. Placeholder."
+    },
+    "r": 1.0,
+    "recommended_workup": "High-resolution transvaginal ultrasound or pelvic MRI focusing on the junctional zone.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -2.716616,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.062,
+    "band_low": 0.062,
+    "code": "ENDOMETRIOSIS_ENDOMETRIOMA",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Endometriosis / Ovarian Endometrioma",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.062,
+    "posterior_logit": -2.716616,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -2.716616,
+    "prior_p": 0.062,
+    "prior_source": {
+     "status": "cited",
+     "text": "6.2% of US women aged 20-49 ever diagnosed with endometriosis (NHANES, 2022-2023).",
+     "url": "https://cdc.gov/nchs/data/hestat/hestat121.htm"
+    },
+    "r": 1.0,
+    "recommended_workup": "Transvaginal ultrasound with Doppler, CA-125 level, diagnostic laparoscopy if severe refractory pain.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -2.571429,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.071,
+    "band_low": 0.071,
+    "code": "PERIMENOPAUSAL_DEPRESSION",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "symptom_pattern",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Perimenopausal Affective Disorder / Depression",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.071,
+    "posterior_logit": -2.571429,
+    "pre_test_p": null,
+    "prior_basis": "periods ongoing",
+    "prior_logit": -2.571429,
+    "prior_p": 0.071,
+    "prior_source": {
+     "status": "cited",
+     "text": "NHANES 2017-2018: PHQ-9 of 10 or more in 10.3% (7.4 to 14.0) of US women aged 40-59 (n = 811); 7.1% while periods continue, 12.6% once they have stopped. A screening score, not a diagnosis.",
+     "url": "https://wwwn.cdc.gov/nchs/nhanes/"
+    },
+    "r": 1.0,
+    "recommended_workup": "Standardized clinical psychiatric interview, PHQ-9 scale evaluation, thyroid rule-out.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   },
+   {
+    "attribution": [
+     {
+      "logit": -1.734601,
+      "term": "prior"
+     },
+     {
+      "logit": 0.0,
+      "term": "symptom"
+     },
+     {
+      "logit": 0.0,
+      "term": "objective"
+     },
+     {
+      "logit": 0.0,
+      "term": "lab_rule_out"
+     }
+    ],
+    "band_high": 0.15,
+    "band_low": 0.15,
+    "code": "OBSTRUCTIVE_SLEEP_APNEA",
+    "confounder_notes": [],
+    "data_adequacy": "sufficient",
+    "evidence_logit": 0.0,
+    "fitted_logit": null,
+    "fitted_p": null,
+    "kind": "test_defined",
+    "lab_logit": 0.0,
+    "legacy_confidence": null,
+    "legacy_criteria": [],
+    "legacy_emitted": false,
+    "likelihood_ratio": 1.0,
+    "name": "Obstructive Sleep Apnea (OSA)",
+    "objective_logit": 0.0,
+    "objective_points": 0.0,
+    "p": 0.15,
+    "posterior_logit": -1.734601,
+    "pre_test_p": null,
+    "prior_basis": "all women aged 40-59",
+    "prior_logit": -1.734601,
+    "prior_p": 0.15,
+    "prior_source": {
+     "status": "provisional",
+     "text": "One sample of 2,121 adults aged 40-85 put severe sleep apnea at 10.1% after menopause versus 1.3% before. Placeholder."
+    },
+    "r": 1.0,
+    "recommended_workup": "STOP-Bang questionnaire, overnight home sleep apnea test (HSAT) or in-lab polysomnography.",
+    "status": "not_screened",
+    "status_reason": "No evaluation was recorded for this condition.",
+    "symptom_logit": 0.0,
+    "symptom_points": 0.0,
+    "testing_recommended": false
+   }
+  ],
+  "eligibility": {
+   "backfilled_valid_observation_days": 0,
+   "days_remaining": 0,
+   "eligibility_status": "eligible",
+   "gate_count_observation_days": 50,
+   "incomplete_observation_days": 0,
+   "is_eligible": true,
+   "progress_pct": 100.0,
+   "prospective_valid_observation_days": 50,
+   "valid_observation_days": 50
+  },
+  "patient_summary": {
+   "headline": "Your logs look steady right now.",
+   "key": "tracking_on_track",
+   "message": "Keep logging so the picture stays current."
+  },
+  "probability_status": "uncalibrated_evidence_score",
+  "reliability": {
+   "backfill_share": 0.0,
+   "continuity_state": "active",
+   "factors": {
+    "backfill": 1.0,
+    "coverage": 1.0,
+    "flare_only": 1.0,
+    "straight_lining": 1.0
+   },
+   "gate": "open",
+   "gate_count_days": 50,
+   "gate_reason": null,
+   "gate_required_days": 30,
+   "legacy_continuity_gate": "open",
+   "legacy_multiplier": 1.0,
+   "r": 1.0,
+   "reliability_score": 1.0,
+   "reporting_bias_suspected": false,
+   "straight_lining_detected": false
+  },
+  "stage": {
+   "agreement": "not_estimable",
+   "applicability": "cycles",
+   "basis": [],
+   "confidence": "none",
+   "data_stage": null,
+   "evidence": {
+    "amenorrhea_days": 0,
+    "cycle_intervals": [],
+    "episodes_detected": 0,
+    "largest_consecutive_difference_days": 0,
+    "skips_of_60_days_or_more": 0
+   },
+   "fsh": {
+    "elevated_on_two_occasions": false,
+    "values": []
+   },
+   "notes": [
+    "Not enough period history to derive a stage: at least two periods are needed."
+   ],
+   "periods_stopped": null,
+   "poi_suspected": false,
+   "reported_stage": "late_transition",
+   "stage_label": null
+  },
+  "tier_a": [],
+  "triage_evidence": {
+   "confirmed_by_test_codes": [],
+   "continuity_state": "active",
+   "data_stage": null,
+   "gate": "open",
+   "poi_suspected": false,
+   "possible_pattern_codes": [],
+   "reliability_score": 1.0,
+   "robust_shift_present": false,
+   "robust_shift_symptom": null,
+   "ruled_out_codes": [
+    "THYROID_HYPO"
+   ],
+   "screening_pattern_codes": [],
+   "stage_agreement": "not_estimable",
+   "stage_disagreement": false,
+   "stale_alert_codes": [
+    "THYROID_HYPO"
+   ],
+   "testing_recommended_codes": [],
+   "tier_a_codes": [],
+   "tier_a_max_severity": null,
+   "tier_a_present": false,
+   "tier_a_recency_days": {},
+   "top_condition": null
+  }
+ },
+ "input_json": "{\"patient_id\":\"pat-1\",\"as_of\":\"2026-12-20\",\"patient_age\":48,\"straw_stage\":\"late_transition\",\"amenorrhea_days\":0,\"lifetime_complete_days\":null,\"clock_source\":\"explicit\",\"daily_records\":[{\"date\":\"2026-11-01\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-01\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-01\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-01\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-01\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-01\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-01\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-02\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-02\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-02\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-02\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-02\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-02\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-02\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-03\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-03\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-03\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-03\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-03\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-03\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-03\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-04\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-04\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-04\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-04\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-04\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-04\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-04\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-05\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-05\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-05\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-05\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-05\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-05\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-05\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-06\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-06\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-06\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-06\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-06\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-06\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-06\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-07\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-07\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-07\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-07\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-07\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-07\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-07\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-08\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-08\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-08\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-08\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-08\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-08\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-08\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-09\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-09\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-09\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-09\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-09\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-09\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-09\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-10\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-10\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-10\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-10\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-10\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-10\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-10\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-11\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-11\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-11\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-11\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-11\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-11\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-11\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-12\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-12\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-12\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-12\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-12\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-12\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-12\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-13\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-13\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-13\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-13\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-13\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-13\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-13\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-14\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-14\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-14\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-14\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-14\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-14\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-14\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-15\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-15\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-15\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-15\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-15\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-15\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-15\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-16\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-16\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-16\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-16\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-16\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-16\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-16\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-17\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-17\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-17\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-17\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-17\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-17\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-17\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-18\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-18\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-18\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-18\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-18\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-18\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-18\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-19\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-19\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-19\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-19\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-19\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-19\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-19\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-20\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-20\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-20\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-20\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-20\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-20\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-20\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-21\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-21\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-21\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-21\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-21\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-21\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-21\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-22\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-22\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-22\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-22\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-22\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-22\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-22\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-23\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-23\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-23\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-23\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-23\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-23\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-23\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-24\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-24\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-24\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-24\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-24\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-24\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-24\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-25\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-25\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-25\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-25\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-25\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-25\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-25\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-26\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-26\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-26\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-26\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-26\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-26\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-26\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-27\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-27\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-27\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-27\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-27\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-27\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-27\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-28\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-28\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-28\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-28\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-28\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-28\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-28\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-29\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-11-29\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-29\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-29\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-29\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-29\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-29\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-11-30\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-11-30\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-11-30\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-11-30\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-11-30\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-11-30\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-11-30\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-01\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-01\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-01\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-01\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-01\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-01\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-01\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-02\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-02\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-02\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-02\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-02\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-02\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-02\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-03\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-03\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-03\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-03\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-03\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-03\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-03\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-04\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-04\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-04\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-04\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-04\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-04\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-04\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-05\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-05\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-05\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-05\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-05\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-05\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-05\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-06\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-06\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-06\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-06\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-06\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-06\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-06\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-07\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-07\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-07\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-07\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-07\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-07\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-07\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-08\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-08\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-08\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-08\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-08\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-08\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-08\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-09\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-09\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-09\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-09\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-09\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-09\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-09\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-10\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-10\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-10\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-10\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-10\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-10\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-10\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-11\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-11\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-11\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-11\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-11\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-11\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-11\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-12\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-12\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-12\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-12\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-12\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-12\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-12\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-13\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-13\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-13\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-13\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-13\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-13\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-13\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-14\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-14\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-14\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-14\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-14\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-14\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-14\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-15\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-15\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-15\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-15\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-15\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-15\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-15\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-16\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-16\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-16\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-16\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-16\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-16\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-16\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-17\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-17\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-17\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-17\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-17\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-17\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-17\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-18\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-18\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-18\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-18\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-18\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-18\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-18\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-19\",\"question_code\":\"VM_HF\",\"intensity\":2},{\"date\":\"2026-12-19\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-19\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-19\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-19\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-19\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-19\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2},{\"date\":\"2026-12-20\",\"question_code\":\"VM_HF\",\"intensity\":1},{\"date\":\"2026-12-20\",\"question_code\":\"VM_NS\",\"intensity\":1},{\"date\":\"2026-12-20\",\"question_code\":\"SL_SQ\",\"intensity\":1},{\"date\":\"2026-12-20\",\"question_code\":\"PS_MD\",\"intensity\":1},{\"date\":\"2026-12-20\",\"question_code\":\"PS_AX\",\"intensity\":1},{\"date\":\"2026-12-20\",\"question_code\":\"PH_FT\",\"intensity\":3},{\"date\":\"2026-12-20\",\"question_code\":\"ROT_THY_CHL\",\"intensity\":2}],\"bleeding_records\":[],\"verified_labs\":{},\"lab_observations\":[{\"analyte_name\":\"TSH\",\"numeric_value\":2.0,\"unit\":\"uIU/mL\",\"report_date\":\"2026-12-10\"}],\"active_medications\":[],\"surgical_history\":{}}",
+ "open_alerts": [
+  {
+   "condition_code": "THYROID_HYPO",
+   "confidence_score": 70.0,
+   "id": "alert-thyroid",
+   "trigger_type": "disease_pattern"
+  },
+  {
+   "condition_code": "RED_PSYCH",
+   "confidence_score": 95.0,
+   "id": "alert-psych",
+   "trigger_type": "red_flag"
+  }
+ ],
+ "review_status": "pending_clinician_review",
+ "scenario": "Same symptoms, fresh normal TSH: ruled out; the open thyroid alert is stale, the red flag is not."
+}
