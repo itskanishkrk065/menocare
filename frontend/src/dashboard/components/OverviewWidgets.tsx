@@ -20,6 +20,7 @@ import { AnomalyBanner } from '../../components/patient/AnomalyBanner';
 import { PatientNextActionsCard } from '../../components/patient/PatientNextActionsCard';
 import { OVERVIEW_COLORS, SYMPTOM_GROUP_COLORS } from '../../theme/overviewTokens';
 import { computeRowCapacity, useAdaptiveDimensions } from '../contentAdaptation';
+import { NumberOdometer, TextDecode } from '../../components/shared';
 
 export function renderGreetingToday(ctx: DashboardRuntimeContext) {
   return (
@@ -33,7 +34,7 @@ export function renderGreetingToday(ctx: DashboardRuntimeContext) {
       <div className="space-y-1">
         <div className="flex flex-wrap items-baseline gap-2.5">
           <h1 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
-            {ctx.greetingHeadline}
+            <TextDecode text={ctx.greetingHeadline} />
           </h1>
           <span className="text-sm text-[var(--text-secondary)]">
             {translateStage(ctx.profile?.straw_stage || 'early_perimenopause', 'patient')}
@@ -133,7 +134,13 @@ export function renderCurrentHealthStatus(
       </div>
       <div className="flex flex-wrap items-baseline gap-3">
         <span className="font-serif text-[32px] leading-none font-bold text-[var(--text-primary)] tabular-nums">
-          {m.score !== null ? `${m.score} / 24` : '— / 24'}
+          {m.score !== null ? (
+            <>
+              <NumberOdometer value={m.score} /> / 24
+            </>
+          ) : (
+            '— / 24'
+          )}
         </span>
         {m.score !== null && (
           <span className="px-2.5 py-1 rounded-full text-sm font-semibold bg-[var(--card-bg)] border border-[var(--card-border)]">

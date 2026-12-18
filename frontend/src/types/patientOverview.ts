@@ -175,10 +175,106 @@ export interface NextActionItem {
   priority: 'high' | 'medium' | 'low';
 }
 
+export interface CanonicalSymptomScore {
+  engine_version?: string;
+  score: number | null;
+  scale_max: number;
+  status:
+    | 'ok'
+    | 'building_baseline'
+    | 'inconsistent_recent_data'
+    | 'stale_data'
+    | 'insufficient_recent_data'
+    | 'no_data';
+  headline: string;
+  message: string;
+  tier: 'Minimal' | 'Mild' | 'Moderate' | 'High' | null;
+  direction: 'improving' | 'worsening' | 'stable' | 'insufficient_data';
+  direction_label: string;
+  direction_reason: string | null;
+  delta_vs_prior_30d?: number | null;
+  prior_30d_score?: number | null;
+  reliability: 'high' | 'moderate' | 'low' | 'building' | 'insufficient';
+  complete_days_30d: number;
+  baseline_days_collected?: number;
+  baseline_days_required?: number;
+  days_since_last_complete: number | null;
+  last_known_score?: {
+    score: number;
+    tier: string;
+    as_of_date: string;
+    complete_days: number;
+    days_ago: number;
+  } | null;
+}
+
+export interface ContinuityStateInfo {
+  state: 'active' | 'brief_pause' | 'intermittent' | 'stale' | 'reanchored';
+  state_label: string;
+  gap_days: number | null;
+  valid_days_30d: number;
+  valid_days_60d: number;
+  lifetime_complete_days: number;
+  coverage_30d_pct: number;
+  coverage_60d_pct: number;
+  last_complete_date: string | null;
+  reliability_factor: number;
+  screening_gate: 'open' | 'degraded' | 'paused' | 'locked';
+  gate_reason: string | null;
+  reanchor_required_days?: number;
+  reanchor_completed_days?: number;
+  freeze_acute_spikes?: boolean;
+}
+
+export interface HistoryWindowSummary {
+  window_days: ReportingPeriodDays;
+  window_avg_burden: number | null;
+  prev_window_avg_burden: number | null;
+  complete_days: number;
+  incomplete_days: number;
+  logged_days: number;
+  adherence_pct: number;
+}
+
+export interface CyclePrediction {
+  status:
+    | 'predicted'
+    | 'expected_soon'
+    | 'overdue'
+    | 'prolonged_delay'
+    | 'insufficient_cycle_data'
+    | 'not_applicable_postmenopause'
+    | 'not_applicable_surgical'
+    | 'masked_by_hormonal_therapy';
+  is_applicable: boolean;
+  predicted_next_start: string | null;
+  predicted_window_start: string | null;
+  predicted_window_end: string | null;
+  days_until_predicted_start: number | null;
+  days_overdue: number;
+  estimated_cycle_length_days: number | null;
+  cycle_variability_days: number | null;
+  estimated_period_duration_days: number | null;
+  last_period_start: string | null;
+  last_period_end: string | null;
+  days_since_last_period: number | null;
+  episodes_detected: number;
+  observed_cycle_lengths: number[];
+  regularity: string;
+  confidence: 'high' | 'moderate' | 'low' | 'none';
+  clinical_notes: string[];
+  message: string;
+}
+
 export interface PatientOverviewResponse {
   metric_version: string;
+  engine_version?: string;
   timezone: string;
   period: OverviewPeriodInfo;
+  canonical_symptom_score?: CanonicalSymptomScore;
+  continuity?: ContinuityStateInfo;
+  cycle_prediction?: CyclePrediction;
+  history_window_summary?: HistoryWindowSummary;
   overall_summary: OverallSummary;
   key_indicators: KeyIndicators;
   symptom_ranking: SymptomRankingItem[];
@@ -191,5 +287,9 @@ export interface PatientOverviewResponse {
   data_quality: {
     unknown_question_codes: string[];
     has_checked_in_today: boolean;
+    reporting_bias_suspected?: boolean;
+    reporting_bias_reason?: string | null;
+    low_response_variance?: boolean;
+    backfilled_days?: number;
   };
 }

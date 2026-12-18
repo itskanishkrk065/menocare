@@ -163,7 +163,8 @@ test('shared metric selectors produce identical deterministic numbers for Chart 
 
   const checkin = getCheckInMetrics(MOCK_CTX);
   assert.equal(checkin.doneToday, true);
-  assert.equal(checkin.answered, 7);
+  assert.equal(checkin.answered, 13);
+  assert.equal(checkin.total, 13);
 
   const dist = getDistributionMetrics(MOCK_CTX);
   assert.equal(dist.totalPoints, 53);

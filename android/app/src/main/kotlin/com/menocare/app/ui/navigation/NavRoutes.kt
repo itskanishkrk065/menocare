@@ -1,10 +1,12 @@
 package com.menocare.app.ui.navigation
 
 sealed class Screen(val route: String) {
-    // Auth
+    // Auth & Onboarding
     data object Login : Screen("login")
+    data object RegisterWizard : Screen("register_wizard")
+    data object OnboardingWizard : Screen("onboarding_wizard")
 
-    // Patient Tabs
+    // Patient Primary Tabs & Flows
     data object PatientOverview : Screen("patient_overview")
     data object PatientTrends : Screen("patient_trends")
     data object PatientCare : Screen("patient_care")
@@ -13,7 +15,16 @@ sealed class Screen(val route: String) {
     data object PatientTelehealth : Screen("patient_telehealth")
     data object PatientChat : Screen("patient_chat")
 
-    // Doctor Tabs
+    // New Migrated Patient Destinations
+    data object PatientInsights : Screen("patient_insights")
+    data object HealthJourney : Screen("health_journey")
+    data object CareCompanion : Screen("care_companion")
+    data object SymptomsAndFactors : Screen("symptoms_factors")
+    data object ClinicalReports : Screen("clinical_reports")
+    data object MyMenoCareSettings : Screen("my_menocare_settings")
+    data object ClinicalGlossary : Screen("clinical_glossary")
+
+    // Doctor Tabs (preserved)
     data object DoctorCommand : Screen("doctor_command")
     data object DoctorCohort : Screen("doctor_cohort")
     data object DoctorDossier : Screen("doctor_dossier/{patientId}") {

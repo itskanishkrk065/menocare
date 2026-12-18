@@ -11,6 +11,7 @@ import type {
 import type { SymptomRankingItem } from '../../types/patientOverview';
 import type { ComponentVisibilityRule } from '../../types/personalisation';
 import { DASHBOARD_STRINGS } from '../dashboardStrings';
+import { AnimatedOverlay, SegmentedControl } from '../../components/shared';
 
 interface ComponentSettingsModalProps {
   item: DashboardLayoutItem | null;
@@ -56,16 +57,20 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
     }
   }, [item, visibilityRule, entry]);
 
-  if (!item || !entry) return null;
+  const isOpen = Boolean(item && entry);
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Settings for ${entry.name}`}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-50"
+      backdropClassName="flex items-center justify-center p-4 backdrop-blur-[2px]"
+      ariaLabel={entry ? `Settings for ${entry.name}` : 'Widget settings'}
+      panelClassName="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-5 max-w-md w-full space-y-4 shadow-xl"
     >
-      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl p-5 max-w-md w-full space-y-4 shadow-xl">
+      {item && entry && (
+        <>
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
             {entry.name} Settings
@@ -100,41 +105,27 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
               </span>
             </div>
             {(entry.supportedOrientations ?? ['horizontal', 'vertical']).length > 1 && (
-              <div className="grid grid-cols-2 gap-2">
-                {(['horizontal', 'vertical'] as const).map((ori) => (
-                  <button
-                    key={ori}
-                    type="button"
-                    aria-pressed={orientation === ori}
-                    onClick={() => setOrientation(ori)}
-                    className={`h-9 rounded-xl border text-xs font-semibold capitalize ${
-                      orientation === ori
-                        ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                        : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
-                    }`}
-                  >
-                    {ori}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl<DashboardComponentOrientation>
+                ariaLabel="Component orientation"
+                size="sm"
+                value={orientation}
+                onChange={setOrientation}
+                options={[
+                  { value: 'horizontal', label: 'Horizontal' },
+                  { value: 'vertical', label: 'Vertical' },
+                ]}
+              />
             )}
-            <div className="grid grid-cols-3 gap-2">
-              {entry.supportedSizes.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  aria-pressed={size === sz}
-                  onClick={() => setSize(sz)}
-                  className={`h-9 rounded-xl border text-xs font-semibold ${
-                    size === sz
-                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                      : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--card-border)]'
-                  }`}
-                >
-                  {sz === 'S' ? 'Small' : sz === 'M' ? 'Medium' : 'Large'}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<DashboardComponentSize>
+              ariaLabel="Component size"
+              size="sm"
+              value={size}
+              onChange={setSize}
+              options={entry.supportedSizes.map((sz) => ({
+                value: sz,
+                label: sz === 'S' ? 'Small' : sz === 'M' ? 'Medium' : 'Large',
+              }))}
+            />
           </div>
 
           {entry.supportedViews.length > 1 && (
@@ -322,7 +313,8 @@ export const ComponentSettingsModal: React.FC<ComponentSettingsModalProps> = ({
             Apply
           </button>
         </div>
-      </div>
-    </div>
+        </>
+      )}
+    </AnimatedOverlay>
   );
 };

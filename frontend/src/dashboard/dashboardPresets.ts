@@ -224,6 +224,7 @@ export function getContextualPresentationNotices(ctx: DashboardRuntimeContext): 
   actionTarget?: string;
 }> {
   const notices: Array<{ id: string; text: string; actionLabel?: string; actionTarget?: string }> = [];
+  if ((ctx as any)?.__doctor || !ctx?.overview?.period) return notices;
 
   if (ctx.overview.period.logged_days === 0) {
     notices.push({

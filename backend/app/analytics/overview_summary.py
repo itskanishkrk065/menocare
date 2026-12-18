@@ -19,7 +19,7 @@ Implements formal, non-LLM, reproducible calculations for:
 8. Deterministic state-driven next actions.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
@@ -73,10 +73,15 @@ CODE_ALIASES: Dict[str, str] = {
     "CORE_PS_MOOD": "PS_MD",
     "CORE_PS_ANX": "PS_AX",
     "CORE_PH_FAT": "PH_FT",
-    # Historical/legacy aliases seen in seed data
+    # Historical/legacy aliases seen in seed data and older clients
     "SO_FT": "PH_FT",
     "MD_AN": "PS_AX",
     "MD_MS": "PS_MD",
+    "SL_IN": "SL_SQ",
+    "SL_NW": "ROT_SL_EMA",
+    "SO_JA": "ROT_MSK_JNT",
+    "CG_BF": "ROT_COG_FOG",
+    "UG_VD": "ROT_URO_DRY",
 }
 
 NON_SYMPTOM_CORE_CODES: Set[str] = {
@@ -101,14 +106,18 @@ def normalize_question_code(raw_code: str) -> Tuple[Optional[str], bool]:
 
     Returns:
         (canonical_code, is_known_code)
-        If raw_code is a non-symptom metadata/adaptive text code, returns (None, True).
+        If raw_code is a non-symptom metadata/adaptive text code or MRS baseline code,
+        returns (None, True).
         If raw_code is completely unknown, returns (None, False) so callers can surface it.
     """
+    if not raw_code or not isinstance(raw_code, str):
+        return None, False
     if raw_code in SYMPTOM_CATALOG:
         return raw_code, True
     if raw_code in CODE_ALIASES:
         return CODE_ALIASES[raw_code], True
-    if raw_code in NON_SYMPTOM_CORE_CODES:
+    upper = raw_code.upper()
+    if raw_code in NON_SYMPTOM_CORE_CODES or upper.startswith("ADAPT_") or upper.startswith("MRS_"):
         return None, True
     return None, False
 
@@ -261,6 +270,46 @@ def _compute_daily_burden_series(
     return complete_scores, len(complete_scores), incomplete_count
 
 
+def _expected_doses_for_medication(med: Any, curr_start: date, curr_end: date) -> int:
+    """Computes expected doses for an active medication in [curr_start, curr_end], respecting frequency."""
+    created = getattr(med, "created_at", None)
+    if created is not None:
+        m_start_raw = created.date() if hasattr(created, "date") else created
+        m_start = max(curr_start, m_start_raw)
+    else:
+        m_start = curr_start
+    if m_start > curr_end:
+        return 0
+
+    active_days = (curr_end - m_start).days + 1
+    freq = str(getattr(med, "frequency", "daily") or "daily").strip().lower()
+    if "biweekly" in freq or "bi-weekly" in freq or "every 2 weeks" in freq or "fortnight" in freq:
+        return max(1, round(active_days / 14.0))
+    if "weekly" in freq:
+        if "twice" in freq or "2x" in freq:
+            return max(1, round((active_days * 2.0) / 7.0))
+        return max(1, round(active_days / 7.0))
+    return active_days
+
+
+def _is_upcoming_appointment(appt: Any, ref_date: date) -> bool:
+    """True only when an appointment is active (not cancelled/completed) and on or after ref_date."""
+    appt_status = str(getattr(appt, "status", "pending") or "pending").strip().lower()
+    if appt_status in ("cancelled", "canceled", "completed"):
+        return False
+    req_date = getattr(appt, "requested_date", None)
+    if req_date is None:
+        return False
+    if isinstance(req_date, datetime):
+        req_date = req_date.date()
+    elif isinstance(req_date, str):
+        try:
+            req_date = date.fromisoformat(req_date[:10])
+        except ValueError:
+            return False
+    return req_date >= ref_date
+
+
 def build_patient_overview_payload(
     *,
     local_today: date,
@@ -272,8 +321,31 @@ def build_patient_overview_payload(
     lab_reports: List[Any],
     alerts: List[Any],
     appointments: List[Any],
+    all_time_eligibility: Optional[Dict[str, Any]] = None,
+    bleeding_records: Optional[List[Dict[str, Any]]] = None,
+    straw_stage: Optional[str] = None,
+    patient_age: Optional[int] = None,
+    surgical_history: Optional[Dict[str, Any]] = None,
+    all_time_daily_records: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
-    """Builds the deterministic, unified Patient Overview payload (v2.0.0)."""
+    """Builds the deterministic, unified Patient Overview payload (v2.0.0 / engine v3.0.0).
+
+    Separates:
+    - `canonical_symptom_score` & `overall_summary`: ONE fixed trailing 30-day calendar-time
+      EWMA symptom score (half-life 10d) that NEVER changes when toggling 7d/30d/60d/90d history.
+    - `period` / `history_window_summary` / `burden_series` / `time_series` / `symptom_ranking`:
+      Strictly scoped to the selected `days` (7, 30, 60, or 90) history view.
+    - `cycle_prediction`: Deterministic menopause-aware Next Predicted Period estimate.
+    """
+    from backend.app.analytics.canonical_score import (
+        ENGINE_VERSION,
+        classify_continuity,
+        compute_canonical_symptom_score,
+        detect_reporting_bias,
+        detect_straight_lining,
+    )
+    from backend.app.analytics.cycle_predictor import predict_next_period
+
     curr_start = local_today - timedelta(days=days - 1)
     curr_end = local_today
     prev_end = curr_start - timedelta(days=1)
@@ -284,8 +356,25 @@ def build_patient_overview_payload(
     unknown_codes: Set[str] = set()
     observed_codes: Set[str] = set(CORE_CANONICAL_CODES)
 
-    for a in assessments:
+    # Also build canonical daily record rows from `assessments` (used if `all_time_daily_records` not provided)
+    derived_daily_records: List[Dict[str, Any]] = []
+
+    for idx_a, a in enumerate(assessments):
         adate = a.assessment_date
+        aid = getattr(a, "id", None) or f"__assess_{idx_a}"
+        comp_at = getattr(a, "completed_at", None)
+        if adate <= local_today:
+            for r in a.responses:
+                canon_all, is_known_all = normalize_question_code(r.question_code)
+                if is_known_all and canon_all is not None and r.intensity is not None:
+                    derived_daily_records.append({
+                        "date": str(adate),
+                        "question_code": canon_all,
+                        "intensity": max(0, min(4, int(r.intensity))),
+                        "assessment_id": aid,
+                        "completed_at": comp_at,
+                    })
+
         if adate < prev_start or adate > curr_end:
             continue
         target_map = curr_days_map if adate >= curr_start else prev_days_map
@@ -298,12 +387,42 @@ def build_patient_overview_payload(
                 continue
             if canon is None:
                 continue
+            if r.intensity is None:
+                continue
             val = max(0, min(4, int(r.intensity)))
             day_dict[canon] = val
             observed_codes.add(canon)
-        target_map[adate] = day_dict
+        # Never insert empty dict (e.g. MRS-only or metadata-only assessment) as an incomplete daily check-in
+        if day_dict:
+            target_map[adate] = day_dict
 
-    # 1. Complete-day burden (0-24) and chronological daily burden series
+    canonical_source_records = (
+        all_time_daily_records if all_time_daily_records is not None else derived_daily_records
+    )
+    lifetime_valid_hint = (
+        all_time_eligibility.get("gate_count_observation_days")
+        if isinstance(all_time_eligibility, dict) and all_time_eligibility.get("gate_count_observation_days") is not None
+        else (
+            all_time_eligibility.get("valid_observation_days")
+            if isinstance(all_time_eligibility, dict)
+            else None
+        )
+    )
+
+    canonical_score = compute_canonical_symptom_score(
+        canonical_source_records,
+        today=local_today,
+        lifetime_complete_days=lifetime_valid_hint,
+    )
+    continuity = classify_continuity(
+        canonical_source_records,
+        today=local_today,
+        lifetime_complete_days=lifetime_valid_hint,
+    )
+    bias_info = detect_reporting_bias(canonical_source_records, today=local_today)
+    straight_line_info = detect_straight_lining(canonical_source_records, today=local_today)
+
+    # 1. History-window complete-day burden series (strictly scoped to selected `days`)
     curr_burdens, curr_complete_days, curr_incomplete_days = _compute_daily_burden_series(curr_days_map)
     prev_burdens, prev_complete_days, prev_incomplete_days = _compute_daily_burden_series(prev_days_map)
 
@@ -339,58 +458,59 @@ def build_patient_overview_payload(
     prev_logged_days = len(prev_days_map)
     adherence_pct = round((curr_logged_days / days) * 100.0, 1)
 
-    avg_burden: Optional[float] = (
+    window_avg_burden: Optional[float] = (
         round(sum(curr_burdens) / curr_complete_days, 1) if curr_complete_days > 0 else None
     )
-    prev_avg_burden: Optional[float] = (
+    window_prev_avg_burden: Optional[float] = (
         round(sum(prev_burdens) / prev_complete_days, 1) if prev_complete_days > 0 else None
     )
 
-    is_stale_period = (
-        latest_complete_date is not None
-        and (curr_end - latest_complete_date).days >= max(7, days // 2)
-    )
+    # Single Canonical Symptom Score drives overall_summary — invariant across 7d / 30d / 60d / 90d!
+    avg_burden = canonical_score["score"]
+    prev_avg_burden = canonical_score["prior_30d_score"]
+    burden_delta = canonical_score["delta_vs_prior_30d"]
+    overall_direction = canonical_score["direction"]
 
-    burden_delta: Optional[float] = None
-    overall_direction = "insufficient_data"
-    if (
-        not is_stale_period
-        and avg_burden is not None
-        and prev_avg_burden is not None
-        and curr_complete_days >= 3
-        and prev_complete_days >= 3
-    ):
-        burden_delta = round(avg_burden - prev_avg_burden, 1)
-        if burden_delta <= -1.5:
-            overall_direction = "improving"
-        elif burden_delta >= 1.5:
-            overall_direction = "worsening"
-        else:
-            overall_direction = "stable"
-
-    # Deterministic headline & detail
-    if curr_logged_days == 0:
-        headline = f"No symptom check-ins recorded in the last {days} days."
-        detail = "Log a daily check-in to start building your symptom overview and trend comparisons."
-    elif avg_burden is None:
-        headline = f"You logged {curr_logged_days} partial check-in(s), with no complete 6-symptom days yet."
-        detail = "Complete all 6 core symptom ratings in a daily check-in to calculate your 0–24 symptom burden."
-    elif is_stale_period and latest_complete_date is not None:
-        last_str = latest_complete_date.strftime("%b %-d") if hasattr(latest_complete_date, "strftime") else str(latest_complete_date)
-        headline = f"No recent complete check-ins since {last_str}."
-        detail = f"Not enough recent data to show a current trend. Earlier complete check-ins averaged {avg_burden}/24 ({_burden_tier(avg_burden)})."
+    if canonical_score["status"] != "ok":
+        headline = canonical_score["headline"]
+        detail = canonical_score["message"]
     elif overall_direction == "improving":
-        headline = f"Your reported symptom burden has decreased compared with the previous {days} days."
-        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}), down {abs(burden_delta or 0.0)} points across {curr_complete_days} complete check-ins."
+        headline = "Your overall symptom score has improved compared with the prior 30 days."
+        detail = (
+            f"Current symptom score is {avg_burden}/24 ({canonical_score['tier']}), "
+            f"down {abs(burden_delta or 0.0)} points across {canonical_score['complete_days_30d']} complete check-in day(s)."
+        )
     elif overall_direction == "worsening":
-        headline = f"Your reported symptom burden has increased compared with the previous {days} days."
-        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}), up {abs(burden_delta or 0.0)} points across {curr_complete_days} complete check-ins."
+        headline = "Your overall symptom score has risen compared with the prior 30 days."
+        detail = (
+            f"Current symptom score is {avg_burden}/24 ({canonical_score['tier']}), "
+            f"up {abs(burden_delta or 0.0)} points across {canonical_score['complete_days_30d']} complete check-in day(s)."
+        )
     elif overall_direction == "stable":
-        headline = f"Your reported symptom burden has remained stable over the last {days} days."
-        detail = f"Average daily burden is {avg_burden}/24 ({_burden_tier(avg_burden)}) across {curr_complete_days} complete check-ins."
+        headline = "Your overall symptom score has remained steady."
+        detail = (
+            f"Current symptom score is {avg_burden}/24 ({canonical_score['tier']}) "
+            f"across {canonical_score['complete_days_30d']} complete check-in day(s)."
+        )
     else:
-        headline = f"Your average daily symptom burden is {avg_burden}/24 ({_burden_tier(avg_burden)})."
-        detail = f"Calculated from {curr_complete_days} complete check-in(s). At least 3 complete days in both periods are needed for a period comparison."
+        headline = f"Your current symptom score is {avg_burden}/24 ({canonical_score['tier']})."
+        detail = (
+            f"Calculated from {canonical_score['complete_days_30d']} complete check-in day(s) in the trailing 30-day window. "
+            "Log at least 3 complete days in both 30-day windows to unlock a baseline comparison."
+        )
+
+    # Next Predicted Period (always computed deterministically when bleeding/profile context is available)
+    surg = surgical_history if isinstance(surgical_history, dict) else {}
+    amenorrhea_days = int(surg.get("amenorrhea_days") or 0)
+    cycle_prediction = predict_next_period(
+        bleeding_records=bleeding_records or [],
+        straw_stage=straw_stage,
+        patient_age=patient_age,
+        surgical_history=surgical_history,
+        active_medications=medications,
+        amenorrhea_days=amenorrhea_days,
+        today=local_today,
+    )
 
     # 2. Per-symptom stats, ranking (no double counting), and trend classification
     symptom_ranking: List[Dict[str, Any]] = []
@@ -529,21 +649,31 @@ def build_patient_overview_payload(
     energy_row = next((s for s in symptom_ranking if s["code"] == "PH_FT"), None)
 
     active_meds = [m for m in medications if getattr(m, "is_active", True)]
+    active_med_ids = {
+        str(getattr(m, "id"))
+        for m in active_meds
+        if getattr(m, "id", None) is not None
+    }
     taken_count = 0
     confirmed_missed_count = 0
     expected_doses = 0
     taken_today_count = 0
 
     for m in active_meds:
-        m_start = max(curr_start, m.created_at.date() if getattr(m, "created_at", None) else curr_start)
-        if m_start <= curr_end:
-            expected_doses += (curr_end - m_start).days + 1
-    # Deduplicate medication logs by (medication_id, log_date) so duplicate toggles never exceed 100%
+        expected_doses += _expected_doses_for_medication(m, curr_start, curr_end)
+
+    # Deduplicate medication logs by (medication_id, log_date) so duplicate toggles never exceed 100%,
+    # and ignore logs belonging to inactive medications.
     dedup_med_logs: Dict[Tuple[str, date], bool] = {}
-    for idx, log in enumerate(med_logs):
-        ldate = log.log_date
-        if curr_start <= ldate <= curr_end:
-            med_key = (str(getattr(log, "medication_id", idx)), ldate)
+    if active_meds:
+        for idx, log in enumerate(med_logs):
+            ldate = log.log_date
+            if not (curr_start <= ldate <= curr_end):
+                continue
+            med_id = getattr(log, "medication_id", None)
+            if med_id is not None and active_med_ids and str(med_id) not in active_med_ids:
+                continue
+            med_key = (str(med_id) if med_id is not None else f"__anon_{idx}", ldate)
             dedup_med_logs[med_key] = bool(log.taken)
     for (_, ldate), was_taken in dedup_med_logs.items():
         if was_taken:
@@ -626,7 +756,8 @@ def build_patient_overview_payload(
             "target": "labs",
             "priority": "medium",
         })
-    if appointments:
+    upcoming_appointments = [a for a in appointments if _is_upcoming_appointment(a, local_today)]
+    if upcoming_appointments:
         next_actions.append({
             "id": "prepare_visit",
             "title": "Prepare for Upcoming Visit",
@@ -646,8 +777,9 @@ def build_patient_overview_payload(
             "priority": "high",
         })
 
-    return {
+    payload: Dict[str, Any] = {
         "metric_version": METRIC_VERSION,
+        "engine_version": ENGINE_VERSION,
         "timezone": timezone_label,
         "period": {
             "days": days,
@@ -664,6 +796,18 @@ def build_patient_overview_payload(
             "prev_complete_days": prev_complete_days,
             "adherence_pct": adherence_pct,
         },
+        "canonical_symptom_score": canonical_score,
+        "continuity": continuity,
+        "cycle_prediction": cycle_prediction,
+        "history_window_summary": {
+            "window_days": days,
+            "window_avg_burden": window_avg_burden,
+            "prev_window_avg_burden": window_prev_avg_burden,
+            "complete_days": curr_complete_days,
+            "incomplete_days": curr_incomplete_days,
+            "logged_days": curr_logged_days,
+            "adherence_pct": adherence_pct,
+        },
         "overall_summary": {
             "headline": headline,
             "detail": detail,
@@ -671,11 +815,13 @@ def build_patient_overview_payload(
             "prev_avg_daily_burden": prev_avg_burden,
             "burden_delta": burden_delta,
             "scale_max": 24,
-            "burden_tier": _burden_tier(avg_burden) if avg_burden is not None else None,
+            "burden_tier": canonical_score["tier"],
             "direction": overall_direction,
-            "complete_days_used": curr_complete_days,
+            "status": canonical_score["status"],
+            "reliability": canonical_score["reliability"],
+            "complete_days_used": canonical_score["complete_days_30d"],
             "prev_complete_days_used": prev_complete_days,
-            "scale_explanation": "Sum of the 6 core daily symptoms (0–4 each) averaged strictly across complete check-in days. Incomplete days are excluded, never scaled.",
+            "scale_explanation": "Single canonical clinical symptom score (0–24, recency-weighted over your trailing 30-day complete check-in window). Changing 7d/30d/60d/90d only updates symptom history and charts.",
         },
         "key_indicators": {
             "most_frequent_symptom": most_frequent,
@@ -720,8 +866,19 @@ def build_patient_overview_payload(
         "data_quality": {
             "unknown_question_codes": sorted(unknown_codes),
             "has_checked_in_today": checked_in_today,
+            "reporting_bias_suspected": bias_info["reporting_bias_suspected"],
+            "reporting_bias_reason": bias_info["reason"],
+            "low_response_variance": straight_line_info["low_response_variance"],
+            "backfilled_days": (
+                all_time_eligibility.get("backfilled_valid_observation_days", 0)
+                if isinstance(all_time_eligibility, dict)
+                else 0
+            ),
         },
     }
+    if all_time_eligibility is not None:
+        payload["eligibility"] = all_time_eligibility
+    return payload
 
 
 def _format_trend_sentence(name: str, row: Dict[str, Any], days: int) -> str:

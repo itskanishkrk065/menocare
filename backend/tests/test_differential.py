@@ -1,20 +1,59 @@
 """Unit tests for the Clinical Differential & Disease Pattern Screening Engine."""
 
+from datetime import date, timedelta
 import pytest
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.anomaly import AnomalyAlertEngine
 
+CORE_CODES = ("VM_HF", "VM_NS", "SL_SQ", "PS_MD", "PS_AX", "PH_FT")
+
+
+def _complete_observation_days(
+    num_days: int = 30,
+    *,
+    intensities: dict[str, int] | None = None,
+    notes_by_code: dict[str, str] | None = None,
+) -> list[dict]:
+    """Builds `num_days` complete unique observation days <= today with all 6 core symptoms."""
+    today = date.today()
+    intensities = intensities or {}
+    notes_by_code = notes_by_code or {}
+    records: list[dict] = []
+    for offset in range(num_days - 1, -1, -1):
+        day_iso = (today - timedelta(days=offset)).isoformat()
+        for code in CORE_CODES:
+            entry = {
+                "date": day_iso,
+                "question_code": code,
+                "intensity": intensities.get(code, 1),
+            }
+            if offset == 0 and code in notes_by_code:
+                entry["notes"] = notes_by_code[code]
+            records.append(entry)
+    return records
+
 
 def test_pcod_screening_pattern_detection():
-    """Verifies that a patient with 8 consecutive days of bleeding, elevated basal temp, and LH:FSH > 2:1 triggers PCOD alert."""
-    daily_records = [
-        {"question_code": "VM_HF", "intensity": 2, "notes": "Feeling warm and noticed facial hair acne."},
-        {"question_code": "PS_MD", "intensity": 3, "notes": "Irritable and bloated."},
-    ]
+    """Verifies that a patient with >=30 valid observation days, 8 consecutive days of bleeding, elevated basal temp, and LH:FSH > 2:1 triggers PCOD alert."""
+    today = date.today()
+    daily_records = _complete_observation_days(
+        30,
+        intensities={"VM_HF": 2, "PS_MD": 3},
+        notes_by_code={
+            "VM_HF": "Feeling warm and noticed facial hair acne.",
+            "PS_MD": "Irritable and bloated.",
+        },
+    )
     # 8 consecutive days of bleeding
     bleeding_records = [
-        {"record_date": f"2026-02-0{i}", "status": "heavy", "has_clots": True, "basal_body_temp": 37.4, "pelvic_pain_intensity": 2}
-        for i in range(1, 9)
+        {
+            "record_date": (today - timedelta(days=offset)).isoformat(),
+            "status": "heavy",
+            "has_clots": True,
+            "basal_body_temp": 37.4,
+            "pelvic_pain_intensity": 2,
+        }
+        for offset in range(7, -1, -1)
     ]
     # LH:FSH = 18.0 / 6.0 = 3.0 (> 2.0)
     verified_labs = {
@@ -40,12 +79,12 @@ def test_pcod_screening_pattern_detection():
 
 
 def test_hypothyroidism_pattern_detection():
-    """Verifies that elevated TSH combined with persistent severe fatigue triggers Thyroid screening."""
-    # 8 days of severe fatigue (intensity 3)
-    daily_records = [
-        {"question_code": "PH_FT", "intensity": 3, "notes": "Extremely cold all the time and constipated."}
-        for _ in range(8)
-    ]
+    """Verifies that elevated TSH combined with persistent severe fatigue over >=30 valid days triggers Thyroid screening."""
+    daily_records = _complete_observation_days(
+        30,
+        intensities={"PH_FT": 3},
+        notes_by_code={"PH_FT": "Extremely cold all the time and constipated."},
+    )
     bleeding_records = [{"status": "none", "duration_days": 0}]
     verified_labs = {
         "TSH": 7.4,  # elevated (> 4.5)
@@ -68,9 +107,10 @@ def test_hypothyroidism_pattern_detection():
 
 
 def test_postmenopausal_bleeding_red_flag_alert():
-    """Verifies that any active vaginal bleeding in a postmenopausal patient triggers an immediate 95% red flag."""
-    daily_records = [{"question_code": "VM_HF", "intensity": 2}]
-    bleeding_records = [{"record_date": "2026-03-01", "status": "spotting", "duration_days": 1}]
+    """Verifies that recent active vaginal bleeding in a postmenopausal patient triggers an immediate 95% red flag."""
+    today_iso = date.today().isoformat()
+    daily_records = [{"question_code": "VM_HF", "intensity": 2, "date": today_iso}]
+    bleeding_records = [{"record_date": today_iso, "status": "spotting", "duration_days": 1}]
 
     alerts = AnomalyAlertEngine.check_for_anomalies(
         patient_id="test-patient-id",
@@ -91,13 +131,21 @@ def test_postmenopausal_bleeding_red_flag_alert():
 
 
 def test_fibroids_menorrhagia_pattern():
-    """Verifies that heavy prolonged bleeding with clots and low hemoglobin triggers Uterine Fibroids screening."""
-    daily_records = [
-        {"question_code": "PH_FT", "intensity": 3, "notes": "Heavy pelvic pressure and bladder fullness."}
-    ]
+    """Verifies that heavy prolonged bleeding with clots and low hemoglobin over >=30 valid days triggers Uterine Fibroids screening."""
+    today = date.today()
+    daily_records = _complete_observation_days(
+        30,
+        intensities={"PH_FT": 3},
+        notes_by_code={"PH_FT": "Heavy pelvic pressure and bladder fullness."},
+    )
     bleeding_records = [
-        {"record_date": f"2026-04-0{i}", "status": "heavy", "has_clots": True, "pelvic_pain_intensity": 3}
-        for i in range(1, 9)
+        {
+            "record_date": (today - timedelta(days=offset)).isoformat(),
+            "status": "heavy",
+            "has_clots": True,
+            "pelvic_pain_intensity": 3,
+        }
+        for offset in range(7, -1, -1)
     ]
     verified_labs = {
         "Hemoglobin": 9.8,  # low (secondary anemia)

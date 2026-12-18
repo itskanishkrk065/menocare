@@ -48,7 +48,7 @@ const FACTOR_META: Record<string, { label: string; symptomCodes: string[]; sympt
 };
 
 function getDayKey(entry: any): string | null {
-  const raw = entry?.assessment_date || entry?.recorded_at || entry?.created_at;
+  const raw = entry?.date || entry?.assessment_date || entry?.recorded_at || entry?.created_at;
   if (!raw || typeof raw !== 'string') return null;
   return raw.slice(0, 10);
 }

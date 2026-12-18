@@ -4,6 +4,14 @@
  */
 import type { DashboardRuntimeContext, DashboardComponentConfig } from './types';
 
+function formatLocalISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getLocalTodayISO(): string {
+  return formatLocalISO(new Date());
+}
+
 function scoreToSeverity(score: number | null, maxScale: number): { label: string } {
   if (score === null || score === undefined) return { label: 'Not recorded' };
   const ratio = score / maxScale;
@@ -52,12 +60,24 @@ export function getCheckInMetrics(ctx: DashboardRuntimeContext) {
   const { period, data_quality } = ctx.overview;
   const doneToday = data_quality.has_checked_in_today;
   const latestDate = period.latest_complete_date || period.latest_recorded_date || null;
-  const answered = doneToday ? 7 : ctx.todayStatus === 'incomplete' ? 4 : 0;
+  const total = 13;
+  let answered = 0;
+  if (doneToday) {
+    answered = total;
+  } else if (ctx.todayStatus === 'incomplete') {
+    const todayIso = period.end_date || getLocalTodayISO();
+    const todayRec = (ctx.history || []).find(
+      (h) => String(h?.date || h?.assessment_date || '').slice(0, 10) === todayIso
+    );
+    if (todayRec?.responses && typeof todayRec.responses === 'object') {
+      answered = Math.min(total, Object.keys(todayRec.responses).length);
+    }
+  }
   return {
     doneToday,
     answered,
-    total: 7,
-    remaining: 7 - answered,
+    total,
+    remaining: Math.max(0, total - answered),
     latestDate,
     loggedDays: period.logged_days,
     totalDays: period.days,
@@ -170,7 +190,7 @@ export function getCycleMetrics(ctx: DashboardRuntimeContext) {
     if (bleedingDays.length >= 2) {
       const nextD = new Date(`${latest}T00:00:00`);
       nextD.setDate(nextD.getDate() + 28);
-      estimatedNext = nextD.toISOString().slice(0, 10);
+      estimatedNext = formatLocalISO(nextD);
     }
   }
   return {
@@ -232,7 +252,7 @@ function getBurdenBand(burden: number | null): { band: 'mild' | 'moderate' | 'hi
 export function getMyWeekMetrics(ctx: DashboardRuntimeContext) {
   const endIso = ctx.overview.period.end_date;
   const endDate = new Date(`${endIso}T00:00:00Z`);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getLocalTodayISO();
 
   const burdenByDate = new Map(
     (ctx.overview.burden_series || []).map((b) => [b.date, b])

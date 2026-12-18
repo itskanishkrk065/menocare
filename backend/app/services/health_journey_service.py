@@ -58,6 +58,25 @@ def _infer_priority_tags(text_blob: str, category_hint: Optional[str] = None) ->
     return tags
 
 
+# Sort floor for events without a timestamp (e.g. the estimated next cycle window).
+_EARLIEST_UTC = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _as_utc_aware(value: Optional[datetime]) -> datetime:
+    """Normalizes a timestamp to UTC-aware so mixed values stay mutually comparable.
+
+    SQLite returns naive datetimes for ``DateTime(timezone=True)`` columns while
+    PostgreSQL returns aware ones; naive values are stored as UTC by the models.
+    Without this, a timestamp-less event sharing a date with a timestamped event
+    raises ``TypeError: can't compare offset-naive and offset-aware datetimes``.
+    """
+    if value is None:
+        return _EARLIEST_UTC
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 async def sync_patient_milestones(patient_id: str, db: AsyncSession) -> List[PatientMilestone]:
     """Idempotently checks patient activity records and creates missing milestones."""
     existing_res = await db.execute(
@@ -286,19 +305,23 @@ async def build_patient_timeline(
             al_date = al.created_at.date()
             if not _in_range(al_date):
                 continue
+            # AnomalyAlert stores its narrative in `description` (there is no `explanation` column).
+            al_description = getattr(al, "description", None) or ""
             events.append(
                 TimelineEventItem(
                     id=f"alert:{al.id}",
                     event_date=al_date,
                     event_timestamp=al.created_at,
                     title=f"Health observation: {al.condition_name}",
-                    description=al.explanation,
+                    description=al_description,
                     category="tracking",
                     source_type="system_generated",
                     source_label="System observation",
                     record_id=al.id,
                     link_tab="insights",
-                    priority_tags=_infer_priority_tags(f"{al.condition_code} {al.condition_name} {al.explanation}"),
+                    priority_tags=_infer_priority_tags(
+                        f"{al.condition_code} {al.condition_name} {al_description}"
+                    ),
                 )
             )
 
@@ -528,8 +551,10 @@ async def build_patient_timeline(
     if priority:
         events = [ev for ev in events if priority in ev.priority_tags]
 
+    # Newest first; every sort key is normalized to (date, UTC-aware timestamp) so
+    # same-day events never compare a naive timestamp against an aware one.
     events.sort(
-        key=lambda ev: (ev.event_date, ev.event_timestamp or datetime.min.replace(tzinfo=timezone.utc)),
+        key=lambda ev: (ev.event_date, _as_utc_aware(ev.event_timestamp)),
         reverse=True,
     )
 

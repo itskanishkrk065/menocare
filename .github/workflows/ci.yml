@@ -1,0 +1,83 @@
+name: MenoCare CI
+
+on:
+  push:
+    branches: [uiux-pro-max-experiment, main]
+  pull_request:
+    branches: [uiux-pro-max-experiment, main]
+
+jobs:
+  backend-and-migrations:
+    name: Backend Syntax, Imports, Migrations & Tests
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite+aiosqlite:///./ci_test.db
+      SECRET_KEY: ci-synthetic-test-secret-key-do-not-use-in-prod
+      ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Python syntax & import check
+        run: |
+          python -m compileall -q backend/app
+          python -c "import backend.app.main; print('Backend import OK')"
+
+      - name: Validate Alembic migrations on isolated SQLite DB
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: Run pytest suite
+        run: pytest -q
+
+  frontend-build:
+    name: Frontend TypeScript, Build & Relative API Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies (npm ci)
+        run: npm ci
+
+      - name: TypeScript & Vite production build
+        run: npm run build
+
+      - name: Verify no hardcoded API hosts in built bundle or API clients
+        run: |
+          if grep -rnE "trycloudflare\.com|onrender\.com|neon\.tech" src/api/ dist/assets/*.js; then
+            echo "ERROR: Hardcoded external host detected in frontend API/build!" >&2
+            exit 1
+          fi
+
+  security-hygiene:
+    name: Security & Secret Hygiene Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ensure no .env, .env.phone, or database files are tracked
+        run: |
+          if git ls-files | grep -E "^\.env($|\.phone$)|\.db$|\.dump$"; then
+            echo "ERROR: Sensitive env or database file is tracked in Git!" >&2
+            exit 1
+          fi

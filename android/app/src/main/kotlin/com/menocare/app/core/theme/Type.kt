@@ -2,60 +2,89 @@ package com.menocare.app.core.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.menocare.app.R
 
-val Typography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        color = Charcoal
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        color = Charcoal
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        color = Charcoal
-    ),
-    titleMedium = TextStyle(
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        color = Charcoal
-    ),
-    bodyLarge = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = Charcoal
-    ),
-    bodyMedium = TextStyle(
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        color = CharcoalMuted
-    ),
-    labelLarge = TextStyle(
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
-        color = Charcoal
-    ),
-    labelSmall = TextStyle(
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        color = CharcoalMuted
-    )
+val NewsreaderFontFamily = FontFamily(
+    Font(R.font.newsreader_regular, FontWeight.Normal),
+    Font(R.font.newsreader_regular, FontWeight.Medium),
+    Font(R.font.newsreader_regular, FontWeight.SemiBold)
 )
+
+val FigtreeFontFamily = FontFamily(
+    Font(R.font.figtree_regular, FontWeight.Normal),
+    Font(R.font.figtree_regular, FontWeight.Medium),
+    Font(R.font.figtree_regular, FontWeight.SemiBold),
+    Font(R.font.figtree_regular, FontWeight.Bold)
+)
+
+fun buildMenoCareTypography(scaleFactor: Float = 1.0f): Typography {
+    fun scaled(base: Float) = (base * scaleFactor).sp
+    return Typography(
+        displaySmall = TextStyle(
+            fontFamily = NewsreaderFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = scaled(30f),
+            lineHeight = scaled(36f)
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = NewsreaderFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = scaled(26f),
+            lineHeight = scaled(32f)
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = NewsreaderFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = scaled(22f),
+            lineHeight = scaled(28f)
+        ),
+        titleLarge = TextStyle(
+            fontFamily = NewsreaderFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = scaled(18f),
+            lineHeight = scaled(24f)
+        ),
+        titleMedium = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = scaled(16f),
+            lineHeight = scaled(22f)
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = scaled(15f),
+            lineHeight = scaled(22f)
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = scaled(13.5f),
+            lineHeight = scaled(19f)
+        ),
+        labelLarge = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = scaled(13.5f),
+            lineHeight = scaled(18f)
+        ),
+        labelMedium = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = scaled(12f),
+            lineHeight = scaled(16f)
+        ),
+        labelSmall = TextStyle(
+            fontFamily = FigtreeFontFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = scaled(11f),
+            lineHeight = scaled(14f)
+        )
+    )
+}
+
+val Typography = buildMenoCareTypography(1.0f)

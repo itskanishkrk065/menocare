@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -14,6 +15,17 @@ import type {
   SymptomRankingItem,
   TimeSeriesPoint,
 } from '../../types/patientOverview';
+import {
+  SegmentedControl,
+  TOGGLE_SPRING,
+  useMotionReduced,
+  MENO_TOOLTIP_CONTENT_STYLE,
+  MENO_TOOLTIP_LABEL_STYLE,
+  MENO_TOOLTIP_ITEM_STYLE,
+  MENO_GRID_PROPS,
+  MENO_AXIS_TICK,
+} from '../shared';
+import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 
 export interface SymptomTrendsChartProps {
   overview?: PatientOverviewResponse;
@@ -49,6 +61,13 @@ function formatShortDate(isoDate: string): string {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const m = months[Number(parts[1]) - 1] || parts[1];
   return `${m} ${Number(parts[2])}`;
+}
+
+function formatEpochShortDate(ts: number): string {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${months[d.getMonth()]} ${d.getDate()}`;
 }
 
 export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
@@ -109,8 +128,9 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
   const activeCode = activeItem?.code || 'VM_HF';
   const days = overview ? overview.period.days : windowDays;
 
-  // Ensure chronological order, deduplicate dates, and preserve null gaps
-  const series: TimeSeriesPoint[] = useMemo(() => {
+  // Ensure chronological order, deduplicate dates, stop at today, and keep recorded observations with true calendar timestamps
+  const recordedSeries = useMemo(() => {
+    const todayISO = getLocalTodayISO();
     const raw: TimeSeriesPoint[] = overview
       ? overview.time_series[activeCode] || []
       : (chartsData?.time_series_data?.[activeCode] || []).map((p: any) => ({
@@ -119,24 +139,27 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
           sma_7: p.sma_7 ?? null,
         }));
 
-    const byDate = new Map<string, TimeSeriesPoint>();
+    const byDate = new Map<string, TimeSeriesPoint & { ts: number }>();
     for (const pt of raw) {
-      if (pt?.date) {
-        byDate.set(pt.date, {
-          date: pt.date,
-          intensity: pt.intensity === undefined ? null : pt.intensity,
-          sma_7: pt.sma_7 === undefined ? null : pt.sma_7,
-        });
-      }
+      if (!pt?.date || pt.date > todayISO) continue;
+      if (pt.intensity === null || pt.intensity === undefined) continue;
+      const ts = new Date(`${pt.date}T00:00:00`).getTime();
+      if (Number.isNaN(ts)) continue;
+      byDate.set(pt.date, {
+        date: pt.date,
+        ts,
+        intensity: pt.intensity,
+        sma_7: pt.sma_7 === undefined ? null : pt.sma_7,
+      });
     }
-    return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+    return Array.from(byDate.values()).sort((a, b) => a.ts - b.ts);
   }, [overview, chartsData, activeCode]);
 
-  const hasAnyRecorded = series.some((pt) => pt.intensity !== null);
+  const hasEnoughPoints = recordedSeries.length >= 2;
 
   if (!overview && (!chartsData || !chartsData.time_series_data)) {
     return (
-      <div className="bg-cream rounded-2xl p-5 border border-[var(--card-border)] text-center text-xs text-charcoal-muted">
+      <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm text-center text-xs text-[var(--text-secondary)]">
         No symptom data recorded yet.
       </div>
     );
@@ -154,33 +177,29 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
     ? `${activeItem.name} is new this period.`
     : `${activeItem.assessed_days} day(s) recorded.`;
 
+  const windowOptions = overview ? [7, 30, 60, 90] : [30, 90, 180];
+
   return (
-    <div className="bg-cream rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-3 h-full">
+    <div className="bg-[var(--card-bg)] rounded-2xl p-5 sm:p-6 border border-[var(--card-border)] shadow-warm-sm space-y-4 h-full">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="font-serif text-base font-semibold text-charcoal">
-            Symptom trend
+          <h3 className="font-sans text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+            Individual Symptom Trajectory
           </h3>
           {shortInterpretation && (
-            <p className="text-xs text-charcoal-muted">{shortInterpretation}</p>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">{shortInterpretation}</p>
           )}
         </div>
 
         {onWindowChange && (
-          <div className="flex items-center space-x-1 bg-[var(--surface-secondary)] p-0.5 rounded-lg border border-[var(--card-border)] self-start">
-            {[30, 90, 180].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => onWindowChange(d)}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold ${
-                  windowDays === d ? 'bg-[var(--primary)] text-white' : 'text-charcoal-muted'
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<number>
+            options={windowOptions.map((d) => ({ value: d, label: `${d}d` }))}
+            value={days}
+            onChange={(d) => onWindowChange(d)}
+            ariaLabel="Symptom trajectory timeframe"
+            size="sm"
+            className="self-start"
+          />
         )}
       </div>
 
@@ -195,60 +214,73 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
               role="tab"
               aria-selected={isSelected}
               onClick={() => handleSelect(s.code)}
-              className={`h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors ${
+              className={`relative h-7 px-2.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] ${
                 isSelected
-                  ? 'bg-[var(--primary)] text-white border-sage-dark font-semibold'
-                  : 'bg-[var(--surface-secondary)] text-charcoal-muted border-[var(--card-border)] hover:text-charcoal'
+                  ? 'text-[var(--text-on-accent)] border-transparent font-semibold'
+                  : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {s.name}
+              {isSelected && (
+                <motion.span
+                  layoutId="symptom-trend-pill"
+                  transition={TOGGLE_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-lg bg-[var(--primary)] border border-[var(--primary)]"
+                />
+              )}
+              <span className="relative z-10">{s.name}</span>
             </button>
           );
         })}
       </div>
 
       {/* Chart Canvas */}
-      <div className="h-52 sm:h-56 w-full">
-        {!hasAnyRecorded ? (
-          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-charcoal-muted">
-            No observations recorded for {activeItem?.name || 'this symptom'} in the last {days} days.
+      <div className="h-60 sm:h-64 w-full">
+        {!hasEnoughPoints ? (
+          <div className="h-full flex flex-col items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)] space-y-1">
+            <span className="font-semibold text-[var(--text-primary)]">
+              {recordedSeries.length === 0
+                ? `No observations recorded for ${activeItem?.name || 'this symptom'} in the last ${days} days.`
+                : `1 observation recorded (${formatShortDate(recordedSeries[0].date)}: ${recordedSeries[0].intensity}/4).`}
+            </span>
+            {recordedSeries.length === 1 && (
+              <span>At least 2 recorded days are needed to plot a symptom trajectory.</span>
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={series} margin={{ top: 10, right: 14, left: 4, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+            <ComposedChart data={recordedSeries} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
+              <CartesianGrid {...MENO_GRID_PROPS} />
               <XAxis
-                dataKey="date"
-                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+                dataKey="ts"
+                type="number"
+                scale="time"
+                domain={['dataMin', 'dataMax']}
+                tick={MENO_AXIS_TICK}
                 tickLine={false}
                 axisLine={{ stroke: 'var(--chart-grid)' }}
                 minTickGap={48}
-                interval="preserveStartEnd"
-                tickFormatter={formatShortDate}
+                tickFormatter={formatEpochShortDate}
               />
               <YAxis
                 domain={[0, 4]}
                 ticks={SEVERITY_TICKS}
-                tick={{ fontSize: 10, fill: 'var(--chart-axis)' }}
+                tick={MENO_AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
-                width={68}
+                width={74}
                 tickFormatter={(v: number) => SEVERITY_LABELS[v] ?? String(v)}
               />
               <Tooltip
-                labelFormatter={(label: string) => `${activeItem?.name || 'Symptom'} · ${label}`}
+                labelFormatter={(label: any) => `${activeItem?.name || 'Symptom'} · ${formatEpochShortDate(Number(label))}`}
                 formatter={(value: any, name: string) => {
                   if (value === null || value === undefined) return ['Not recorded', name];
                   const lvl = SEVERITY_LABELS[Math.round(Number(value))];
                   return [`${value} / 4${lvl ? ` (${lvl})` : ''}`, name];
                 }}
-                contentStyle={{
-                  backgroundColor: 'var(--chart-tooltip-bg)',
-                  color: 'var(--chart-tooltip-text)',
-                  borderColor: 'var(--chart-grid)',
-                  borderRadius: '10px',
-                  fontSize: '11px',
-                }}
+                contentStyle={MENO_TOOLTIP_CONTENT_STYLE}
+                labelStyle={MENO_TOOLTIP_LABEL_STYLE}
+                itemStyle={MENO_TOOLTIP_ITEM_STYLE}
               />
               {activeItem?.prev_avg_intensity_across_assessed !== null &&
                 activeItem?.prev_avg_intensity_across_assessed !== undefined && (
@@ -264,22 +296,21 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
                 dataKey="intensity"
                 name="Daily symptom level"
                 stroke="var(--chart-1)"
-                strokeWidth={1.5}
+                strokeWidth={1.75}
                 dot={{ r: 3, fill: 'var(--chart-1)', stroke: 'var(--card-bg)', strokeWidth: 1 }}
                 activeDot={{ r: 5 }}
-                connectNulls={false}
                 isAnimationActive={false}
               />
               <Line
                 type="monotone"
                 dataKey="sma_7"
-                name="7-day average"
+                name="7-day rolling avg (recorded days)"
                 stroke="var(--chart-2)"
                 strokeWidth={2}
                 strokeDasharray="4 3"
-                dot={{ r: 2, fill: 'var(--chart-2)', strokeWidth: 0 }}
+                dot={false}
                 activeDot={{ r: 4 }}
-                connectNulls={false}
+                connectNulls
                 isAnimationActive={false}
               />
             </ComposedChart>
@@ -288,14 +319,14 @@ export const SymptomTrendsChart: React.FC<SymptomTrendsChartProps> = ({
       </div>
 
       {/* Compact Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-[11px] text-charcoal-muted">
+      <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-secondary)] pt-1">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[var(--chart-1)]" />
           <span>Daily symptom level</span>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3.5 h-0.5 border-t-2 border-dashed border-[var(--chart-2)]" />
-          <span>7-day average</span>
+          <span>7-day rolling avg (recorded days)</span>
         </span>
         {activeItem?.prev_avg_intensity_across_assessed !== null && (
           <span className="inline-flex items-center gap-1.5">

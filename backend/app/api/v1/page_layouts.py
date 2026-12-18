@@ -75,13 +75,40 @@ PATIENT_PAGE_COMPONENTS: Dict[str, Dict[str, Any]] = {
 
 DOCTOR_PAGE_COMPONENTS: Dict[str, Dict[str, Any]] = {
     "doctor_overview": {
-        "required": {"doc_priority_triage"},
+        "required": set(),
         "allowed": {
             "doc_practice_code",
             "doc_kpi_metrics",
+            "doc_kpi_total_patients",
+            "doc_kpi_attention",
+            "doc_kpi_upcoming_visits",
+            "doc_kpi_followups",
             "doc_priority_triage",
             "doc_todays_schedule",
             "doc_recent_patients",
+            "doc_quick_metrics",
+            "doc_stage_distribution",
+            "doc_clinical_status",
+            "doc_age_distribution",
+            "doc_patient_growth",
+            "doc_review_status",
+            "doc_patients_attention",
+            "doc_followup_status",
+            "doc_lab_review_status",
+            "doc_checkin_participation",
+            "doc_engagement_trend",
+            "doc_medication_adherence",
+            "doc_symptom_progress",
+            "doc_biomarker_monitoring",
+            "doc_bleeding_patterns",
+            "doc_symptom_severity_profile",
+            "doc_symptom_heatmap",
+            "doc_appointment_distribution",
+            "doc_consultation_activity",
+            "doc_outstanding_workload",
+            "doc_clinical_queue",
+            "doc_upcoming_appointments",
+            "doc_recent_activity",
         },
         "multi": set(),
     },
@@ -108,13 +135,19 @@ class PageComponentItem(BaseModel):
     order: int = Field(default=0, ge=0, le=100)
     width_units: int = Field(default=12, ge=2, le=12)
     height_units: Optional[int] = Field(default=None, ge=4, le=40)
+    size: Optional[Literal["S", "M", "L"]] = None
     size_preset: Optional[Literal["S", "M", "L", "custom"]] = None
+    orientation: Optional[Literal["horizontal", "vertical"]] = None
+    view: Optional[Literal["chart", "summary"]] = None
+    x: Optional[float] = Field(default=None, ge=0, le=100)
+    y: Optional[float] = Field(default=None, ge=0, le=50000)
     config: Dict[str, Any] = Field(default_factory=dict)
 
 
 class PageLayoutPayload(BaseModel):
     version: int = Field(default=1, ge=1, le=10)
     page_id: str = Field(min_length=1, max_length=64)
+    layout_mode: Literal["grid", "free"] = "grid"
     items: List[PageComponentItem] = Field(min_length=1, max_length=30)
 
     @field_validator("items")
@@ -131,6 +164,7 @@ class PageLayoutPayload(BaseModel):
 class PageLayoutResponse(BaseModel):
     version: int = 1
     page_id: str
+    layout_mode: Literal["grid", "free"] = "grid"
     is_default: bool = False
     items: List[PageComponentItem] = Field(default_factory=list)
 
@@ -174,11 +208,12 @@ async def get_page_layout(
         return PageLayoutResponse(
             version=parsed.version,
             page_id=page_id,
+            layout_mode=parsed.layout_mode,
             is_default=False,
             items=parsed.items,
         )
     except Exception:
-        return PageLayoutResponse(version=1, page_id=page_id, is_default=True, items=[])
+        return PageLayoutResponse(version=1, page_id=page_id, layout_mode="grid", is_default=True, items=[])
 
 
 @router.put("/{page_id}", response_model=PageLayoutResponse)
@@ -243,6 +278,7 @@ async def save_page_layout(
     return PageLayoutResponse(
         version=payload.version,
         page_id=page_id,
+        layout_mode=payload.layout_mode,
         is_default=False,
         items=payload.items,
     )

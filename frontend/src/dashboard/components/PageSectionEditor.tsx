@@ -45,12 +45,32 @@ import { getColSpanClassForUnits, heightUnitsToPx, pxToHeightUnits } from '../re
 import { AdaptiveDimensionsContext, buildAdaptiveDimensions } from '../contentAdaptation';
 import { getAppearanceContainerStyle } from '../componentAppearance';
 import { ComponentAppearanceModal } from './ComponentAppearanceModal';
+import { AnimatedOverlay } from '../../components/shared';
 
 interface PageSectionEditorProps {
   pageId: string;
   pageTitle: string;
+  /**
+   * Returns the content for one layout slot. Returning `null` (or an empty fragment)
+   * means "this slot renders nothing right now" — no empty wrapper, border, or resize
+   * handle is drawn for it.
+   */
   renderComponent: (item: PageComponentItem) => React.ReactNode;
   headerExtra?: React.ReactNode;
+}
+
+/** True when a rendered slot has no visible content and must not get a wrapper at all. */
+function isEmptySlotContent(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || typeof node === 'boolean') return true;
+  if (typeof node === 'string') return node.trim().length === 0;
+  if (Array.isArray(node)) return node.every(isEmptySlotContent);
+  if (React.isValidElement(node)) {
+    if (node.type === React.Fragment) {
+      return isEmptySlotContent(node.props?.children);
+    }
+    return false;
+  }
+  return false;
 }
 
 const SortablePageSection: React.FC<{
@@ -166,10 +186,13 @@ const SortablePageSection: React.FC<{
     <div
       ref={setMergedRef}
       style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.65 : 1,
-        zIndex: isDragging ? 30 : undefined,
+        transform: isDragging
+          ? `${CSS.Transform.toString(transform) ? `${CSS.Transform.toString(transform)} ` : ''}scale(1.025) rotate(0.75deg)`
+          : CSS.Transform.toString(transform),
+        transition: isDragging ? 'box-shadow 180ms ease' : transition,
+        opacity: isDragging ? 0.96 : 1,
+        boxShadow: isDragging ? 'var(--mc-studio-shadow-hover)' : undefined,
+        zIndex: isDragging ? 50 : undefined,
         minHeight: customMinHeight ? `${customMinHeight}px` : undefined,
       }}
       className={`${getColSpanClassForUnits(item.width_units)} flex flex-col`}
@@ -178,7 +201,7 @@ const SortablePageSection: React.FC<{
         <div
           style={appearanceStyle}
           className={`relative flex-1 flex flex-col [&>*]:flex-1 rounded-2xl ${
-            editMode ? 'ring-1 ring-[var(--primary)]/50 hover:ring-2 hover:ring-[var(--primary)]' : ''
+            editMode ? 'ring-1 ring-[var(--ring-soft)] hover:ring-2' : ''
           }`}
         >
           {isHighlighted && (
@@ -188,7 +211,7 @@ const SortablePageSection: React.FC<{
             </span>
           )}
           {editMode && (
-            <div className="absolute top-2 right-2 z-20 flex items-center gap-1 rounded-xl bg-[var(--card-bg)]/95 backdrop-blur-sm border border-[var(--card-border)] px-2 py-1 shadow-sm">
+            <div className="absolute top-2 right-2 z-20 flex flex-wrap items-center justify-end gap-1 max-w-[calc(100%-1rem)] rounded-xl bg-[var(--card-bg)] backdrop-blur-sm border border-[var(--border-subtle)] px-2 py-1 shadow-sm">
               <button
                 type="button"
                 aria-label={`Drag ${def.title}`}
@@ -274,7 +297,7 @@ const SortablePageSection: React.FC<{
                     onClick={onRemove}
                     aria-label={`Remove ${def.title}`}
                     title="Remove section (your data is never deleted)"
-                    className="h-6 w-6 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-error"
+                    className="h-6 w-6 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-error)]"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -293,7 +316,7 @@ const SortablePageSection: React.FC<{
               onPointerDown={startBottomResize}
               className="hidden md:flex absolute bottom-0 left-6 right-6 h-3 translate-y-1/2 z-30 cursor-ns-resize items-center justify-center touch-none"
             >
-              <span className="w-10 h-1 rounded-full bg-[var(--primary)]/80" />
+              <span className="w-10 h-1 rounded-full bg-[var(--primary)]" />
             </button>
           )}
         </div>
@@ -426,6 +449,29 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
   const hiddenItems = activeItems.filter((it) => it.visible === false);
   const effectiveEdit = editMode && !previewMode;
 
+  // Outside the editor, slots whose component returns `null` (e.g. the cycle calendar
+  // while the Medications tab is active) get NO wrapper at all, so no empty collapsed
+  // border line can appear on the page. While editing they stay visible as a clearly
+  // labelled placeholder instead of an invisible empty box.
+  const renderedSlots = visibleItems
+    .map((item) => {
+      const def = defMap.get(item.component_id);
+      if (!def) return null;
+      const content = renderComponent(item);
+      return { item, def, content, isEmpty: isEmptySlotContent(content) };
+    })
+    .filter(
+      (entry): entry is {
+        item: PageComponentItem;
+        def: PageComponentDefinition;
+        content: React.ReactNode;
+        isEmpty: boolean;
+      } => entry !== null
+    );
+  const renderableItems = effectiveEdit
+    ? renderedSlots
+    : renderedSlots.filter((slot) => !slot.isEmpty);
+
   const handleDragEnd = (ev: DragEndEvent) => {
     const { active, over } = ev;
     if (!over || active.id === over.id) return;
@@ -472,7 +518,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
               setErrorMsg(null);
               setEditMode(true);
             }}
-            className="min-h-[38px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5"
+            className="min-h-[40px] px-3.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
             <span>Edit Page</span>
@@ -493,7 +539,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 disabled={undoStack.length === 0}
                 onClick={handleUndo}
                 aria-label="Undo page change"
-                className="min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1"
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
               >
                 <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -502,14 +548,14 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 disabled={redoStack.length === 0}
                 onClick={handleRedo}
                 aria-label="Redo page change"
-                className="min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1"
+                className="min-h-[40px] sm:min-h-[36px] px-2.5 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
               >
                 <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setLibraryOpen(true)}
-                className="min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
                 <span>Add Component</span>
@@ -517,7 +563,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
               <button
                 type="button"
                 onClick={() => setPreviewMode((p) => !p)}
-                className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+                className={`min-h-[40px] sm:min-h-[36px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
                   previewMode
                     ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--text-on-accent)]'
                     : 'bg-[var(--card-bg)] border-[var(--card-border)] text-[var(--text-primary)]'
@@ -530,7 +576,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleReset}
-                className="min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Restore Default</span>
@@ -543,7 +589,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                   setPreviewMode(false);
                   setErrorMsg(null);
                 }}
-                className="min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1"
+                className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Cancel</span>
@@ -552,7 +598,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="min-h-[36px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="min-h-[40px] sm:min-h-[36px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{saving ? 'Saving...' : 'Save Page'}</span>
@@ -589,11 +635,9 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
       )}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={visibleItems.map((i) => i.instance_id)} strategy={rectSortingStrategy}>
+        <SortableContext items={renderableItems.map((r) => r.item.instance_id)} strategy={rectSortingStrategy}>
           <div className="grid grid-cols-12 gap-4 items-start">
-            {visibleItems.map((item, idx) => {
-              const def = defMap.get(item.component_id);
-              if (!def) return null;
+            {renderableItems.map(({ item, def, content, isEmpty }, idx) => {
               return (
                 <SortablePageSection
                   key={item.instance_id}
@@ -601,7 +645,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                   def={def}
                   editMode={effectiveEdit}
                   index={idx}
-                  total={visibleItems.length}
+                  total={renderableItems.length}
                   onMove={(delta) =>
                     commitDraft((prev) => {
                       const curIdx = prev.findIndex((p) => p.instance_id === item.instance_id);
@@ -640,7 +684,18 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                   }
                   onOpenAppearance={() => setAppearanceItemId(item.instance_id)}
                 >
-                  {renderComponent(item)}
+                  {isEmpty ? (
+                    <div className="flex-1 flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-tint)] px-4 py-6 text-center">
+                      <span className="text-[12.5px] font-semibold text-[var(--text-secondary)]">
+                        {def.title}
+                      </span>
+                      <span className="text-[11.5px] text-[var(--text-muted)] leading-snug">
+                        Nothing to show in the current view. Its content appears on its own tab.
+                      </span>
+                    </div>
+                  ) : (
+                    content
+                  )}
                 </SortablePageSection>
               );
             })}
@@ -673,14 +728,15 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
       })()}
 
       {/* Page-Specific Component Library Modal */}
-      {libraryOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Add component to ${pageTitle}`}
-        >
-          <div className="w-full max-w-2xl rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <AnimatedOverlay
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        variant="modal"
+        zIndexClassName="z-50"
+        backdropStyle={{ backgroundColor: 'var(--scrim-backdrop)' }}
+        panelClassName="w-full max-w-2xl rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-lg p-4 sm:p-5 space-y-4 max-h-[85vh] overflow-y-auto"
+        ariaLabel={`Add component to ${pageTitle}`}
+      >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
@@ -694,7 +750,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 type="button"
                 onClick={() => setLibraryOpen(false)}
                 aria-label="Close component library"
-                className="p-2 rounded-xl bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -741,7 +797,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                             );
                             setLibraryOpen(false);
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold"
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold cursor-pointer"
                         >
                           Show
                         </button>
@@ -763,7 +819,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                             ]);
                             setLibraryOpen(false);
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1"
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Add</span>
@@ -774,9 +830,7 @@ export const PageSectionEditor: React.FC<PageSectionEditorProps> = ({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+      </AnimatedOverlay>
     </div>
   );
 };

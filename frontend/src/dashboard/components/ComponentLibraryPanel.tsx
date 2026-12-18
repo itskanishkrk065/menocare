@@ -7,6 +7,7 @@ import type {
   DashboardRuntimeContext,
 } from '../types';
 import { DASHBOARD_STRINGS } from '../dashboardStrings';
+import { AnimatedOverlay } from '../../components/shared';
 
 interface ComponentLibraryPanelProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ interface ComponentLibraryPanelProps {
   entries: DashboardRegistryEntry[];
   currentItems: DashboardLayoutItem[];
   ctx: DashboardRuntimeContext;
+  categories?: { id: string; label: string }[];
   onAddComponent: (entry: DashboardRegistryEntry) => void;
 }
 
@@ -177,6 +179,121 @@ function LibraryThumbnail({ id }: { id: string }) {
       </div>
     );
   }
+  if (
+    id === 'doc_clinical_status' ||
+    id === 'doc_stage_distribution' ||
+    id === 'doc_review_status' ||
+    id === 'doc_lab_review_status' ||
+    id === 'doc_checkin_participation' ||
+    id === 'doc_medication_adherence' ||
+    id === 'doc_bleeding_patterns' ||
+    id === 'doc_appointment_distribution'
+  ) {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-1.5 flex items-center gap-3">
+        <span className="w-8 h-8 rounded-full border-4 border-[var(--sage-strong)] border-r-[var(--butter-strong)] border-b-[var(--blush-strong)] shrink-0" />
+        <div className="space-y-1 flex-1">
+          <span className="block h-1.5 w-24 rounded bg-[var(--text-primary)]/45" />
+          <span className="block h-1.5 w-16 rounded bg-[var(--text-secondary)]/30" />
+        </div>
+      </div>
+    );
+  }
+  if (id === 'doc_kpi_total_patients') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] px-3 py-2 flex items-center justify-between">
+        <div className="space-y-1">
+          <span className="block h-2 w-16 rounded bg-[var(--text-primary)]/70" />
+          <span className="block h-1.5 w-10 rounded bg-[var(--sage-text)]/50" />
+        </div>
+        <span className="font-sans text-lg font-semibold text-[var(--text-primary)] tabular-nums">9</span>
+      </div>
+    );
+  }
+  if (id === 'doc_kpi_attention') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] px-3 py-2 flex items-center justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--blush-strong)]" />
+            <span className="block h-2 w-18 rounded bg-[var(--text-primary)]/70" />
+          </div>
+          <span className="block h-1.5 w-12 rounded bg-[var(--blush-text)]/50" />
+        </div>
+        <span className="font-sans text-lg font-semibold text-[var(--text-primary)] tabular-nums">5</span>
+      </div>
+    );
+  }
+  if (id === 'doc_kpi_upcoming_visits') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] px-3 py-2 flex items-center justify-between">
+        <div className="space-y-1">
+          <span className="block h-2 w-20 rounded bg-[var(--text-primary)]/70" />
+          <span className="block h-1.5 w-12 rounded bg-[var(--text-secondary)]/45" />
+        </div>
+        <span className="font-sans text-lg font-semibold text-[var(--text-primary)] tabular-nums">0</span>
+      </div>
+    );
+  }
+  if (id === 'doc_kpi_followups') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] px-3 py-2 flex items-center justify-between">
+        <div className="space-y-1">
+          <span className="block h-2 w-18 rounded bg-[var(--text-primary)]/70" />
+          <span className="block h-1.5 w-10 rounded bg-[var(--text-secondary)]/45" />
+        </div>
+        <span className="font-sans text-lg font-semibold text-[var(--text-primary)] tabular-nums">0</span>
+      </div>
+    );
+  }
+  if (id === 'doc_quick_metrics' || id === 'doc_followup_status' || id === 'doc_outstanding_workload') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-2 grid grid-cols-4 gap-1.5 items-center">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="h-7 rounded bg-[var(--card-bg)] border border-[var(--card-border)] px-1.5 py-1 flex flex-col justify-center gap-1">
+            <span className="block h-1.5 w-6 rounded bg-[var(--primary)]/70" />
+            <span className="block h-1 w-8 rounded bg-[var(--text-secondary)]/25" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (
+    id === 'doc_age_distribution' ||
+    id === 'doc_patient_growth' ||
+    id === 'doc_patients_attention' ||
+    id === 'doc_engagement_trend' ||
+    id === 'doc_symptom_progress' ||
+    id === 'doc_biomarker_monitoring' ||
+    id === 'doc_symptom_severity_profile' ||
+    id === 'doc_consultation_activity'
+  ) {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 flex items-end gap-1.5">
+        <span className="flex-1 h-3 rounded-t" style={{ backgroundColor: 'var(--sage-strong)', opacity: 0.65 }} />
+        <span className="flex-1 h-6 rounded-t" style={{ backgroundColor: 'var(--sage-strong)', opacity: 0.9 }} />
+        <span className="flex-1 h-4 rounded-t" style={{ backgroundColor: 'var(--butter-strong)', opacity: 0.85 }} />
+        <span className="flex-1 h-7 rounded-t" style={{ backgroundColor: 'var(--primary)', opacity: 0.9 }} />
+        <span className="flex-1 h-5 rounded-t" style={{ backgroundColor: 'var(--blush-strong)', opacity: 0.85 }} />
+      </div>
+    );
+  }
+  if (id === 'doc_symptom_heatmap') {
+    return (
+      <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-2.5 py-1.5 grid grid-cols-7 gap-1 items-center">
+        {Array.from({ length: 14 }).map((_, i) => (
+          <span
+            key={i}
+            className="h-2 rounded-xs"
+            style={{
+              backgroundColor:
+                i % 4 === 0 ? 'var(--blush-fill)' : i % 3 === 0 ? 'var(--butter-fill)' : 'var(--sage-fill)',
+            }}
+          />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="h-12 rounded-lg bg-[var(--page-bg)] border border-[var(--card-border)] px-3 py-2 space-y-1.5">
       <span className="block h-2 w-1/2 rounded bg-[var(--primary)]/60" />
@@ -191,12 +308,12 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
   entries,
   currentItems,
   ctx,
+  categories,
   onAddComponent,
 }) => {
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<'all' | DashboardComponentCategory>('all');
-
-  if (!isOpen) return null;
+  const [category, setCategory] = useState<string>('all');
+  const activeCategories = categories || CATEGORIES;
 
   const q = search.trim().toLowerCase();
   const visible = entries
@@ -210,13 +327,15 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
     );
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end"
-      role="dialog"
-      aria-modal="true"
-      aria-label={DASHBOARD_STRINGS.editor.libraryTitle}
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="drawer"
+      zIndexClassName="z-50"
+      backdropClassName="backdrop-blur-xs flex justify-end"
+      ariaLabel={DASHBOARD_STRINGS.editor.libraryTitle}
+      panelClassName="w-full max-w-md bg-[var(--card-bg)] border-l border-[var(--card-border)] h-full flex flex-col shadow-2xl"
     >
-      <div className="w-full max-w-md bg-[var(--card-bg)] border-l border-[var(--card-border)] h-full flex flex-col shadow-2xl">
         <div className="p-4 border-b border-[var(--card-border)] flex items-center justify-between">
           <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
             {DASHBOARD_STRINGS.editor.libraryTitle}
@@ -247,7 +366,7 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
+            {activeCategories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
@@ -318,7 +437,6 @@ export const ComponentLibraryPanel: React.FC<ComponentLibraryPanelProps> = ({
             );
           })}
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

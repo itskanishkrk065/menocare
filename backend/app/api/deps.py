@@ -14,11 +14,10 @@ security_scheme = HTTPBearer(auto_error=False)
 
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
-    token: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    """Validates JWT bearer token (via header or query parameter) and retrieves active user."""
-    raw_token = credentials.credentials if credentials else token
+    """Validates JWT bearer token from the Authorization header and retrieves active user."""
+    raw_token = credentials.credentials if credentials else None
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

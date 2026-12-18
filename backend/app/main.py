@@ -1,14 +1,26 @@
 """Main FastAPI application entry point."""
 
+import asyncio
+import logging
+import os
+import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
+
+logger = logging.getLogger(__name__)
 from backend.app.core.config import settings
-from backend.app.core.database import engine, Base, ensure_schema_migrations
+from backend.app.core.database import engine, Base, ensure_schema_migrations, keep_pool_warm
 from backend.app.models import QuestionnaireVersion, Question
 from backend.app.clinical.instruments import MRS_QUESTIONS, DAILY_SENTINEL_ITEMS
-from sqlalchemy import select
+from backend.app.services.ai_summarizer import AISummarizationGateway
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 
 # Routers
 from backend.app.api.v1.auth import router as auth_router
@@ -28,6 +40,9 @@ from backend.app.api.v1.doctor_triage import router as doctor_triage_router
 from backend.app.api.v1.journey import router as journey_router
 from backend.app.api.v1.care_companion import router as care_companion_router
 from backend.app.api.v1.page_layouts import router as page_layouts_router
+from backend.app.api.v1.dev_console import dev_console_enabled
+from backend.app.api.v1.features import router as features_router
+from backend.app.api.v1.dev_console import router as dev_console_router
 
 
 @asynccontextmanager
@@ -37,6 +52,11 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await ensure_schema_migrations(conn)
+
+    # 1b. Keep database connections warm on a long-running server (not on serverless).
+    warmer = None
+    if not os.getenv("VERCEL"):
+        warmer = asyncio.create_task(keep_pool_warm())
 
     # 2. Seed initial questionnaire versions safely
     async with AsyncSession(engine) as session:
@@ -106,14 +126,102 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Configuration
+
+@app.middleware("http")
+async def attach_request_id(request: Request, call_next):
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.warning(
+        "Request validation error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        exc.errors(),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "detail": jsonable_encoder(exc.errors()),
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "Invalid request payload or query parameters.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.exception(
+        "Database error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "detail": "A database error occurred. Please try again.",
+            "error": {
+                "code": "DATABASE_ERROR",
+                "message": "A database error occurred. Please try again.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", uuid.uuid4().hex[:12])
+    logger.exception(
+        "Unhandled error [%s] %s %s: %s",
+        request_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "detail": "Something went wrong. Please try again.",
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "Something went wrong. Please try again.",
+                "request_id": request_id,
+            },
+        },
+        headers={"X-Request-ID": request_id},
+    )
+
+# CORS Configuration (filter out wildcard when credentials are enabled)
+_allowed_cors_origins = [origin for origin in settings.BACKEND_CORS_ORIGINS if origin != "*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=_allowed_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Compress responses. The analytics payloads are tens of kilobytes of JSON.
+app.add_middleware(GZipMiddleware, minimum_size=900)
 
 # Register API v1 endpoints
 app.include_router(auth_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
@@ -130,6 +238,18 @@ app.include_router(adaptive_assessments_router, prefix=f"{settings.API_V1_STR}/a
 app.include_router(symptom_intake_router, prefix=f"{settings.API_V1_STR}/symptoms", tags=["Intelligent Symptom Classification"])
 app.include_router(clinical_anomalies_router, prefix=f"{settings.API_V1_STR}/anomalies", tags=["Clinical Trend Anomaly Detection"])
 app.include_router(doctor_triage_router, prefix=f"{settings.API_V1_STR}/triage", tags=["Doctor Follow-up Prioritisation"])
+
+# Which parts of the unified engine the website may show (public, names features only).
+app.include_router(features_router, prefix=settings.API_V1_STR, tags=["Features"])
+
+# Developer console (synthetic data only): on by default for a local SQLite database, never for
+# another database unless MENOCARE_DEV_CONSOLE=true.
+if dev_console_enabled():
+    app.include_router(dev_console_router, prefix=f"{settings.API_V1_STR}/dev", tags=["Developer console"])
+    logging.getLogger("menocare").warning(
+        "Developer console enabled at %s/dev/console. Set MENOCARE_DEV_CONSOLE=false on any shared server.",
+        settings.API_V1_STR,
+    )
 app.include_router(journey_router, prefix=f"{settings.API_V1_STR}/journey", tags=["Patient Health Journey & Journal"])
 app.include_router(care_companion_router, prefix=f"{settings.API_V1_STR}/care-companion", tags=["Care Companion & Doctor Prep"])
 app.include_router(page_layouts_router, prefix=f"{settings.API_V1_STR}/page-layouts", tags=["Application-Wide Page Personalisation"])
@@ -137,12 +257,35 @@ app.include_router(page_layouts_router, prefix=f"{settings.API_V1_STR}/page-layo
 
 @app.get("/health", tags=["System"])
 async def health_check():
-    """System health check endpoint."""
-    return {
-        "status": "healthy",
-        "service": settings.PROJECT_NAME,
-        "version": settings.VERSION,
-    }
+    """System health check endpoint verifying live database connectivity and AI capability."""
+    is_configured = getattr(AISummarizationGateway, "is_configured", None)
+    ai_summary_enabled = (
+        bool(is_configured())
+        if callable(is_configured)
+        else bool((settings.GEMINI_API_KEY or "").strip())
+    )
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "ai_summary_enabled": ai_summary_enabled,
+            "service": settings.PROJECT_NAME,
+            "version": settings.VERSION,
+        }
+    except Exception as exc:
+        logger.error("Health check database connectivity failed: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "database": "disconnected",
+                "ai_summary_enabled": ai_summary_enabled,
+                "service": settings.PROJECT_NAME,
+                "version": settings.VERSION,
+            },
+        )
 
 
 # Static Frontend & Single-Service Render Serving
@@ -165,6 +308,7 @@ for p in _possible_dist_dirs:
         break
 
 if dist_dir:
+    dist_dir_resolved = dist_dir.resolve()
     assets_dir = dist_dir / "assets"
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
@@ -181,12 +325,16 @@ if dist_dir:
             or full_path.startswith("redoc/")
             or full_path.startswith("openapi.json")
         ):
-            from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="API route not found")
-        file_path = dist_dir / full_path
+        try:
+            file_path = (dist_dir / full_path).resolve()
+        except (ValueError, OSError):
+            raise HTTPException(status_code=400, detail="Invalid path")
+        if not file_path.is_relative_to(dist_dir_resolved):
+            raise HTTPException(status_code=404, detail="Not found")
         if file_path.is_file():
             return FileResponse(file_path)
-        return FileResponse(dist_dir / "index.html")
+        return FileResponse(dist_dir_resolved / "index.html")
 else:
     @app.get("/", tags=["System"])
     async def root():

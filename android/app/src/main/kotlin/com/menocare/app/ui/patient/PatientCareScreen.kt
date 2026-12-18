@@ -1,252 +1,274 @@
 package com.menocare.app.ui.patient
 
-import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.network.ApiClient
-import com.menocare.app.core.theme.*
+import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.theme.LocalSemanticColors
+import com.menocare.app.core.theme.MenoCareRadii
+import com.menocare.app.core.theme.MenoCareSpacing
+import com.menocare.app.core.ui.*
+import com.menocare.app.data.model.BackendAdherenceDto
+import com.menocare.app.data.model.BackendMedicationDto
 import com.menocare.app.data.model.CreateMedicationRequest
-import com.menocare.app.data.model.MedicationDto
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 @Composable
-fun PatientCareScreen(
-    onNavigateBack: () -> Unit
-) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+fun PatientCareScreen() {
+    val repository = MenoCareApplication.instance.container.repository
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val semantic = LocalSemanticColors.current
 
+    var medications by remember { mutableStateOf<List<BackendMedicationDto>>(emptyList()) }
+    var adherence by remember { mutableStateOf<BackendAdherenceDto?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
-    var medications by remember {
-        mutableStateOf(
-            listOf(
-                MedicationDto("1", "Estradiol Transdermal Patch", "0.05 mg/day", "Twice weekly", "Morning", isTakenToday = true, "Apply to lower abdomen"),
-                MedicationDto("2", "Micronized Progesterone", "100 mg", "Daily at bedtime", "Night", isTakenToday = true, "Continuous combined protocol"),
-                MedicationDto("3", "Magnesium Glycinate", "300 mg", "Daily at dinner", "Evening", isTakenToday = false, "Supports neuromuscular recovery & sleep")
-            )
-        )
-    }
+    var pendingDeleteMed by remember { mutableStateOf<BackendMedicationDto?>(null) }
 
-    LaunchedEffect(Unit) {
-        coroutineScope.launch {
-            try {
-                val list = ApiClient.service.getMedications()
-                if (list.isNotEmpty()) medications = list
-            } catch (e: Exception) {}
+    fun loadCare() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            val medsDef = async { repository.getMedications() }
+            val adhDef = async { repository.getAdherenceStats() }
+            medsDef.await()
+                .onSuccess { medications = it }
+                .onFailure { errorMessage = it.message ?: "Unable to load medications." }
+            adhDef.await().onSuccess { adherence = it }
+            isLoading = false
         }
     }
 
-    LazyColumn(
+    LaunchedEffect(Unit) { loadCare() }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ivory)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(colors.background)
+            .verticalScroll(rememberScrollState())
+            .padding(MenoCareSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(MenoCareSpacing.sm)
     ) {
-        item {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Medications & Adherence", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Daily checklist & 30-day consistency",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                onClick = { showAddDialog = true },
+                shape = RoundedCornerShape(MenoCareRadii.md)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add")
+            }
+        }
+
+        if (isLoading && medications.isEmpty()) {
+            LoadingStateCard("Loading your medication plan...")
+        } else if (errorMessage != null) {
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadCare() })
+        }
+
+        // Adherence Summary Card (using backend `adherence_rate_pct`)
+        val adh = adherence
+        val takenTodayCount = medications.count { it.takenToday }
+        BentoCard(containerColor = colors.primaryContainer.copy(alpha = 0.5f)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = onNavigateBack,
-                    colors = ButtonDefaults.buttonColors(containerColor = SageSoft, contentColor = SageDark),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("← Back to Overview", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                }
-
-                Button(
-                    onClick = { showAddDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = SageDark, contentColor = Cream),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("+ Add Medication", fontSize = 11.sp)
-                }
-            }
-        }
-
-        // 7-Day Adherence Banner
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Cream, RoundedCornerShape(18.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(18.dp))
-                    .padding(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Your Medications & Care Adherence", style = Typography.headlineMedium.copy(fontSize = 17.sp), color = Charcoal)
-                        Text("Track daily hormone therapy and prescription supplements", style = Typography.bodyMedium.copy(fontSize = 11.sp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .background(SageSoft, RoundedCornerShape(12.dp))
-                            .border(1.dp, SageAccent, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text("94% 7-Day", style = Typography.labelLarge.copy(color = SageDark, fontSize = 12.sp))
-                    }
-                }
-            }
-        }
-
-        // Prescriptions List
-        item {
-            Text("Active Medication Schedule", style = Typography.titleMedium, color = Charcoal)
-        }
-
-        items(medications) { med ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceCard, RoundedCornerShape(16.dp))
-                    .border(1.dp, BorderWarm, RoundedCornerShape(16.dp))
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(SageSoft, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Medication, contentDescription = "Med", tint = SageDark, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(med.name, style = Typography.titleMedium.copy(fontSize = 14.sp), color = Charcoal)
-                            Text("${med.dosage} · ${med.frequency}", style = Typography.bodyMedium.copy(fontSize = 11.sp))
-                        }
-                    }
-
-                    // Dose Toggle Button
-                    Button(
-                        onClick = {
-                            val updated = medications.map {
-                                if (it.id == med.id) it.copy(isTakenToday = !it.isTakenToday) else it
-                            }
-                            medications = updated
-                            coroutineScope.launch {
-                                try { ApiClient.service.toggleMedication(med.id) } catch (e: Exception) {}
-                            }
-                            Toast.makeText(context, if (!med.isTakenToday) "Dose recorded as taken" else "Dose unlogged", Toast.LENGTH_SHORT).show()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (med.isTakenToday) SageSoft else PeachSoft,
-                            contentColor = if (med.isTakenToday) SageDark else Peach
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        if (med.isTakenToday) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Taken", modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Taken", fontSize = 11.sp)
-                        } else {
-                            Text("Take Dose", fontSize = 11.sp)
-                        }
-                    }
-                }
-
-                if (med.instructions != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("30-Day Adherence", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Clinical Instructions: ${med.instructions}",
-                        style = Typography.bodyMedium.copy(fontSize = 11.sp, color = CharcoalMuted)
+                        text = if (medications.isNotEmpty())
+                            "$takenTodayCount of ${medications.size} taken today" +
+                                (adh?.let { " • ${it.totalDosesLogged} total doses logged" } ?: "")
+                        else
+                            "Add active medications to track adherence",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = if (medications.isNotEmpty() && adh != null)
+                        "${adh.adherenceRatePct.toInt()}%"
+                    else "—",
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+                    color = colors.primary
+                )
             }
         }
 
-        item { Spacer(modifier = Modifier.height(24.dp)) }
+        if (medications.isEmpty() && !isLoading) {
+            EmptyStateCard(
+                title = "No active medications",
+                description = "Add HRT, supplements, or prescriptions to track daily doses.",
+                actionLabel = "Add Medication",
+                onAction = { showAddDialog = true }
+            )
+        } else {
+            medications.forEach { med ->
+                BentoCard(contentPadding = PaddingValues(MenoCareSpacing.sm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = med.takenToday,
+                            onCheckedChange = {
+                                scope.launch {
+                                    repository.toggleMedication(med.id).onSuccess { loadCare() }
+                                }
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    med.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                SeverityPill(
+                                    label = if (med.takenToday) "Taken" else "Due today",
+                                    containerColor = if (med.takenToday) semantic.successContainer else colors.surfaceVariant,
+                                    contentColor = if (med.takenToday) semantic.success else colors.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                "${med.dosage} • ${med.frequency.replace("_", " ").replaceFirstChar { it.uppercase() }}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                            if (!med.instructions.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    med.instructions,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.primary
+                                )
+                            }
+                        }
+                        IconButton(onClick = { pendingDeleteMed = med }) {
+                            Icon(
+                                Icons.Outlined.Delete,
+                                contentDescription = "Remove ${med.name}",
+                                tint = colors.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Delete Confirmation Dialog
+    pendingDeleteMed?.let { med ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMed = null },
+            title = { Text("Remove Medication?") },
+            text = { Text("Remove ${med.name} (${med.dosage}) from your active medication routine?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteMed = null
+                        scope.launch { repository.deleteMedication(med.id).onSuccess { loadCare() } }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error)
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMed = null }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showAddDialog) {
         var name by remember { mutableStateOf("") }
         var dosage by remember { mutableStateOf("") }
-        var freq by remember { mutableStateOf("Daily") }
+        var frequency by remember { mutableStateOf("Once daily") }
+        var instructions by remember { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            containerColor = Cream,
-            title = { Text("Add Medication", style = Typography.headlineMedium.copy(fontSize = 18.sp), color = Charcoal) },
+            title = { Text("Add Medication") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Medication Name") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("Medication / Supplement Name") },
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                     OutlinedTextField(
                         value = dosage,
                         onValueChange = { dosage = it },
-                        label = { Text("Dosage (e.g. 100 mg)") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("Dosage (e.g. 50 mcg, 200 mg)") },
+                        shape = RoundedCornerShape(MenoCareRadii.md)
+                    )
+                    OutlinedTextField(
+                        value = frequency,
+                        onValueChange = { frequency = it },
+                        label = { Text("Frequency (e.g. Once daily)") },
+                        shape = RoundedCornerShape(MenoCareRadii.md)
+                    )
+                    OutlinedTextField(
+                        value = instructions,
+                        onValueChange = { instructions = it },
+                        label = { Text("Instructions (optional)") },
+                        shape = RoundedCornerShape(MenoCareRadii.md)
                     )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (name.isNotBlank()) {
-                            val newMed = MedicationDto(
-                                id = "${medications.size + 1}",
-                                name = name,
-                                dosage = dosage,
-                                frequency = freq,
-                                isTakenToday = false
-                            )
-                            medications = medications + newMed
-                            coroutineScope.launch {
-                                try {
-                                    ApiClient.service.createMedication(CreateMedicationRequest(name, dosage, freq))
-                                } catch (e: Exception) {}
+                        if (name.isBlank() || dosage.isBlank()) return@Button
+                        scope.launch {
+                            repository.createMedication(
+                                CreateMedicationRequest(
+                                    name = name.trim(),
+                                    dosage = dosage.trim(),
+                                    frequency = frequency.trim(),
+                                    instructions = instructions.trim().takeIf { it.isNotBlank() }
+                                )
+                            ).onSuccess {
+                                showAddDialog = false
+                                loadCare()
                             }
-                            showAddDialog = false
                         }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SageDark, contentColor = Cream)
-                ) {
-                    Text("Save Medication")
-                }
+                    }
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel", color = CharcoalMuted) }
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
             }
         )
     }

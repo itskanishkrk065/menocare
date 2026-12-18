@@ -7,10 +7,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { applyVisualPreferences } from '../../utils/themeManager';
+import {
+  applyVisualPreferences,
+  applyVisualPreferencesWithWipe,
+  type ThemeTransitionOrigin,
+} from '../../utils/themeManager';
 import {
   DASHBOARD_PRESETS,
 } from '../../dashboard/dashboardPresets';
+import { DirectionalStepContainer } from '../shared';
 import {
   DASHBOARD_COMPONENT_REGISTRY,
   getDefaultLayoutClient,
@@ -71,7 +76,13 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
   onComplete,
 }) => {
   const [step, setStep] = useState(1);
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
   const [saving, setSaving] = useState(false);
+
+  const goToStep = (next: number) => {
+    setStepDirection(next >= step ? 1 : -1);
+    setStep(next);
+  };
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [density, setDensity] = useState<AdaptiveDensityLevel>(initialExp.adaptive_density || 'more');
@@ -119,20 +130,28 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
     simplify_experience: simplify,
   });
 
-  const livePreview = (overrides?: Partial<{
-    appearance: AppearanceMode;
-    accent: AccentPalette;
-    textScale: TextScale;
-    reducedMotion: boolean;
-  }>) => {
-    applyVisualPreferences({
+  const livePreview = (
+    overrides?: Partial<{
+      appearance: AppearanceMode;
+      accent: AccentPalette;
+      textScale: TextScale;
+      reducedMotion: boolean;
+    }>,
+    transitionOrigin?: ThemeTransitionOrigin
+  ) => {
+    const payload = {
       appearance_mode: overrides?.appearance ?? appearance,
       accent_palette: overrides?.accent ?? accent,
       text_scale: overrides?.textScale ?? textScale,
-      display_density: 'comfortable',
-      motion_preference: (overrides?.reducedMotion ?? reducedMotion) ? 'reduced' : 'standard',
+      display_density: 'comfortable' as const,
+      motion_preference: ((overrides?.reducedMotion ?? reducedMotion) ? 'reduced' : 'standard') as 'reduced' | 'standard',
       experience_settings: buildCurrentExp('completed'),
-    });
+    };
+    if (overrides?.appearance !== undefined || overrides?.accent !== undefined) {
+      applyVisualPreferencesWithWipe(payload, transitionOrigin);
+    } else {
+      applyVisualPreferences(payload);
+    }
   };
 
   const handleFinish = async () => {
@@ -238,6 +257,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
           </div>
         )}
 
+        <DirectionalStepContainer stepKey={step} direction={stepDirection}>
         {/* Step 1: Dashboard Experience & Focus */}
         {step === 1 && (
           <div className="space-y-5">
@@ -313,9 +333,9 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
                   key={m.id}
                   type="button"
                   aria-pressed={appearance === m.id}
-                  onClick={() => {
+                  onClick={(e) => {
                     setAppearance(m.id);
-                    livePreview({ appearance: m.id });
+                    livePreview({ appearance: m.id }, e);
                   }}
                   className={`min-h-[44px] rounded-xl border text-xs font-semibold ${
                     appearance === m.id
@@ -344,9 +364,9 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
                     key={a.id}
                     type="button"
                     aria-pressed={accent === a.id}
-                    onClick={() => {
+                    onClick={(e) => {
                       setAccent(a.id);
-                      livePreview({ accent: a.id });
+                      livePreview({ accent: a.id }, e);
                     }}
                     className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-medium ${
                       accent === a.id
@@ -594,6 +614,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
             </div>
           </div>
         )}
+        </DirectionalStepContainer>
 
         {/* Info Note */}
         <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--card-border)] flex items-center gap-2 text-xs text-[var(--text-secondary)]">
@@ -607,7 +628,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
             {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep((s) => s - 1)}
+                onClick={() => goToStep(step - 1)}
                 className="min-h-[42px] px-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
@@ -627,7 +648,7 @@ export const OnboardingPersonalisationWizard: React.FC<OnboardingPersonalisation
           {step < TOTAL_STEPS ? (
             <button
               type="button"
-              onClick={() => setStep((s) => s + 1)}
+              onClick={() => goToStep(step + 1)}
               className="min-h-[42px] px-5 rounded-xl bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1"
             >
               <span>Continue</span>

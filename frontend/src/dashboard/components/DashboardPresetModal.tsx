@@ -3,6 +3,7 @@ import { X, Sparkles, Check, AlertCircle } from 'lucide-react';
 import type { DashboardLayout, DashboardRegistryEntry, DashboardRuntimeContext } from '../types';
 import type { DashboardPresetId } from '../../types/personalisation';
 import { DASHBOARD_PRESETS, buildPresetLayout } from '../dashboardPresets';
+import { AnimatedOverlay, DepthCarousel } from '../../components/shared';
 
 interface DashboardPresetModalProps {
   isOpen: boolean;
@@ -25,19 +26,19 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<DashboardPresetId>(activePreset);
 
-  if (!isOpen) return null;
-
   const previewResult = buildPresetLayout(selectedId, registry, ctx, defaultLayout);
   const selectedPreset = DASHBOARD_PRESETS.find((p) => p.id === selectedId) || DASHBOARD_PRESETS[0];
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Dashboard Presets"
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-50"
+      backdropClassName="flex items-center justify-center p-4 backdrop-blur-[2px]"
+      ariaLabel="Dashboard Presets"
+      panelClassName="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[88vh] overflow-y-auto"
     >
-      <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[88vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
@@ -59,7 +60,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
           Preview a ready-made layout and apply it to your draft. Your saved dashboard is not overwritten until you click Save Layout.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <DepthCarousel>
           {DASHBOARD_PRESETS.map((preset) => {
             const selected = preset.id === selectedId;
             return (
@@ -68,7 +69,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
                 type="button"
                 onClick={() => setSelectedId(preset.id)}
                 aria-pressed={selected}
-                className={`p-3 rounded-xl border text-left transition-colors space-y-1 ${
+                className={`w-[248px] p-3.5 rounded-xl border text-left transition-colors space-y-1.5 cursor-pointer ${
                   selected
                     ? 'bg-[var(--sage-fill)] border-[var(--primary)]'
                     : 'bg-[var(--page-bg)] border-[var(--card-border)] hover:border-[var(--primary)]'
@@ -90,7 +91,7 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
               </button>
             );
           })}
-        </div>
+        </DepthCarousel>
 
         {/* Live Preview Summary */}
         <div className="p-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2">
@@ -141,7 +142,6 @@ export const DashboardPresetModal: React.FC<DashboardPresetModalProps> = ({
             <span>Apply to Draft</span>
           </button>
         </div>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

@@ -4,6 +4,7 @@ import type { PatientOverviewResponse } from '../../../types/patientOverview';
 import type { InsightStatus } from '../../../utils/insightsStore';
 import type { PatientFriendlyAlertCopy } from '../AnomalyBanner';
 import { InsightVisualisation } from './InsightVisualisation';
+import { AnimatedAccordion } from '../../shared';
 
 export interface PatternInsightEntry {
   id: string;
@@ -125,7 +126,7 @@ export const InsightCard: React.FC<InsightCardProps> = ({
         </div>
       </div>
 
-      {detailsOpen && (
+      <AnimatedAccordion isOpen={detailsOpen}>
         <div className="p-4 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2 text-sm text-[var(--text-secondary)]">
           <p className="text-[var(--text-primary)]">{copy.whySeeing}</p>
           <p>
@@ -133,7 +134,7 @@ export const InsightCard: React.FC<InsightCardProps> = ({
           </p>
           <p>This pattern is from your records — not a diagnosis or proof of cause.</p>
         </div>
-      )}
+      </AnimatedAccordion>
     </article>
   );
 };

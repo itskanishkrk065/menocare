@@ -21,7 +21,7 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_HOT_FLASHES": {
         "name": "Hot Flashes",
         "domain": "vasomotor",
-        "keywords": ["hot flash", "hot flashes", "hot flush", "hot flushes", "flashing", "sudden heat", "wave of heat", "burning up"],
+        "keywords": ["hot flash", "hot flashes", "hot flush", "hot flushes", "flashing", "sudden heat", "wave of heat", "burning up", "sweating"],
         "description": "Sudden intense feeling of heat typically over face, neck, and chest.",
     },
     "SYM_NIGHT_SWEATS": {
@@ -46,7 +46,7 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_SLEEP_ONSET": {
         "name": "Difficulty Falling Asleep",
         "domain": "sleep",
-        "keywords": ["trouble falling asleep", "can't fall asleep", "tossing and turning", "sleep onset", "takes hours to sleep", "lying awake for hours"],
+        "keywords": ["trouble falling asleep", "can't fall asleep", "tossing and turning", "sleep onset", "takes hours to sleep", "lying awake for hours", "insomnia", "sleepless"],
         "description": "Prolonged sleep-onset latency exceeding 30 minutes.",
     },
     "SYM_SLEEP_MAINTENANCE": {
@@ -95,13 +95,13 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_IRRITABILITY": {
         "name": "Irritability & Short Temper",
         "domain": "psychological",
-        "keywords": ["irritable", "short temper", "snapping at people", "rage", "anger", "impatient", "easily annoyed"],
+        "keywords": ["irritable", "irritability", "short temper", "snapping at people", "rage", "anger", "impatient", "easily annoyed"],
         "description": "Quick-onset anger, sensory overload, or low frustration tolerance.",
     },
     "SYM_PANIC": {
         "name": "Panic Sensations",
         "domain": "psychological",
-        "keywords": ["panic attack", "sudden terror", "feeling of doom", "hyperventilating", "heart racing panic"],
+        "keywords": ["panic attack", "panic attacks", "sudden terror", "feeling of doom", "hyperventilating", "heart racing panic"],
         "description": "Paroxysmal acute autonomic fear episodes.",
     },
     "SYM_OVERWHELM": {
@@ -114,7 +114,7 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_FATIGUE": {
         "name": "Physical Fatigue & Exhaustion",
         "domain": "somatic",
-        "keywords": ["fatigue", "exhausted", "drained", "no energy", "lethargic", "wiped out", "heavy body", "sluggish"],
+        "keywords": ["fatigue", "exhausted", "exhaustion", "tired", "tiredness", "drained", "no energy", "lethargic", "wiped out", "heavy body", "sluggish"],
         "description": "Pervasive physical exhaustion not relieved by ordinary rest.",
     },
     "SYM_JOINT_PAIN": {
@@ -126,25 +126,25 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_MUSCLE_ACHES": {
         "name": "Muscle Aches & Soreness",
         "domain": "musculoskeletal",
-        "keywords": ["muscle aches", "myalgia", "sore muscles", "body aches", "muscle tension", "shoulder tension"],
+        "keywords": ["muscle aches", "muscle ache", "myalgia", "sore muscles", "body aches", "body ache", "muscle tension", "shoulder tension", "cramps", "cramp", "cramping"],
         "description": "Diffuse muscular soreness or postural stiffness.",
     },
     "SYM_HEADACHE": {
         "name": "Headaches & Hormonal Migraines",
         "domain": "neurological",
-        "keywords": ["headache", "migraine", "throbbing head", "hormonal migraine", "sinus pressure", "temple pain"],
+        "keywords": ["headache", "headaches", "migraine", "migraines", "throbbing head", "hormonal migraine", "hormonal migraines", "sinus pressure", "temple pain"],
         "description": "Tension headaches or unilateral throbbing neurovascular migraines.",
     },
     "SYM_PALPITATIONS": {
         "name": "Heart Palpitations",
         "domain": "cardiac",
-        "keywords": ["palpitations", "fluttering heart", "racing heart", "heart skipping a beat", "pounding chest", "arrhythmia sensation"],
+        "keywords": ["palpitations", "palpitation", "fluttering heart", "heart fluttering", "racing heart", "heart skipping a beat", "pounding chest", "arrhythmia sensation"],
         "description": "Awareness of rapid, bounding, or irregular cardiac rhythm.",
     },
     "SYM_DIZZINESS": {
         "name": "Dizziness & Lightheadedness",
         "domain": "neurological",
-        "keywords": ["dizzy", "dizziness", "lightheaded", "woozy", "unsteady", "vertigo", "feeling faint"],
+        "keywords": ["dizzy", "dizziness", "lightheaded", "lightheadedness", "woozy", "unsteady", "vertigo", "feeling faint"],
         "description": "Postural instability or momentary sensation of unsteadiness.",
     },
     "SYM_TINGLING": {
@@ -163,7 +163,7 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_DYSPAREUNIA": {
         "name": "Painful Intimacy (Dyspareunia)",
         "domain": "urogenital",
-        "keywords": ["painful sex", "pain during intimacy", "dyspareunia", "hurts during intercourse", "intimacy is painful"],
+        "keywords": ["painful sex", "pain during intimacy", "painful intimacy", "dyspareunia", "hurts during intercourse", "intimacy is painful"],
         "description": "Genital pain occurring immediately before, during, or after sexual intercourse.",
     },
     "SYM_URINARY_URGENCY": {
@@ -194,28 +194,57 @@ APPROVED_TAXONOMY: Dict[str, Dict[str, Any]] = {
     "SYM_IRREGULAR_BLEEDING": {
         "name": "Irregular Cycles / Spotting",
         "domain": "menstrual",
-        "keywords": ["irregular periods", "spotting", "late period", "skipped period", "random bleeding", "unpredictable cycle"],
+        "keywords": ["irregular periods", "irregular period", "spotting", "late period", "skipped period", "skipped periods", "random bleeding", "unpredictable cycle", "unpredictable cycles"],
         "description": "Cycle length variation >=7 days or unexpected intermenstrual spotting.",
     },
     "SYM_BLOATING": {
         "name": "Abdominal Bloating & Water Retention",
         "domain": "gastrointestinal",
-        "keywords": ["bloating", "bloated stomach", "water retention", "swollen belly", "tight waistband", "puffy fingers"],
+        "keywords": ["bloating", "bloated", "bloated stomach", "water retention", "swollen belly", "tight waistband", "puffy fingers"],
         "description": "Subjective feeling of abdominal tightness, distension, or edema.",
     },
 }
 
 # Negation and uncertainty indicator cues
 NEGATION_PATTERNS = [
-    r"\bno\b", r"\bnot\b", r"\bdon't\b", r"\bdid not\b", r"\bdidn't\b",
+    r"\bno\b",
+    r"\bnot\b(?!\s+(?:really\s+|quite\s+|entirely\s+|totally\s+|100%\s+)?(?:sure|certain)\b)",
+    r"\bdon't\b", r"\bdo not\b", r"\bdid not\b", r"\bdidn't\b",
+    r"\bdoesn't\b", r"\bdoes not\b",
+    r"\bwasn't\b", r"\bweren't\b", r"\bisn't\b", r"\baren't\b",
+    r"\bcan't\b", r"\bcannot\b", r"\bhadn't\b", r"\bwon't\b",
     r"\bnever\b", r"\bwithout\b", r"\bdenies\b", r"\bfree of\b",
     r"\bstopped\b", r"\bresolved\b", r"\bnone\b", r"\bzero\b",
-    r"\bno longer\b", r"\bhaven't\b", r"\bhasn't\b"
+    r"\bno longer\b", r"\bhaven't\b", r"\bhasn't\b",
 ]
 
+POST_RESOLUTION_PATTERN = re.compile(
+    r"\b(?:stopped|resolved|subsided|disappeared|went away|gone|no longer|cleared up|ceased|ended)\b",
+    re.IGNORECASE,
+)
+
+_DOUBLE_NEGATION_RE = re.compile(r"\b(?:not|never)\b|n't\b", re.IGNORECASE)
+
+_NEGATION_SCOPE_BOUNDARY_RE = re.compile(
+    r"[,;]|\b(?:and|but|however|except|although)\b",
+    re.IGNORECASE,
+)
+
+_UNCERTAINTY_CLAUSE_BOUNDARY_RE = re.compile(
+    r"[,;]|\b(?:but|however|except|although)\b",
+    re.IGNORECASE,
+)
+
+_NEW_CLAUSE_AFTER_AND_RE = re.compile(
+    r"\band\s+(?:i\b|my\b|also\b|now\b|today\b|definitely\b|clearly\b|severe\b|terrible\b|bad\b)",
+    re.IGNORECASE,
+)
+
 UNCERTAINTY_PATTERNS = [
-    r"\bmaybe\b", r"\bpossibly\b", r"\bmight be\b", r"\bnot sure\b",
-    r"\bunclear\b", r"\bperhaps\b", r"\bcould be\b", r"\bwondering if\b"
+    r"\bmaybe\b", r"\bpossibly\b", r"\bmight be\b",
+    r"\bnot\s+(?:really\s+|quite\s+|entirely\s+|totally\s+|100%\s+)?(?:sure|certain)\b",
+    r"\bunsure\b", r"\buncertain\b",
+    r"\bunclear\b", r"\bperhaps\b", r"\bcould be\b", r"\bwondering if\b",
 ]
 
 AMBIGUOUS_PATTERNS = [
@@ -232,27 +261,87 @@ class SymptomClassifierService:
     MODEL_VERSION: str = "hybrid-nlp-v1"
 
     @classmethod
+    def _is_negated_at_match(cls, sentence: str, kw_start: int, kw_end: int) -> bool:
+        """Determines if the keyword occurrence at [kw_start:kw_end] is negated or resolved.
+
+        Checks:
+        1. Pre-keyword negation cues within 80 chars using ``re.finditer`` (inspecting the
+           closest/last cue before the keyword) with negation scope terminated by
+           ``,``, ``;``, ``and``, ``but``, ``however``, ``except``, or ``although``.
+        2. Post-keyword resolution cues (e.g. "stopped", "resolved", "are gone") within
+           35 chars after the keyword inside the same clause, ignoring double negations
+           like "haven't stopped".
+        """
+        preceding = sentence[max(0, kw_start - 80):kw_start]
+        for pat in NEGATION_PATTERNS:
+            matches = list(re.finditer(pat, preceding, re.IGNORECASE))
+            if not matches:
+                continue
+            # Check the closest (last) match of this negation cue before the keyword
+            last_match = matches[-1]
+            intervening = preceding[last_match.end():]
+            if not _NEGATION_SCOPE_BOUNDARY_RE.search(intervening):
+                return True
+
+        # Check post-keyword resolution within 35 chars inside the same clause
+        following = sentence[kw_end:kw_end + 35]
+        boundary = _NEGATION_SCOPE_BOUNDARY_RE.search(following)
+        following_scope = following[:boundary.start()] if boundary else following
+        res_match = POST_RESOLUTION_PATTERN.search(following_scope)
+        if res_match:
+            before_res = following_scope[:res_match.start()]
+            if not _DOUBLE_NEGATION_RE.search(before_res):
+                return True
+
+        return False
+
+    @classmethod
     def _is_negated_in_sentence(cls, sentence: str, keyword: str) -> bool:
         """Determines if a symptom keyword is negated within its clause/sentence."""
-        kw_idx = sentence.find(keyword)
-        if kw_idx == -1:
+        matches = list(re.finditer(rf"\b{re.escape(keyword)}\b", sentence, re.IGNORECASE))
+        if not matches:
             return False
-        # Window of text up to 80 characters preceding the keyword
-        preceding = sentence[max(0, kw_idx - 80):kw_idx]
-        for pat in NEGATION_PATTERNS:
-            match = re.search(pat, preceding, re.IGNORECASE)
-            if match:
-                # Text between negation cue and keyword
-                intervening = preceding[match.end():]
-                # If an adversative conjunction intervened (e.g. "no hot flashes but anxiety"), negation doesn't cross "but"
-                if re.search(r"\b(but|however|except|although)\b", intervening, re.IGNORECASE):
-                    continue
+        # Negated only if every occurrence of the keyword in this sentence is negated
+        return all(cls._is_negated_at_match(sentence, m.start(), m.end()) for m in matches)
+
+    @classmethod
+    def _is_uncertain_at_match(cls, sentence: str, kw_start: int, kw_end: int) -> bool:
+        """Checks for uncertainty qualifiers scoped to the local clause around the keyword."""
+        # Locate local clause bounded by ',', ';', 'but', 'however', 'except', 'although'
+        clause_start = 0
+        for b in _UNCERTAINTY_CLAUSE_BOUNDARY_RE.finditer(sentence[:kw_start]):
+            clause_start = b.end()
+
+        after_boundary = _UNCERTAINTY_CLAUSE_BOUNDARY_RE.search(sentence[kw_end:])
+        clause_end = kw_end + after_boundary.start() if after_boundary else len(sentence)
+
+        before_local = sentence[max(clause_start, kw_start - 50):kw_start]
+        # If a new independent clause starts after "and" before the keyword, trim before_local
+        new_clause_matches = list(_NEW_CLAUSE_AFTER_AND_RE.finditer(before_local))
+        if new_clause_matches:
+            before_local = before_local[new_clause_matches[-1].start():]
+
+        after_local = sentence[kw_end:min(clause_end, kw_end + 30)]
+        and_after = re.search(r"\band\b", after_local, re.IGNORECASE)
+        if and_after:
+            after_local = after_local[:and_after.start()]
+
+        local_window = f"{before_local} {after_local}"
+        for pat in UNCERTAINTY_PATTERNS:
+            if re.search(pat, local_window, re.IGNORECASE):
                 return True
         return False
 
     @classmethod
-    def _is_uncertain(cls, sentence: str) -> bool:
-        """Checks for uncertainty qualifiers within the sentence."""
+    def _is_uncertain(
+        cls,
+        sentence: str,
+        kw_start: Optional[int] = None,
+        kw_end: Optional[int] = None,
+    ) -> bool:
+        """Checks for uncertainty qualifiers within the local clause (or sentence if offsets omitted)."""
+        if kw_start is not None and kw_end is not None:
+            return cls._is_uncertain_at_match(sentence, kw_start, kw_end)
         for pat in UNCERTAINTY_PATTERNS:
             if re.search(pat, sentence, re.IGNORECASE):
                 return True
@@ -276,40 +365,52 @@ class SymptomClassifierService:
         is_ambiguous = any(re.search(pat, lower_text) for pat in AMBIGUOUS_PATTERNS) and len(cleaned) < 100
 
         # Split into sentences for clause-level negation analysis
-        sentences = re.split(r"[.!?;\n]+", lower_text)
+        sentences = [s for s in re.split(r"[.!?;\n]+", lower_text) if s.strip()]
 
         candidates: List[Dict[str, Any]] = []
-        matched_codes = set()
 
         for category_code, meta in APPROVED_TAXONOMY.items():
+            best_candidate: Optional[Dict[str, Any]] = None
+            best_rank: Optional[Tuple[int, int, float, int]] = None
+
             for kw in meta["keywords"]:
+                kw_pattern = re.compile(rf"\b{re.escape(kw)}\b", re.IGNORECASE)
                 for s in sentences:
-                    if kw in s and category_code not in matched_codes:
-                        is_neg = cls._is_negated_in_sentence(s, kw)
-                        is_unc = cls._is_uncertain(s)
+                    for match in kw_pattern.finditer(s):
+                        is_neg = cls._is_negated_at_match(s, match.start(), match.end())
+                        is_unc = cls._is_uncertain_at_match(s, match.start(), match.end())
 
-                        # Calculate confidence: 0.95 for direct positive assertion, 0.65 for uncertain
-                        conf = 0.65 if is_unc else 0.95
+                        # Confidence: 0.95 for direct positive assertion, 0.65 for uncertain, 0.10 for negated
                         if is_neg:
-                            conf = 0.10  # Negated: marked explicitly as not present
+                            conf = 0.10
+                        elif is_unc:
+                            conf = 0.65
+                        else:
+                            conf = 0.95
 
-                        candidates.append({
-                            "category_code": category_code,
-                            "category_name": meta["name"],
-                            "domain": meta["domain"],
-                            "matched_keyword": kw,
-                            "is_negated": is_neg,
-                            "is_uncertain": is_unc,
-                            "confidence_score": conf,
-                            "context_sentence": s.strip(),
-                            "preselect": (not is_neg and not is_unc and conf >= 0.80),
-                        })
-                        matched_codes.add(category_code)
-                        break
+                        # Positive active matches always win over uncertain, which win over negated
+                        rank = (0 if is_neg else 1, 0 if is_unc else 1, conf, len(kw))
+                        if best_rank is None or rank > best_rank:
+                            best_rank = rank
+                            best_candidate = {
+                                "category_code": category_code,
+                                "category_name": meta["name"],
+                                "domain": meta["domain"],
+                                "matched_keyword": kw,
+                                "is_negated": is_neg,
+                                "is_uncertain": is_unc,
+                                "confidence_score": conf,
+                                "context_sentence": s.strip(),
+                                "preselect": (not is_neg and not is_unc and conf >= 0.80),
+                            }
+
+            if best_candidate is not None:
+                candidates.append(best_candidate)
 
         # Check if clarification is required
         clarification_req = False
         clarification_prompt = None
+        positive_candidates = [c for c in candidates if not c["is_negated"]]
 
         if not candidates and is_ambiguous:
             clarification_req = True
@@ -317,7 +418,7 @@ class SymptomClassifierService:
                 "You mentioned feeling off or strange today. Could you tell us more about "
                 "whether you noticed physical sensations like warmth, tiredness, aches, or mood changes?"
             )
-        elif all(c["is_uncertain"] for c in candidates) and len(candidates) > 0:
+        elif positive_candidates and all(c["is_uncertain"] for c in positive_candidates):
             clarification_req = True
             clarification_prompt = (
                 "We noticed some uncertain descriptions. Please verify which of the suggested "
@@ -373,32 +474,55 @@ class SymptomClassifierService:
         rejected_category_codes: List[str],
         added_category_codes: List[str],
     ) -> SymptomExtraction:
-        """Saves patient's explicit confirmation, maintaining full provenance and audit trail."""
+        """Saves patient's explicit confirmation, maintaining strict validation and audit provenance."""
         res = await db.execute(
             select(SymptomExtraction).where(
                 SymptomExtraction.id == extraction_id,
                 SymptomExtraction.patient_id == patient_id,
             )
         )
-        extraction = res.scalar_one_or_none()
+        extraction = res.scalars().first()
         if not extraction:
             raise ValueError(f"Symptom extraction record {extraction_id} not found.")
 
-        # Build confirmed structured objects
+        # Deduplicate while preserving caller order
+        confirmed_unique = list(dict.fromkeys(confirmed_category_codes or []))
+        rejected_unique = list(dict.fromkeys(rejected_category_codes or []))
+        added_unique = list(dict.fromkeys(added_category_codes or []))
+
+        # Validate every code against APPROVED_TAXONOMY (never persist garbage codes)
+        all_submitted = confirmed_unique + rejected_unique + added_unique
+        invalid_codes = sorted({c for c in all_submitted if c not in APPROVED_TAXONOMY})
+        if invalid_codes:
+            raise ValueError(f"Unknown taxonomy category code(s): {invalid_codes}")
+
+        # Reject conflicting codes present in both confirmed/added and rejected
+        positive_codes = list(dict.fromkeys(confirmed_unique + added_unique))
+        conflicts = sorted(set(positive_codes) & set(rejected_unique))
+        if conflicts:
+            raise ValueError(
+                f"Conflicting category code(s) cannot be both confirmed and rejected: {conflicts}"
+            )
+
+        # Deduplicate added_manually_categories against confirmed_category_codes
+        confirmed_set = set(confirmed_unique)
+        added_only = [c for c in added_unique if c not in confirmed_set]
+
+        # Build deduplicated confirmed structured objects
+        now_iso = datetime.now(timezone.utc).isoformat()
         confirmed_records = []
-        for code in confirmed_category_codes + added_category_codes:
-            meta = APPROVED_TAXONOMY.get(code)
-            if meta:
-                confirmed_records.append({
-                    "category_code": code,
-                    "category_name": meta["name"],
-                    "domain": meta["domain"],
-                    "confirmed_at": datetime.now(timezone.utc).isoformat(),
-                })
+        for code in positive_codes:
+            meta = APPROVED_TAXONOMY[code]
+            confirmed_records.append({
+                "category_code": code,
+                "category_name": meta["name"],
+                "domain": meta["domain"],
+                "confirmed_at": now_iso,
+            })
 
         extraction.confirmed_categories = confirmed_records
-        extraction.rejected_categories = rejected_category_codes
-        extraction.added_manually_categories = added_category_codes
+        extraction.rejected_categories = rejected_unique
+        extraction.added_manually_categories = added_only
         extraction.confirmed_at = datetime.now(timezone.utc)
 
         await db.commit()

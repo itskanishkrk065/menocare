@@ -7,11 +7,11 @@ A production-grade, scientifically grounded, and privacy-preserving platform tha
 ## 🚀 Quick Deployment Guide (Render + Neon PostgreSQL)
 
 ### 1. Database Configuration (Neon PostgreSQL)
-The database has been migrated from local SQLite to Neon Serverless PostgreSQL:
+The database can run on local SQLite for development or Neon Serverless PostgreSQL in production via `DATABASE_URL`:
 ```
-postgresql://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+postgresql://<user>:<password>@<neon-host>/<dbname>?sslmode=require
 ```
-All tables and seeded clinical cohorts (11 users, 919 assessments, 5,514 responses, 1,261 bleeding records, 6 lab reports, 7 anomaly alerts) are already migrated into Neon.
+All tables and seeded clinical cohorts (11 users, 919 assessments, 5,514 responses, 1,261 bleeding records, 6 lab reports, 7 anomaly alerts) can be migrated into Neon using `backend/migrate_sqlite_to_neon.py`.
 
 ### 2. Push to GitHub
 The local repository is committed and ready on branch `main`. Push it to your GitHub account:
@@ -32,7 +32,7 @@ You can deploy in **1 click** using Render Blueprint, or configure a Web Service
    - **Runtime**: Python 3.11
    - **Build Command**: `./render-build.sh` (installs backend dependencies and builds frontend bundle)
    - **Start Command**: `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`
-   - **Database**: Automatically points to your Neon PostgreSQL database.
+   - **Database**: Set `DATABASE_URL` in the Render dashboard (`sync: false` in `render.yaml`) to your Neon PostgreSQL connection string.
 4. Click **Apply**!
 
 #### Option B: Manual Web Service on Render
@@ -40,9 +40,9 @@ If you created a Web Service manually:
 - **Build Command**: `./render-build.sh`
 - **Start Command**: `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`
 - **Environment Variables**:
-  - `DATABASE_URL`: `postgresql://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`
+  - `DATABASE_URL`: `postgresql://<user>:<password>@<neon-host>/<dbname>?sslmode=require`
   - `PYTHONPATH`: `.`
-  - `SECRET_KEY`: `menopause-super-secret-production-key-2026-secure`
+  - `SECRET_KEY`: `<generate-a-strong-random-secret>`
 
 ---
 

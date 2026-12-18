@@ -1,12 +1,14 @@
+import json
 """Patient profile management and doctor pairing endpoints."""
 
-from datetime import datetime, timezone
+from datetime import datetime, date, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from backend.app.core.database import get_db
+from backend.app.core.json_types import decode_json_if_serialized
 from backend.app.models import (
     User,
     PatientProfile,
@@ -14,10 +16,13 @@ from backend.app.models import (
     DoctorPracticeCode,
     PatientDoctorAccess,
     AuditLog,
+    Assessment,
+    Response,
     PatientPersonalisationProfile,
     PatientPersonalGoal,
     DEFAULT_DASHBOARD_SECTIONS,
 )
+from backend.app.clinical.instruments import calculate_mrs_score
 from backend.app.schemas import (
     PatientProfileResponse,
     LinkDoctorRequest,
@@ -36,13 +41,18 @@ from backend.app.api.deps import get_current_user, get_current_patient
 router = APIRouter()
 
 
-@router.get("/profile", response_model=PatientProfileResponse)
+class PatientProfileDetailResponse(PatientProfileResponse):
+    logging_streak_days: int = 0
+    latest_mrs_score: Optional[int] = None
+
+
+@router.get("/profile", response_model=PatientProfileDetailResponse)
 async def get_patient_profile(
     patient: PatientProfile = Depends(get_current_patient),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Retrieves patient profile with linked doctor information."""
+    """Retrieves patient profile with linked doctor information, logging streak, and latest MRS score."""
     # Find active doctor link if any
     link_res = await db.execute(
         select(PatientDoctorAccess)
@@ -57,7 +67,89 @@ async def get_patient_profile(
         doctor_name = active_link.doctor.user.full_name
         doctor_id = active_link.doctor_id
 
-    return PatientProfileResponse(
+    # Compute consecutive daily check-in streak ending today or yesterday
+    today = date.today()
+    dates_res = await db.execute(
+        select(Assessment.assessment_date)
+        .where(
+            Assessment.patient_id == patient.id,
+            Assessment.assessment_date <= today,
+        )
+        .distinct()
+    )
+    logged_dates = {d for d in dates_res.scalars().all() if d is not None}
+
+    if today in logged_dates:
+        cursor: Optional[date] = today
+    elif (today - timedelta(days=1)) in logged_dates:
+        cursor = today - timedelta(days=1)
+    else:
+        cursor = None
+
+    logging_streak_days = 0
+    while cursor is not None and cursor in logged_dates:
+        logging_streak_days += 1
+        cursor -= timedelta(days=1)
+
+    # Compute latest MRS score from latest MRS Assessment or surgical_history
+    mrs_assess_res = await db.execute(
+        select(
+            Assessment.id,
+            Assessment.assessment_date,
+            Response.question_code,
+            Response.intensity,
+        )
+        .join(Response, Response.assessment_id == Assessment.id)
+        .where(
+            Assessment.patient_id == patient.id,
+            Response.question_code.like("MRS_%"),
+        )
+        .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
+    )
+    mrs_rows = mrs_assess_res.all()
+    assess_mrs_score: Optional[int] = None
+    assess_mrs_date: Optional[date] = None
+    if mrs_rows:
+        latest_aid = mrs_rows[0][0]
+        assess_mrs_date = mrs_rows[0][1]
+        mrs_map = {
+            row[2]: int(row[3])
+            for row in mrs_rows
+            if row[0] == latest_aid and row[3] is not None
+        }
+        if mrs_map:
+            assess_mrs_score = calculate_mrs_score(mrs_map)["total_score"]
+
+    surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
+    hist_mrs_score: Optional[int] = None
+    if surg.get("latest_mrs_total") is not None:
+        try:
+            hist_mrs_score = int(surg["latest_mrs_total"])
+        except (TypeError, ValueError):
+            hist_mrs_score = None
+    elif isinstance(surg.get("baseline_mrs"), dict) and surg["baseline_mrs"].get("total_score") is not None:
+        try:
+            hist_mrs_score = int(surg["baseline_mrs"]["total_score"])
+        except (TypeError, ValueError):
+            hist_mrs_score = None
+
+    hist_mrs_date: Optional[date] = None
+    raw_hist_date = surg.get("latest_mrs_date")
+    if isinstance(raw_hist_date, str):
+        try:
+            hist_mrs_date = date.fromisoformat(raw_hist_date[:10])
+        except ValueError:
+            hist_mrs_date = None
+
+    if assess_mrs_score is not None and hist_mrs_score is not None:
+        if hist_mrs_date is not None and (assess_mrs_date is None or hist_mrs_date >= assess_mrs_date):
+            latest_mrs_score: Optional[int] = hist_mrs_score
+        else:
+            latest_mrs_score = assess_mrs_score
+    else:
+        latest_mrs_score = hist_mrs_score if hist_mrs_score is not None else assess_mrs_score
+
+    return PatientProfileDetailResponse(
         id=patient.id,
         user_id=patient.user_id,
         full_name=current_user.full_name,
@@ -66,6 +158,8 @@ async def get_patient_profile(
         linked_doctor_name=doctor_name,
         linked_doctor_id=doctor_id,
         created_at=patient.created_at,
+        logging_streak_days=logging_streak_days,
+        latest_mrs_score=latest_mrs_score,
     )
 
 
@@ -218,6 +312,11 @@ async def _build_personalisation_response(
             updated_at=None,
         )
 
+    health_priorities = decode_json_if_serialized(pref.health_priorities, list)
+    section_order = decode_json_if_serialized(pref.dashboard_section_order, list)
+    hidden_sections = decode_json_if_serialized(pref.hidden_secondary_sections, list)
+    exp_settings = decode_json_if_serialized(pref.experience_settings, dict)
+
     return PersonalisationProfileResponse(
         patient_id=patient.id,
         full_name=current_user.full_name,
@@ -226,11 +325,11 @@ async def _build_personalisation_response(
         straw_stage=patient.straw_stage,
         linked_doctor_name=doctor_name,
         preferred_display_name=pref.preferred_display_name,
-        health_priorities=list(pref.health_priorities or []),
+        health_priorities=list(health_priorities if isinstance(health_priorities, list) else []),
         explanation_style=pref.explanation_style or "concise",
         default_reporting_period=pref.default_reporting_period or 30,
-        dashboard_section_order=list(pref.dashboard_section_order or DEFAULT_DASHBOARD_SECTION_ORDER),
-        hidden_secondary_sections=list(pref.hidden_secondary_sections or []),
+        dashboard_section_order=list(section_order if isinstance(section_order, list) and section_order else DEFAULT_DASHBOARD_SECTION_ORDER),
+        hidden_secondary_sections=list(hidden_sections if isinstance(hidden_sections, list) else []),
         weekly_reflections_enabled=True if pref.weekly_reflections_enabled is None else bool(pref.weekly_reflections_enabled),
         reminder_appointments_enabled=True if pref.reminder_appointments_enabled is None else bool(pref.reminder_appointments_enabled),
         reminder_medication_time=pref.reminder_medication_time,
@@ -241,11 +340,10 @@ async def _build_personalisation_response(
         text_scale=pref.text_scale or "standard",
         display_density=pref.display_density or "comfortable",
         motion_preference=pref.motion_preference or "standard",
-        experience_settings=ExperienceSettingsPayload.model_validate(pref.experience_settings or {}),
+        experience_settings=ExperienceSettingsPayload.model_validate(exp_settings if isinstance(exp_settings, dict) else {}),
         language=pref.language or "en",
         updated_at=pref.updated_at,
     )
-
 
 @router.get("/personalisation", response_model=PersonalisationProfileResponse)
 async def get_personalisation_profile(

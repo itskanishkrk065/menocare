@@ -1,94 +1,113 @@
 package com.menocare.app.ui.patient
 
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.theme.*
+import kotlinx.coroutines.delay
+
+private enum class BreathingPhase(val label: String, val durationSec: Int) {
+    INHALE("Inhale gently", 4),
+    HOLD("Hold softly", 7),
+    EXHALE("Exhale slowly", 8)
+}
 
 @Composable
-fun BreathingReliefDialog(
-    onDismiss: () -> Unit
-) {
-    var phase by remember { mutableStateOf("Inhale (4s)") }
-    val infiniteTransition = rememberInfiniteTransition(label = "breathing")
+fun BreathingReliefDialog(onDismiss: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var isRunning by remember { mutableStateOf(true) }
+    var phase by remember { mutableStateOf(BreathingPhase.INHALE) }
+    var secondsLeft by remember { mutableIntStateOf(BreathingPhase.INHALE.durationSec) }
+    var cyclesCompleted by remember { mutableIntStateOf(0) }
 
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
+    LaunchedEffect(isRunning, phase) {
+        if (!isRunning) return@LaunchedEffect
+        while (secondsLeft > 0 && isRunning) {
+            delay(1000L)
+            secondsLeft--
+        }
+        if (isRunning && secondsLeft == 0) {
+            val next = when (phase) {
+                BreathingPhase.INHALE -> BreathingPhase.HOLD
+                BreathingPhase.HOLD -> BreathingPhase.EXHALE
+                BreathingPhase.EXHALE -> {
+                    cyclesCompleted++
+                    BreathingPhase.INHALE
+                }
+            }
+            phase = next
+            secondsLeft = next.durationSec
+        }
+    }
+
+    val targetScale = when (phase) {
+        BreathingPhase.INHALE -> 1.15f
+        BreathingPhase.HOLD -> 1.15f
+        BreathingPhase.EXHALE -> 0.78f
+    }
+    val animatedScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = tween(durationMillis = 900),
+        label = "breathScale"
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Cream,
-        title = {
-            Text("Paced 4-7-8 Breathing Guide", style = Typography.headlineMedium.copy(fontSize = 18.sp), color = Charcoal)
-        },
+        title = { Text("4-7-8 Breathing Relief") },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    "Autonomic Vagal Nerve Stimulation for Hot Flash & Panic Surges",
-                    style = Typography.bodyMedium.copy(fontSize = 12.sp),
-                    color = CharcoalMuted
+                    "Guided paced breathing helps calm vasomotor hot flashes and nervous tension.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
                 )
-
-                Spacer(modifier = Modifier.height(32.dp))
 
                 Box(
                     modifier = Modifier
                         .size(140.dp)
-                        .scale(scale)
-                        .background(TealSoft, CircleShape),
+                        .scale(animatedScale)
+                        .background(colors.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .background(Teal, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = if (scale > 1.05f) "Hold / Exhale" else "Inhale Slowly",
-                            style = Typography.labelLarge.copy(color = Cream, fontSize = 11.sp)
+                            text = "${secondsLeft}s",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = colors.onPrimaryContainer
+                        )
+                        Text(
+                            text = phase.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onPrimaryContainer
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
-
                 Text(
-                    "Inhale through nose for 4s · Hold gently for 7s · Exhale through mouth for 8s",
-                    style = Typography.labelSmall.copy(fontSize = 11.sp, color = Charcoal),
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    "Cycles completed: $cyclesCompleted / 4 recommended",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary
                 )
             }
         },
         confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = SageDark, contentColor = Cream),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Complete Reset")
+            FilledTonalButton(onClick = { isRunning = !isRunning }) {
+                Text(if (isRunning) "Pause" else "Resume")
             }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
 }

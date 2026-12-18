@@ -13,7 +13,15 @@ export type ExplanationStyle = 'concise' | 'detailed';
 export type SupportedLanguage = 'en';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
-export type AccentPalette = 'sage' | 'blush' | 'lavender' | 'teal' | 'terracotta';
+export type AccentPalette =
+  | 'sage'
+  | 'blush'
+  | 'lavender'
+  | 'teal'
+  | 'terracotta'
+  | 'olive'
+  | 'espresso'
+  | 'indigo';
 export type TextScale = 'standard' | 'large' | 'xlarge';
 export type DisplayDensity = 'comfortable' | 'compact';
 export type MotionPreference = 'standard' | 'reduced';
@@ -89,6 +97,7 @@ export interface ExperienceSettings {
   nav_layout?: 'horizontal' | 'vertical';
   sidebar_mode?: 'expanded' | 'compact' | 'collapsible';
   sidebar_collapsed?: boolean;
+  layout_size?: 'small' | 'medium' | 'large';
   pinned_tabs: string[];
   hidden_tabs: string[];
   preferred_topics: string[];
@@ -100,6 +109,7 @@ export const DEFAULT_EXPERIENCE_SETTINGS: ExperienceSettings = {
   visibility_rules: {},
   context_aware_enabled: true,
   font_family: 'default',
+  layout_size: 'medium',
   line_spacing: 'standard',
   reading_width: 'standard',
   focus_reading_mode: false,

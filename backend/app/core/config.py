@@ -12,16 +12,14 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
 
     # Database
-    # Defaults to Neon PostgreSQL database, configurable via DATABASE_URL env var
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql://neondb_owner:npg_hkEws3i9tTcM@ep-twilight-voice-a1kgbfeb-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
-    )
+    # Defaults to local SQLite; set DATABASE_URL env var for PostgreSQL / Neon
+    DATABASE_URL: str = "sqlite+aiosqlite:///./menopause.db"
 
     # Security & JWT
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "menopause-super-secret-production-key-2026-secure")
+    SECRET_KEY: str = "dev-insecure-change-me-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    DOCTOR_REGISTRATION_INVITE_CODE: Optional[str] = None
 
     # External LLM (used strictly for final narrative summarization)
     GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY", None)
@@ -33,10 +31,31 @@ class Settings(BaseSettings):
         "/tmp/menocare_uploads" if os.getenv("VERCEL") else os.path.abspath("./backend/uploads"),
     )
 
-    # CORS
-    BACKEND_CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:5173", "*"]
+    # Unified clinical engine in triage:
+    #   "off"    legacy triage only; no snapshots are written or read
+    #   "shadow" snapshots are written and the unified triage view is computed alongside; legacy decides
+    #   "on"    the unified view decides (live Tier A safety net, lab-ruled-out alerts stop counting)
+    UNIFIED_TRIAGE_MODE: str = os.getenv("UNIFIED_TRIAGE_MODE", "shadow")
 
-    model_config = SettingsConfigDict(env_file=".env", extra="allow")
+    # Ask the questions whose answers are expected to teach the most first (same questions, new order).
+    INFORMATION_GAIN_QUESTIONING: bool = os.getenv("INFORMATION_GAIN_QUESTIONING", "false").strip().lower() in ("1", "true", "yes")
+
+    # Path to a fitted-weights file (backend/scripts/fit_evidence_model.py). When set, the unified
+    # state reports the fitted probabilities alongside the shipped ones.
+    UNIFIED_EVIDENCE_FIT: Optional[str] = os.getenv("UNIFIED_EVIDENCE_FIT", None)
+
+    # CORS
+    BACKEND_CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+
+    model_config = SettingsConfigDict(
+        env_file=os.getenv("MENOCARE_ENV_FILE")
+        or (".env.phone" if os.getenv("MENOCARE_ENV", "").strip().lower() == "phone" else ".env"),
+        extra="allow",
+    )
 
 
 settings = Settings()

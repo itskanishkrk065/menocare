@@ -9,7 +9,9 @@ interface BodyHotspotMapProps {
 
 interface Hotspot {
   id: string;
+  /** Short, clean label that never truncates on 360px/390px screens. */
   name: string;
+  /** Clinical code the "View Trend" action drills into. */
   symptomCode: string;
   symptoms: string[];
   summary: string;
@@ -21,7 +23,7 @@ const HOTSPOTS: Hotspot[] = [
   {
     id: 'head',
     name: 'Head & Sleep',
-    symptomCode: 'MD_MS',
+    symptomCode: 'SL_SQ',
     symptoms: ['Brain fog', 'Headaches', 'Light sleep'],
     summary: 'Estrogen shifts can affect sleep cycles and focus.',
     icon: Moon,
@@ -29,7 +31,7 @@ const HOTSPOTS: Hotspot[] = [
   },
   {
     id: 'chest',
-    name: 'Chest, Neck & Face',
+    name: 'Hot Flashes',
     symptomCode: 'VM_HF',
     symptoms: ['Hot flashes', 'Heart racing', 'Night sweats'],
     summary: 'Hormone fluctuations can trigger sudden warmth.',
@@ -39,7 +41,8 @@ const HOTSPOTS: Hotspot[] = [
   {
     id: 'pelvis',
     name: 'Period & Pelvic',
-    symptomCode: 'VM_NS',
+    // Bleeding / cycle status — deliberately NOT VM_NS (Night Sweats)
+    symptomCode: 'CORE_BL_STAT',
     symptoms: ['Cycle changes', 'Cramps', 'Dryness'],
     summary: 'Changing hormone levels alter cycle timing and tissue comfort.',
     icon: Droplet,
@@ -47,8 +50,8 @@ const HOTSPOTS: Hotspot[] = [
   },
   {
     id: 'joints',
-    name: 'Joints & Muscles',
-    symptomCode: 'SO_FT',
+    name: 'Joints & Energy',
+    symptomCode: 'PH_FT',
     symptoms: ['Morning stiffness', 'Achy joints', 'Low energy'],
     summary: 'Lower estrogen can temporarily increase joint stiffness.',
     icon: Sparkles,
@@ -59,7 +62,7 @@ const HOTSPOTS: Hotspot[] = [
 const REGION_CODES: Record<string, string[]> = {
   head: ['SL_SQ', 'CORE_SL_DIS', 'PS_MD', 'CORE_PS_MOOD', 'MD_MS', 'ROT_COG_FOG', 'ROT_COG_MEM', 'ROT_NEU_HA', 'ROT_SL_EMA'],
   chest: ['VM_HF', 'CORE_VM_HF', 'VM_NS', 'CORE_VM_NS', 'PS_AX', 'CORE_PS_ANX', 'MD_AN', 'ROT_CAR_PAL'],
-  pelvis: ['ROT_URO_DRY', 'ROT_URO_URG', 'ROT_URO_PAIN', 'ROT_MSK_BCK'],
+  pelvis: ['CORE_BL_STAT', 'ROT_URO_DRY', 'ROT_URO_URG', 'ROT_URO_PAIN', 'ROT_MSK_BCK'],
   joints: ['PH_FT', 'CORE_PH_FAT', 'SO_FT', 'ROT_MSK_JNT', 'ROT_MSK_BCK'],
 };
 
@@ -97,16 +100,16 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
   const activeCount = countsById.counts[activeHotspot.id] || 0;
 
   return (
-    <div className="bg-[var(--card-bg)] rounded-2xl p-5 border border-[var(--card-border)] shadow-warm-sm space-y-4">
-      <div className="flex items-center justify-between gap-2">
+    <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="text-base font-serif font-semibold text-[var(--text-primary)] flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+          <Activity className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
           <span>Where You Feel Symptoms</span>
         </h3>
         <span className="text-[11px] text-[var(--text-secondary)]">Last 30 logs</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Symptom body regions">
         {HOTSPOTS.map((spot) => {
           const Icon = spot.icon;
           const selected = spot.id === activeHotspot.id;
@@ -117,20 +120,23 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
               type="button"
               onClick={() => setActiveId(spot.id)}
               aria-pressed={selected}
-              className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
+              className={`mc-press min-h-[64px] min-w-0 p-3 rounded-xl border text-left transition-colors flex flex-col items-start gap-1.5 cursor-pointer ${
                 selected
                   ? 'bg-[var(--sage-fill)] border-[var(--primary)] text-[var(--text-primary)]'
                   : 'bg-[var(--page-bg)] border-[var(--card-border)] text-[var(--text-secondary)] hover:border-[var(--primary)]'
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Icon className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
-                <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+              <span className="flex items-start gap-2 min-w-0 w-full">
+                <Icon
+                  className="w-4 h-4 shrink-0 text-[var(--primary)] mt-px"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 text-xs font-semibold text-[var(--text-primary)] whitespace-normal leading-tight break-words">
                   {spot.name}
                 </span>
-              </div>
-              <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)] shrink-0">
-                {cnt}d
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                {cnt} {cnt === 1 ? 'day' : 'days'}
               </span>
             </button>
           );
@@ -138,7 +144,7 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
       </div>
 
       <div className="p-3.5 rounded-xl bg-[var(--page-bg)] border border-[var(--card-border)] space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${activeHotspot.badgeBg}`}>
             {activeHotspot.name}
           </span>
@@ -149,7 +155,7 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
           </span>
         </div>
 
-        <p className="text-xs text-[var(--text-secondary)]">{activeHotspot.summary}</p>
+        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{activeHotspot.summary}</p>
 
         <div className="flex flex-wrap gap-1.5">
           {activeHotspot.symptoms.map((s) => (
@@ -162,12 +168,12 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           {onSelectSymptom && (
             <button
               type="button"
               onClick={() => onSelectSymptom(activeHotspot.symptomCode)}
-              className="px-3 py-1.5 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--sage-fill)]"
+              className="mc-press min-h-[40px] px-3 py-2 rounded-lg bg-[var(--card-bg)] border border-[var(--card-border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--sage-fill)] transition-colors cursor-pointer"
             >
               View Trend
             </button>
@@ -176,7 +182,7 @@ export const BodyHotspotMap: React.FC<BodyHotspotMapProps> = ({
             <button
               type="button"
               onClick={onOpenCheckIn}
-              className="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold"
+              className="mc-press min-h-[40px] px-3 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors cursor-pointer"
             >
               Log Today
             </button>

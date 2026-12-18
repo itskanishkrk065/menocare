@@ -14,6 +14,7 @@ import type {
   ReportingPeriodDays,
 } from '../../types/patientOverview';
 import { OVERVIEW_COLORS, scoreToSeverity } from '../../theme/overviewTokens';
+import { SegmentedControl } from '../shared';
 
 interface PatientOverviewHeaderProps {
   overview: PatientOverviewResponse;
@@ -109,31 +110,16 @@ export const PatientOverviewHeader: React.FC<PatientOverviewHeaderProps> = ({
           </span>
         </div>
 
-        <div
-          className="inline-flex items-center bg-[var(--card-bg)] p-0.5 rounded-xl border border-[var(--card-border)] self-start sm:self-auto"
-          role="group"
-          aria-label="Reporting period selector"
-        >
-          {PERIOD_OPTIONS.map((opt) => {
-            const active = selectedDays === opt.days;
-            return (
-              <button
-                key={opt.days}
-                type="button"
-                disabled={isLoading}
-                onClick={() => onSelectDays(opt.days)}
-                aria-pressed={active}
-                className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[var(--primary)] text-white shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl<ReportingPeriodDays>
+          ariaLabel="Reporting period selector"
+          size="sm"
+          value={selectedDays}
+          onChange={(d) => {
+            if (!isLoading) onSelectDays(d);
+          }}
+          options={PERIOD_OPTIONS.map((opt) => ({ value: opt.days, label: opt.label }))}
+          className={isLoading ? 'opacity-70 pointer-events-none' : ''}
+        />
       </div>
 
       {/* Compact Dominant Status Card (~160px) */}

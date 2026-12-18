@@ -7,6 +7,7 @@ from datetime import datetime, date, timedelta, timezone
 
 sys.path.insert(0, os.path.abspath("."))
 
+from backend.app.core.config import settings
 from backend.app.core.database import async_session_maker, engine, Base
 from backend.app.core.security import get_password_hash
 from backend.app.models import (
@@ -19,6 +20,20 @@ from backend.app.analytics.anomaly import AnomalyAlertEngine
 
 
 async def seed_demo_database():
+    if (
+        "sqlite" not in settings.DATABASE_URL.lower()
+        and os.environ.get("ALLOW_REMOTE_WIPE") != "1"
+        and "--allow-remote-wipe" not in sys.argv
+    ):
+        print(
+            "ABORTED: Refusing to wipe a non-SQLite database.\n"
+            "seed_demo_cohort.py drops all tables before reseeding.\n"
+            "To explicitly allow wiping the configured remote PostgreSQL database, "
+            "set ALLOW_REMOTE_WIPE=1 or pass --allow-remote-wipe.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     print("Reinitializing schema...")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)

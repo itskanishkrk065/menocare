@@ -274,6 +274,57 @@ export const COMPONENT_RESIZE_CONSTRAINTS: Record<string, ComponentResizeConstra
     preferredHeightUnits: 12,
     directions: ALL_RESIZE_DIRECTIONS,
   },
+  // Doctor portal widgets (support crisp KPI heights down to 5 units = 100px)
+  doc_kpi_total_patients: {
+    resizable: true,
+    minWidthUnits: 3,
+    maxWidthUnits: 12,
+    minHeightUnits: 5,
+    maxHeightUnits: 18,
+    preferredWidthUnits: 4,
+    preferredHeightUnits: 6,
+    directions: ALL_RESIZE_DIRECTIONS,
+  },
+  doc_kpi_attention: {
+    resizable: true,
+    minWidthUnits: 3,
+    maxWidthUnits: 12,
+    minHeightUnits: 5,
+    maxHeightUnits: 24,
+    preferredWidthUnits: 5,
+    preferredHeightUnits: 10,
+    directions: ALL_RESIZE_DIRECTIONS,
+  },
+  doc_kpi_upcoming_visits: {
+    resizable: true,
+    minWidthUnits: 3,
+    maxWidthUnits: 12,
+    minHeightUnits: 5,
+    maxHeightUnits: 18,
+    preferredWidthUnits: 4,
+    preferredHeightUnits: 6,
+    directions: ALL_RESIZE_DIRECTIONS,
+  },
+  doc_kpi_followups: {
+    resizable: true,
+    minWidthUnits: 3,
+    maxWidthUnits: 12,
+    minHeightUnits: 5,
+    maxHeightUnits: 18,
+    preferredWidthUnits: 4,
+    preferredHeightUnits: 6,
+    directions: ALL_RESIZE_DIRECTIONS,
+  },
+  doc_quick_metrics: {
+    resizable: true,
+    minWidthUnits: 4,
+    maxWidthUnits: 12,
+    minHeightUnits: 5,
+    maxHeightUnits: 18,
+    preferredWidthUnits: 6,
+    preferredHeightUnits: 6,
+    directions: ALL_RESIZE_DIRECTIONS,
+  },
 };
 
 export function getResizeConstraint(componentId: string): ComponentResizeConstraint {
@@ -315,11 +366,24 @@ export function clampDimensions(
   };
 }
 
+export const FREE_GUTTER_PCT = 1.4;
+
 export function widthUnitsToPct(widthUnits: number): number {
   const clamped = Math.max(2, Math.min(GRID_COLUMNS, Math.round(widthUnits)));
   if (clamped >= 12) return 100;
-  // Leave a subtle ~1% horizontal gutter when < 12 cols so side-by-side widgets never touch
-  return Number((((clamped / GRID_COLUMNS) * 100) - 0.9).toFixed(2));
+  // Exact 12-column gutter identity: any partition summing to 12 cols sums to 100% with uniform gutters
+  return Number((((clamped / GRID_COLUMNS) * (100 + FREE_GUTTER_PCT)) - FREE_GUTTER_PCT).toFixed(2));
+}
+
+export function columnIndexToXPct(colIndex: number): number {
+  const clamped = Math.max(0, Math.min(GRID_COLUMNS - 1, Math.round(colIndex)));
+  return Number(((clamped / GRID_COLUMNS) * (100 + FREE_GUTTER_PCT)).toFixed(2));
+}
+
+export function snapXPctToColumn(xPct: number, maxXPct: number): number {
+  const step = (100 + FREE_GUTTER_PCT) / GRID_COLUMNS;
+  const col = Math.round(xPct / step);
+  return Math.max(0, Math.min(maxXPct, columnIndexToXPct(col)));
 }
 
 export function pctToWidthUnits(pct: number): number {

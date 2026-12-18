@@ -1,55 +1,236 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Sparkles,
-  ShieldCheck,
-  AlertTriangle,
+  ClipboardCheck,
   FileCheck,
-  CheckCircle2,
   Stethoscope,
-  Pill,
-  ArrowRight,
-  Info,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { SegmentedControl, StatusPill, useToast } from '../shared';
 
 interface HrtProtocolAdvisorProps {
   patient: any;
+  patientDetails?: any;
   onApplyProtocolToSoap?: (planText: string) => void;
+}
+
+interface HrtSafetyFlags {
+  hasUterus: boolean;
+  hasHistoryBreastCancer: boolean;
+  hasHistoryDvt: boolean;
+  hasActiveLiverDisease: boolean;
+  hasMigraineWithAura: boolean;
+  hasUnexplainedBleeding: boolean;
+  /** Raw patient-declared condition labels that drove the pre-filled flags (for clinician transparency) */
+  declaredConditions: string[];
+}
+
+const NEGATED_HISTORY_VALUE = /^(n|no|f|false|none|null|undefined|n\/a|na|negative|unknown|not known|not sure|denies|denied|0)$/;
+
+/**
+ * Interprets a stored surgical-history field. Registration can persist booleans, 0/1 or
+ * free text ("yes", "2019", "total abdominal …") — any affirmative, non-negated value counts.
+ */
+function isSurgicalFlagTrue(val: unknown): boolean {
+  if (val === true || val === 1) return true;
+  if (typeof val === 'number') return Number.isFinite(val) && val > 0;
+  if (typeof val === 'string') {
+    const norm = val.trim().toLowerCase();
+    if (!norm) return false;
+    return !NEGATED_HISTORY_VALUE.test(norm);
+  }
+  return false;
+}
+
+/** Normalizes the registration `prior_conditions` payload into a flat list of strings. */
+function normalizeConditionStrings(raw: unknown): string[] {
+  const toStrings = (value: unknown): string[] => {
+    if (value == null) return [];
+    if (typeof value === 'string') return [value];
+    if (typeof value === 'number' || typeof value === 'boolean') return [String(value)];
+    if (typeof value === 'object') {
+      const rec = value as Record<string, unknown>;
+      const label = rec.name ?? rec.label ?? rec.condition ?? rec.title ?? rec.value;
+      if (label != null && typeof label !== 'object') return [String(label)];
+      return Object.values(rec).filter((v): v is string => typeof v === 'string');
+    }
+    return [];
+  };
+
+  if (Array.isArray(raw)) {
+    return raw.flatMap(toStrings).map((s) => s.trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function toSearchText(value: string): string {
+  return value.toLowerCase().replace(/[_\-/]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Contraindication keyword patterns matched against patient-declared history strings. */
+const CONTRAINDICATION_PATTERNS = {
+  breastOrEndometrialCancer:
+    /(?:breast|endometrial|uterine)\b[^,;]*(?:cancer|carcinoma|malignan)|hormone\s*(?:sensitive|responsive|dependent)\s*(?:cancer|carcinoma|malignan)|history of (?:breast|endometrial)/,
+  dvtOrClot: /\bdvt\b|blood\s*clot|venous\s*thrombo|\bvte\b|thromboemboli|pulmonary\s*embol|\bpe\s+history|clotting\s*disorder/,
+  liverDisease: /\bliver\b|hepatic|cirrho/,
+  hysterectomy: /hysterectomy|surgical menopause/,
+  unexplainedBleeding:
+    /(unexplained|abnormal|post\s*menopausal|postmenopausal)\s*(vaginal|\bvaginal\b)?\s*bleeding/,
+} as const;
+
+function isMigraineWithAuraText(text: string): boolean {
+  return /\bmigraine/.test(text) && /\baura\b/.test(text) && !/(?:without|no|sans)\s+aura/.test(text);
+}
+
+function deriveInitialHrtFlags(source: any): HrtSafetyFlags {
+  const sh =
+    source?.surgical_history && typeof source.surgical_history === 'object' ? source.surgical_history : {};
+  const declaredConditions = normalizeConditionStrings(
+    sh.prior_conditions ?? source?.prior_conditions ?? source?.medical_history?.prior_conditions
+  );
+  const declaredText = declaredConditions.map(toSearchText);
+
+  const matches = (pattern: RegExp): boolean => declaredText.some((text) => pattern.test(text));
+  const matchedLabels = (pattern: RegExp): string[] =>
+    declaredConditions.filter((_, idx) => pattern.test(declaredText[idx]));
+
+  const declaredMigraineWithAura = declaredText.some(isMigraineWithAuraText);
+
+  const hasHysterectomy =
+    isSurgicalFlagTrue(sh.hysterectomy) || matches(CONTRAINDICATION_PATTERNS.hysterectomy);
+  const hasHistoryBreastCancer =
+    isSurgicalFlagTrue(
+      sh.breast_cancer_history ??
+        sh.has_breast_cancer_history ??
+        sh.history_breast_cancer ??
+        sh.breast_cancer
+    ) || matches(CONTRAINDICATION_PATTERNS.breastOrEndometrialCancer);
+  const hasHistoryDvt =
+    isSurgicalFlagTrue(
+      sh.dvt_history ??
+        sh.vte_history ??
+        sh.vte_risk ??
+        sh.has_vte_risk ??
+        sh.history_dvt ??
+        sh.dvt_pe_history ??
+        sh.blood_clots
+    ) || matches(CONTRAINDICATION_PATTERNS.dvtOrClot);
+  const hasActiveLiverDisease =
+    isSurgicalFlagTrue(
+      sh.active_liver_disease ??
+        sh.liver_disease ??
+        sh.has_active_liver_disease ??
+        sh.hepatic_disease
+    ) || matches(CONTRAINDICATION_PATTERNS.liverDisease);
+  const hasMigraineWithAura =
+    isSurgicalFlagTrue(sh.migraine_with_aura ?? sh.has_migraine_with_aura ?? sh.migraine_aura) ||
+    declaredMigraineWithAura;
+  const hasUnexplainedBleeding =
+    isSurgicalFlagTrue(
+      sh.unexplained_bleeding ?? sh.has_unexplained_bleeding ?? sh.postmenopausal_bleeding
+    ) || matches(CONTRAINDICATION_PATTERNS.unexplainedBleeding);
+
+  // Collect the declared labels that actually drove a safety flag (hysterectomy only affects uterine status)
+  const sourceLabels = new Set<string>([
+    ...matchedLabels(CONTRAINDICATION_PATTERNS.breastOrEndometrialCancer),
+    ...matchedLabels(CONTRAINDICATION_PATTERNS.dvtOrClot),
+    ...matchedLabels(CONTRAINDICATION_PATTERNS.liverDisease),
+    ...matchedLabels(CONTRAINDICATION_PATTERNS.hysterectomy),
+    ...matchedLabels(CONTRAINDICATION_PATTERNS.unexplainedBleeding),
+    ...declaredConditions.filter((_, idx) => isMigraineWithAuraText(declaredText[idx])),
+  ]);
+
+  return {
+    hasUterus: !hasHysterectomy,
+    hasHistoryBreastCancer,
+    hasHistoryDvt,
+    hasActiveLiverDisease,
+    hasMigraineWithAura,
+    hasUnexplainedBleeding,
+    declaredConditions: Array.from(sourceLabels),
+  };
 }
 
 export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
   patient,
+  patientDetails,
   onApplyProtocolToSoap,
 }) => {
-  const [hasUterus, setHasUterus] = useState<boolean>(true);
+  const toast = useToast();
+  const resolvedPatient = patientDetails || patient;
+  const resolvedPatientKey = resolvedPatient?.patient_id || resolvedPatient?.id || '';
+  const initialFlags = deriveInitialHrtFlags(resolvedPatient);
+
+  const [hasUterus, setHasUterus] = useState<boolean>(initialFlags.hasUterus);
   const [vasomotorSeverity, setVasomotorSeverity] = useState<number>(3);
-  const [hasBreastCancer, setHasBreastCancer] = useState<boolean>(false);
-  const [hasVteRisk, setHasVteRisk] = useState<boolean>(false);
-  const [hasMigraineAura, setHasMigraineAura] = useState<boolean>(false);
-  const [hasLiverDisease, setHasLiverDisease] = useState<boolean>(false);
-  const [hasUnexplainedBleeding, setHasUnexplainedBleeding] = useState<boolean>(false);
+  const [hasHistoryBreastCancer, setHasHistoryBreastCancer] = useState<boolean>(
+    initialFlags.hasHistoryBreastCancer
+  );
+  const [hasHistoryDvt, setHasHistoryDvt] = useState<boolean>(initialFlags.hasHistoryDvt);
+  const [hasMigraineWithAura, setHasMigraineWithAura] = useState<boolean>(
+    initialFlags.hasMigraineWithAura
+  );
+  const [hasActiveLiverDisease, setHasActiveLiverDisease] = useState<boolean>(
+    initialFlags.hasActiveLiverDisease
+  );
+  const [hasUnexplainedBleeding, setHasUnexplainedBleeding] = useState<boolean>(
+    initialFlags.hasUnexplainedBleeding
+  );
+  const [declaredSourceConditions, setDeclaredSourceConditions] = useState<string[]>(
+    initialFlags.declaredConditions
+  );
 
   const [evaluation, setEvaluation] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [appliedToast, setAppliedToast] = useState(false);
+
+  // Re-hydrate initial checkboxes whenever the patient or the *content* of their medical history
+  // changes. Keying on a serialized snapshot (not object identity) stops live roster refreshes from
+  // wiping clinician edits mid-review.
+  const historySnapshotKey = JSON.stringify({
+    // Patient key is embedded so switching between two patients with identical history always re-hydrates
+    _patient: resolvedPatientKey,
+    surgical_history: resolvedPatient?.surgical_history ?? null,
+    prior_conditions: resolvedPatient?.prior_conditions ?? null,
+    medical_history: resolvedPatient?.medical_history?.prior_conditions
+      ? { prior_conditions: resolvedPatient.medical_history.prior_conditions }
+      : null,
+  });
+  useEffect(() => {
+    const next = deriveInitialHrtFlags(JSON.parse(historySnapshotKey));
+    setHasUterus(next.hasUterus);
+    setHasHistoryBreastCancer(next.hasHistoryBreastCancer);
+    setHasHistoryDvt(next.hasHistoryDvt);
+    setHasMigraineWithAura(next.hasMigraineWithAura);
+    setHasActiveLiverDisease(next.hasActiveLiverDisease);
+    setHasUnexplainedBleeding(next.hasUnexplainedBleeding);
+    setDeclaredSourceConditions(next.declaredConditions);
+    setEvaluation(null);
+  }, [historySnapshotKey]);
 
   const handleEvaluate = async () => {
     setIsLoading(true);
     try {
       const res = await api.evaluateHrtAdvisor({
         has_uterus: hasUterus,
-        straw_stage: patient?.straw_stage || 'late_transition',
-        age: patient?.age || 49,
+        straw_stage: resolvedPatient?.straw_stage || 'late_transition',
+        age: resolvedPatient?.age || 49,
         vasomotor_severity: vasomotorSeverity,
-        has_breast_cancer_history: hasBreastCancer,
-        has_vte_risk: hasVteRisk,
-        has_active_liver_disease: hasLiverDisease,
-        has_migraine_with_aura: hasMigraineAura,
+        has_breast_cancer_history: hasHistoryBreastCancer,
+        has_vte_risk: hasHistoryDvt,
+        has_active_liver_disease: hasActiveLiverDisease,
+        has_migraine_with_aura: hasMigraineWithAura,
         has_unexplained_bleeding: hasUnexplainedBleeding,
       });
       setEvaluation(res);
+      toast.success('Clinical safety check complete');
     } catch (err: any) {
-      alert(err.message || 'Failed to evaluate clinical protocol.');
+      toast.error('Could not evaluate clinical protocol', err?.message || 'Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -57,7 +238,8 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
 
   const handleApplyToSoap = () => {
     if (!evaluation) return;
-    const planText = `[NAMS/BMS CLINICAL PROTOCOL: ${evaluation.protocol_name}]\n` +
+    const planText =
+      `[NAMS/BMS CLINICAL PROTOCOL: ${evaluation.protocol_name}]\n` +
       (evaluation.estrogen_regimen ? `• Estrogen: ${evaluation.estrogen_regimen}\n` : '') +
       (evaluation.progestogen_regimen ? `• Progestogen: ${evaluation.progestogen_regimen}\n` : '') +
       (evaluation.non_hormonal_first_line ? `• Targeted Therapy: ${evaluation.non_hormonal_first_line}\n` : '') +
@@ -67,23 +249,24 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
     if (onApplyProtocolToSoap) {
       onApplyProtocolToSoap(planText);
       setAppliedToast(true);
+      toast.success('Protocol inserted into SOAP plan');
       setTimeout(() => setAppliedToast(false), 3000);
     }
   };
 
   return (
-    <div className="bg-cream rounded-card p-6 border border-outline-variant shadow-warm-md space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant pb-4">
+    <div className="mc-studio-card p-5 sm:p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <span className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
-              <Stethoscope className="w-5 h-5" />
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)] shrink-0">
+              <Stethoscope className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h3 className="text-base font-serif font-semibold text-charcoal">
+            <h3 className="text-[15px] font-sans font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
               Hormone Therapy Clinical Guide (NAMS / BMS Guidelines)
             </h3>
           </div>
-          <p className="text-xs text-charcoal-muted mt-1">
+          <p className="text-xs text-[var(--text-secondary)] mt-1.5">
             Evidence-based decision support evaluating hormone options, uterine status, and cardiovascular safety.
           </p>
         </div>
@@ -92,95 +275,102 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
           type="button"
           onClick={handleEvaluate}
           disabled={isLoading}
-          className="px-4 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-xl text-xs font-medium transition-colors shadow-warm-sm disabled:opacity-50 flex items-center gap-1.5 self-start sm:self-auto"
+          className="mc-press min-h-[40px] sm:min-h-0 sm:h-9 px-4 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] rounded-full text-xs font-semibold transition-colors shadow-warm-sm disabled:opacity-50 inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
         >
-          <Sparkles className="w-4 h-4" />
-          <span>{isLoading ? 'Evaluating...' : 'Run Clinical Safety Check'}</span>
+          <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+          <span>{isLoading ? 'Evaluating…' : 'Run Clinical Safety Check'}</span>
         </button>
       </div>
 
       {/* Patient Clinical Profile Variables Form */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-[var(--surface-tint)] rounded-2xl border border-[var(--border-hairline)] text-xs">
         <div className="space-y-3">
-          <span className="font-extrabold text-slate-800 uppercase tracking-wider block text-[11px]">
-            Anatomical & Symptom Parameters
+          <span className="font-semibold text-[var(--text-primary)] uppercase tracking-wider block text-[11px]">
+            Anatomical &amp; Symptom Parameters
           </span>
 
-          <div className="flex items-center justify-between p-2.5 bg-[var(--card-bg)] rounded-xl border border-slate-200">
-            <span className="font-bold text-slate-700">Uterine Status</span>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => setHasUterus(true)}
-                className={`px-3 py-1 rounded-lg font-bold text-xs ${
-                  hasUterus ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                Intact Uterus
-              </button>
-              <button
-                type="button"
-                onClick={() => setHasUterus(false)}
-                className={`px-3 py-1 rounded-lg font-bold text-xs ${
-                  !hasUterus ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                Hysterectomy
-              </button>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-[var(--card-bg)] rounded-xl border border-[var(--border-subtle)]">
+            <span className="font-semibold text-[var(--text-primary)]">Uterine Status</span>
+            <SegmentedControl<'intact' | 'hysterectomy'>
+              ariaLabel="Uterine Status"
+              size="sm"
+              value={hasUterus ? 'intact' : 'hysterectomy'}
+              onChange={(val) => setHasUterus(val === 'intact')}
+              options={[
+                { value: 'intact', label: 'Intact Uterus' },
+                { value: 'hysterectomy', label: 'Hysterectomy' },
+              ]}
+            />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
+            <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
               Vasomotor Peak Severity (0 to 4)
             </label>
-            <div className="grid grid-cols-5 gap-1">
-              {[0, 1, 2, 3, 4].map((sev) => (
-                <button
-                  key={sev}
-                  type="button"
-                  onClick={() => setVasomotorSeverity(sev)}
-                  className={`py-1.5 rounded-lg border font-bold text-xs ${
-                    vasomotorSeverity === sev
-                      ? 'bg-teal-600 text-white border-teal-700 shadow-2xs'
-                      : 'bg-[var(--card-bg)] border-slate-200 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {sev}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<number>
+              ariaLabel="Vasomotor Peak Severity (0 to 4)"
+              size="sm"
+              value={vasomotorSeverity}
+              onChange={setVasomotorSeverity}
+              options={[0, 1, 2, 3, 4].map((sev) => ({ value: sev, label: String(sev) }))}
+            />
           </div>
         </div>
 
         {/* Contraindication & Risk Toggles */}
         <div className="space-y-3">
-          <span className="font-extrabold text-slate-800 uppercase tracking-wider block text-[11px]">
-            Contraindication & Safety Flags
+          <span className="font-semibold text-[var(--text-primary)] uppercase tracking-wider block text-[11px]">
+            Contraindication &amp; Safety Flags
           </span>
 
           <div className="space-y-2">
+            {declaredSourceConditions.length > 0 && (
+              <p className="text-[11.5px] leading-relaxed text-[var(--butter-text)] bg-[var(--butter-fill)] border border-[var(--caution-border)] rounded-xl px-3 py-2">
+                <span className="font-semibold">Pre-filled from patient-declared history:</span>{' '}
+                {declaredSourceConditions.join(' · ')}. Confirm these with the patient before relying on them.
+              </p>
+            )}
             {[
-              { label: 'Prior Breast Cancer / Hormone Sensitive Malignancy', val: hasBreastCancer, set: setHasBreastCancer },
-              { label: 'Elevated VTE / Pulmonary Embolism Risk', val: hasVteRisk, set: setHasVteRisk },
-              { label: 'Migraine with Focal Neurological Aura', val: hasMigraineAura, set: setHasMigraineAura },
-              { label: 'Active Unexplained Vaginal Bleeding', val: hasUnexplainedBleeding, set: setHasUnexplainedBleeding },
-              { label: 'Severe Active Hepatic Dysfunction', val: hasLiverDisease, set: setHasLiverDisease },
+              {
+                label: 'Prior Breast Cancer / Hormone Sensitive Malignancy',
+                val: hasHistoryBreastCancer,
+                set: setHasHistoryBreastCancer,
+              },
+              {
+                label: 'Elevated VTE / Pulmonary Embolism Risk',
+                val: hasHistoryDvt,
+                set: setHasHistoryDvt,
+              },
+              {
+                label: 'Migraine with Focal Neurological Aura',
+                val: hasMigraineWithAura,
+                set: setHasMigraineWithAura,
+              },
+              {
+                label: 'Active Unexplained Vaginal Bleeding',
+                val: hasUnexplainedBleeding,
+                set: setHasUnexplainedBleeding,
+              },
+              {
+                label: 'Severe Active Hepatic Dysfunction',
+                val: hasActiveLiverDisease,
+                set: setHasActiveLiverDisease,
+              },
             ].map((flag, idx) => (
               <label
                 key={idx}
-                className={`flex items-center justify-between p-2 rounded-xl border cursor-pointer transition-all ${
+                className={`min-h-[44px] flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${
                   flag.val
-                    ? 'bg-rose-50 border-rose-300 text-rose-900 font-bold'
-                    : 'bg-[var(--card-bg)] border-slate-200 text-slate-700 hover:bg-slate-100/60'
+                    ? 'bg-[var(--blush-fill)] border-[var(--urgent-border)] text-[var(--blush-text)] font-semibold'
+                    : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <span className="text-[11px]">{flag.label}</span>
+                <span className="text-[11.5px] leading-snug">{flag.label}</span>
                 <input
                   type="checkbox"
                   checked={flag.val}
                   onChange={(e) => flag.set(e.target.checked)}
-                  className="rounded text-rose-600 focus:ring-rose-500"
+                  className="rounded accent-[var(--blush-strong)] shrink-0"
                 />
               </label>
             ))}
@@ -190,74 +380,78 @@ export const HrtProtocolAdvisor: React.FC<HrtProtocolAdvisorProps> = ({
 
       {/* Evaluation Results Output */}
       {evaluation && (
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-teal-50/20 border border-teal-200 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div className="p-5 rounded-2xl bg-[var(--surface-tint)] border border-[var(--accent-border)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
             <div>
-              <span className="text-[10px] font-extrabold text-teal-800 uppercase tracking-wider">
+              <span className="text-[10.5px] font-semibold text-[var(--primary)] uppercase tracking-wider">
                 Recommended Treatment Protocol
               </span>
-              <h4 className="text-base font-black text-slate-900 mt-0.5">
+              <h4 className="font-sans text-base font-semibold text-[var(--text-primary)] mt-0.5">
                 {evaluation.protocol_name}
               </h4>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  evaluation.is_hrt_eligible
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
-                }`}
-              >
-                {evaluation.is_hrt_eligible ? '✓ HRT Indicated' : '⚠️ Non-Hormonal Protocol'}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={evaluation.is_hrt_eligible ? 'positive' : 'caution'} dot>
+                {evaluation.is_hrt_eligible ? 'HRT Indicated' : 'Non-Hormonal Protocol'}
+              </StatusPill>
 
               {onApplyProtocolToSoap && (
                 <button
                   type="button"
                   onClick={handleApplyToSoap}
-                  className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+                  className="mc-press h-8 px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] rounded-full text-xs font-semibold transition-colors shadow-warm-xs inline-flex items-center gap-1.5 outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] cursor-pointer"
                 >
-                  <FileCheck className="w-3.5 h-3.5" />
-                  <span>{appliedToast ? 'Inserted!' : 'Insert to SOAP Plan'}</span>
+                  <FileCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{appliedToast ? 'Inserted' : 'Insert to SOAP Plan'}</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
             {evaluation.estrogen_regimen && (
-              <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <div className="p-3.5 bg-[var(--card-bg)] rounded-xl border border-[var(--border-hairline)] space-y-1">
+                <span className="text-[10.5px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block">
                   Estrogen Formulation
                 </span>
-                <p className="font-extrabold text-teal-950">{evaluation.estrogen_regimen}</p>
+                <p className="font-semibold text-[var(--text-primary)] leading-snug">
+                  {evaluation.estrogen_regimen}
+                </p>
               </div>
             )}
 
             {evaluation.progestogen_regimen && (
-              <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <div className="p-3.5 bg-[var(--card-bg)] rounded-xl border border-[var(--border-hairline)] space-y-1">
+                <span className="text-[10.5px] font-semibold text-[var(--text-muted)] uppercase tracking-wider block">
                   Progestogen Endometrial Protection
                 </span>
-                <p className="font-extrabold text-slate-900">{evaluation.progestogen_regimen}</p>
+                <p className="font-semibold text-[var(--text-primary)] leading-snug">
+                  {evaluation.progestogen_regimen}
+                </p>
               </div>
             )}
 
             {evaluation.non_hormonal_first_line && (
-              <div className="col-span-2 p-3 bg-[var(--card-bg)] rounded-xl border border-amber-200 space-y-1">
-                <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
+              <div className="md:col-span-2 p-3.5 bg-[var(--butter-fill)] rounded-xl border border-[var(--caution-border)] space-y-1">
+                <span className="text-[10.5px] font-semibold text-[var(--butter-text)] uppercase tracking-wider block">
                   Targeted Vasomotor Therapy
                 </span>
-                <p className="font-bold text-slate-900">{evaluation.non_hormonal_first_line}</p>
+                <p className="font-semibold text-[var(--text-primary)] leading-snug">
+                  {evaluation.non_hormonal_first_line}
+                </p>
               </div>
             )}
           </div>
 
-          <div className="p-3 bg-[var(--card-bg)] rounded-xl border border-slate-200/80 space-y-1 text-xs">
-            <span className="font-extrabold text-slate-900">Clinical Rationale & Monitoring:</span>
-            <p className="text-slate-600 leading-relaxed text-[11px]">{evaluation.clinical_rationale}</p>
-            <div className="text-[10px] text-teal-800 font-bold pt-1">
+          <div className="p-3.5 bg-[var(--card-bg)] rounded-xl border border-[var(--border-hairline)] space-y-1.5 text-xs">
+            <span className="font-semibold text-[var(--text-primary)] block">
+              Clinical Rationale &amp; Monitoring
+            </span>
+            <p className="text-[var(--text-secondary)] leading-relaxed text-[12px]">
+              {evaluation.clinical_rationale}
+            </p>
+            <div className="text-[11px] text-[var(--primary)] font-semibold pt-1 tabular-nums">
               Recommended follow-up interval: {evaluation.follow_up_weeks} weeks.
             </div>
           </div>

@@ -43,19 +43,19 @@ export const DASHBOARD_STRINGS = {
       emptyState: 'Ready whenever you are.',
     },
     current_health_status: {
-      title: 'Current Health Status',
-      description: 'Your 0–24 daily symptom score and comparison to the prior period.',
+      title: 'Health Status',
+      description: 'Your 0–24 daily symptom score and prior-period comparison.',
       emptyState: 'Log at least 3 complete days to see your trend.',
     },
     important_observations: {
-      title: 'Health Observations',
-      description: 'Key symptom patterns and top areas to watch.',
-      emptyState: 'No special patterns noticed in your logs yet.',
+      title: 'Observations',
+      description: 'Key symptom patterns and areas to watch.',
+      emptyState: 'No special patterns noticed yet.',
     },
     next_steps: {
       title: 'Next Steps',
-      description: 'Clear, practical actions based on your recent records.',
-      emptyState: 'You are all caught up for now.',
+      description: 'Recommended actions from your recent logs.',
+      emptyState: 'You are all caught up.',
     },
     todays_checkin: {
       title: "Today's Check-in",

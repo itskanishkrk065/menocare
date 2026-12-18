@@ -1,174 +1,152 @@
 package com.menocare.app.ui.patient
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.menocare.app.core.network.ApiClient
-import com.menocare.app.core.theme.*
-import com.menocare.app.data.model.MessageDto
-import com.menocare.app.data.model.SendMessageRequest
+import com.menocare.app.MenoCareApplication
+import com.menocare.app.core.ui.EmptyStateCard
+import com.menocare.app.core.ui.ErrorStateBanner
+import com.menocare.app.core.ui.LoadingStateCard
+import com.menocare.app.data.model.BackendMessageDto
 import kotlinx.coroutines.launch
 
 @Composable
-fun PatientChatScreen(
-    onNavigateBack: () -> Unit
-) {
-    val coroutineScope = rememberCoroutineScope()
-    var messageText by remember { mutableStateOf("") }
-    var messages by remember {
-        mutableStateOf(
-            listOf(
-                MessageDto("1", "doctor-01", "Dr. Elena Vance, MD", "doctor", "Hello Elena, I reviewed your recent 7-day symptom trend. How are you tolerating the micronized progesterone at bedtime?", "10:15 AM"),
-                MessageDto("2", "patient-01", "Elena", "patient", "Hi Dr. Vance! The hot flashes during the night have noticeably calmed down, but I felt a bit groggy the first two mornings.", "10:20 AM"),
-                MessageDto("3", "doctor-01", "Dr. Elena Vance, MD", "doctor", "That morning drowsiness usually resolves within 5 to 7 days as your body adapts. Take it right as your head hits the pillow with a small snack.", "10:25 AM")
-            )
-        )
-    }
+fun PatientChatScreen() {
+    val repository = MenoCareApplication.instance.container.repository
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
-    LaunchedEffect(Unit) {
-        coroutineScope.launch {
-            try {
-                val remote = ApiClient.service.getMessages()
-                if (remote.isNotEmpty()) messages = remote
-            } catch (e: Exception) {}
+    var messages by remember { mutableStateOf<List<BackendMessageDto>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(true) }
+    var isSending by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    fun loadMessages() {
+        isLoading = true
+        errorMessage = null
+        scope.launch {
+            repository.getMessages()
+                .onSuccess {
+                    messages = it
+                    isLoading = false
+                }
+                .onFailure { err ->
+                    isLoading = false
+                    errorMessage = err.message ?: "Unable to load messages."
+                }
         }
     }
+
+    LaunchedEffect(Unit) { loadMessages() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Ivory)
+            .background(colors.background)
+            .padding(16.dp)
     ) {
-        // Top Back Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = onNavigateBack,
-                colors = ButtonDefaults.buttonColors(containerColor = SageSoft, contentColor = SageDark),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("← Back to Overview", fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            }
+        Text("Care Team Messaging", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "Direct asynchronous messages with your linked clinician",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (errorMessage != null) {
+            ErrorStateBanner(message = errorMessage!!, onRetry = { loadMessages() })
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Messages List
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(messages) { msg ->
-                val isMe = msg.senderRole == "patient"
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = if (isMe) Alignment.End else Alignment.Start
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                isLoading -> LoadingStateCard("Loading conversation...")
+                messages.isEmpty() -> EmptyStateCard(
+                    title = "No messages yet",
+                    description = "Send a message to your linked specialist below."
+                )
+                else -> LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = 280.dp)
-                            .background(
-                                if (isMe) SageDark else Cream,
-                                RoundedCornerShape(
-                                    topStart = 16.dp,
-                                    topEnd = 16.dp,
-                                    bottomStart = if (isMe) 16.dp else 4.dp,
-                                    bottomEnd = if (isMe) 4.dp else 16.dp
-                                )
-                            )
-                            .border(1.dp, if (isMe) SageDark else BorderWarm, RoundedCornerShape(16.dp))
-                            .padding(12.dp)
-                    ) {
-                        Column {
-                            if (!isMe) {
-                                Text(msg.senderName, style = Typography.labelSmall.copy(color = SageDark, fontSize = 10.sp))
-                                Spacer(modifier = Modifier.height(2.dp))
+                    items(messages, key = { it.id }) { msg ->
+                        val isPatient = msg.senderRole == "patient"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (isPatient) Arrangement.End else Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isPatient) colors.primary else colors.surface,
+                                tonalElevation = 1.dp,
+                                modifier = Modifier.widthIn(max = 280.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = msg.messageText,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (isPatient) colors.onPrimary else colors.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = msg.createdAt.take(16).replace("T", " "),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isPatient) colors.onPrimary.copy(alpha = 0.75f) else colors.onSurfaceVariant
+                                    )
+                                }
                             }
-                            Text(
-                                msg.text,
-                                style = Typography.bodyMedium.copy(
-                                    color = if (isMe) Cream else Charcoal,
-                                    fontSize = 13.sp
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                msg.sentAt,
-                                style = Typography.labelSmall.copy(
-                                    color = if (isMe) Cream.copy(alpha = 0.7f) else CharcoalMuted,
-                                    fontSize = 9.sp
-                                ),
-                                modifier = Modifier.align(Alignment.End)
-                            )
                         }
                     }
                 }
             }
         }
 
-        // Input Bar
+        Spacer(modifier = Modifier.height(10.dp))
+
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Cream)
-                .border(1.dp, BorderWarm)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .navigationBarsPadding(),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedTextField(
-                value = messageText,
-                onValueChange = { messageText = it },
-                placeholder = { Text("Message Dr. Vance...", fontSize = 12.sp) },
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { Text("Write a message...") },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(14.dp),
+                maxLines = 3
             )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            IconButton(
+            FilledIconButton(
                 onClick = {
-                    if (messageText.isNotBlank()) {
-                        val newMsg = MessageDto(
-                            id = "${messages.size + 1}",
-                            senderId = "patient-01",
-                            senderName = "Elena",
-                            senderRole = "patient",
-                            text = messageText,
-                            sentAt = "Just now"
-                        )
-                        messages = messages + newMsg
-                        val txt = messageText
-                        messageText = ""
-                        coroutineScope.launch {
-                            try { ApiClient.service.sendMessage(SendMessageRequest(txt)) } catch (e: Exception) {}
-                        }
+                    val text = draft.trim()
+                    if (text.isBlank()) return@FilledIconButton
+                    isSending = true
+                    scope.launch {
+                        repository.sendMessage(text)
+                            .onSuccess {
+                                draft = ""
+                                isSending = false
+                                loadMessages()
+                            }
+                            .onFailure { err ->
+                                isSending = false
+                                errorMessage = err.message ?: "Failed to send message."
+                            }
                     }
                 },
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(SageDark, RoundedCornerShape(12.dp))
+                enabled = !isSending && draft.isNotBlank()
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Cream)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send message")
             }
         }
     }

@@ -65,7 +65,9 @@ def test_incomplete_days_excluded_from_burden_and_never_zero_imputed():
     assert payload["period"]["logged_days"] == 4
     assert payload["period"]["complete_days"] == 3
     assert payload["period"]["incomplete_days"] == 1
-    assert payload["overall_summary"]["avg_daily_burden"] == 12.0
+    assert payload["overall_summary"]["avg_daily_burden"] is None
+    assert payload["canonical_symptom_score"]["status"] == "building_baseline"
+    assert payload["history_window_summary"]["window_avg_burden"] == 12.0
 
     # VM_HF was assessed on 4 days (2,2,2,4 -> avg 2.5); VM_NS assessed on 3 days (2,2,2 -> avg 2.0)
     vm_hf = next(s for s in payload["symptom_ranking"] if s["code"] == "VM_HF")

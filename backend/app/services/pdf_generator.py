@@ -8,12 +8,24 @@ professional, watermarked medical consultation report.
 import io
 from datetime import datetime, date
 from typing import Dict, List, Optional, Any
+from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 )
+
+
+def _xml_text(value: Any) -> str:
+    """Escapes text for ReportLab's Paragraph mini-markup.
+
+    Paragraph bodies are parsed as XML-like markup, so any dynamic text carrying
+    ``&`` or ``<`` (clinic names, AI narrative, lab units, matching criteria) must
+    be escaped or rendering raises / silently swallows the text as a tag. Intentional
+    tags (``<b>``, ``<font>``, ``<br/>``) stay as literals inside the templates.
+    """
+    return escape("" if value is None else str(value))
 
 
 class ClinicalPDFGenerator:
@@ -27,9 +39,11 @@ class ClinicalPDFGenerator:
         start_date: date,
         end_date: date,
         analytics_payload: Dict[str, Any],
-        ai_summary: Dict[str, Any],
+        ai_summary: Optional[Dict[str, Any]] = None,
     ) -> bytes:
-        """Generates PDF bytes."""
+        """Generates PDF bytes. Safely renders purely deterministic stats when ai_summary is None."""
+        analytics_payload = analytics_payload or {}
+        patient_info = patient_info or {}
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -87,24 +101,38 @@ class ClinicalPDFGenerator:
 
         # Header Banner
         story.append(Paragraph("CLINICAL DECISION SUPPORT REPORT", title_style))
-        story.append(Paragraph(f"Menopause Longitudinal Symptom History & Lab Differential Summary | Generated: {datetime.now().strftime('%d %B %Y')}", subtitle_style))
+        story.append(
+            Paragraph(
+                _xml_text(
+                    "Menopause Longitudinal Symptom History & Lab Differential Summary"
+                    f" | Generated: {datetime.now().strftime('%d %B %Y')}"
+                ),
+                subtitle_style,
+            )
+        )
         story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#0f766e"), spaceAfter=10))
 
         # Metadata Table (Patient & Clinician)
-        doc_name = f"Dr. {doctor_info.get('full_name')}" if doctor_info else "Attending Gynecologist"
-        clinic = doctor_info.get("clinic_name", "Women's Health Practice") if doctor_info else "Consulting Clinic"
+        doctor_name = (doctor_info or {}).get('full_name')
+        doc_name = f"Dr. {doctor_name}" if doctor_name else "Attending Gynecologist"
+        clinic = (doctor_info.get('clinic_name') or "Women's Health Practice") if doctor_info else "Consulting Clinic"
+        patient_name = patient_info.get('full_name') or 'Patient'
+        birth_year = patient_info.get('birth_year') or 'N/A'
+        straw_stage = (patient_info.get('straw_stage') or 'Unknown').replace('_', ' ').title()
+        adherence_pct = analytics_payload.get('adherence_rate_pct') or 0.0
+        recorded_days = analytics_payload.get('total_recorded_days') or 0
 
         meta_data = [
             [
-                Paragraph(f"<b>Patient:</b> {patient_info.get('full_name', 'Patient')}", body_style),
-                Paragraph(f"<b>Reporting Period:</b> {start_date} to {end_date}", body_style),
+                Paragraph(f"<b>Patient:</b> {_xml_text(patient_name)}", body_style),
+                Paragraph(f"<b>Reporting Period:</b> {_xml_text(start_date)} to {_xml_text(end_date)}", body_style),
             ],
             [
-                Paragraph(f"<b>Birth Year:</b> {patient_info.get('birth_year', 'N/A')} | <b>STRAW Stage:</b> {patient_info.get('straw_stage', 'Unknown').replace('_', ' ').title()}", body_style),
-                Paragraph(f"<b>Assigned Physician:</b> {doc_name} ({clinic})", body_style),
+                Paragraph(f"<b>Birth Year:</b> {_xml_text(birth_year)} | <b>STRAW Stage:</b> {_xml_text(straw_stage)}", body_style),
+                Paragraph(f"<b>Assigned Physician:</b> {_xml_text(doc_name)} ({_xml_text(clinic)})", body_style),
             ],
             [
-                Paragraph(f"<b>Tracking Adherence:</b> {analytics_payload.get('adherence_rate_pct', 0.0)}% ({analytics_payload.get('total_recorded_days', 0)} days logged)", body_style),
+                Paragraph(f"<b>Tracking Adherence:</b> {adherence_pct}% ({recorded_days} days logged)", body_style),
                 Paragraph(f"<b>Document Status:</b> Verified Deterministic Summary", body_style),
             ],
         ]
@@ -117,14 +145,70 @@ class ClinicalPDFGenerator:
         story.append(meta_table)
         story.append(Spacer(1, 10))
 
-        # Executive Clinical Summary (from AI or Deterministic Template)
-        story.append(Paragraph("1. Executive Overview & Longitudinal Trajectory", section_heading))
-        story.append(Paragraph(ai_summary.get("executive_overview", "No narrative available."), body_style))
+        # Section 1: Clinical Consultation Summary (AI narrative when configured, else grounded deterministic stats)
+        story.append(Paragraph("1. Clinical Consultation Summary", section_heading))
+        active_red_flags = analytics_payload.get("active_red_flags") or []
+        eligibility_status = analytics_payload.get("eligibility_status")
+        if not eligibility_status:
+            if recorded_days >= 30:
+                eligibility_status = "Eligible (30-day diagnostic baseline reached)"
+            else:
+                eligibility_status = f"In Progress ({recorded_days}/30 logged days toward diagnostic eligibility baseline)"
+
+        if isinstance(ai_summary, dict) and ai_summary.get("executive_overview"):
+            story.append(Paragraph(_xml_text(ai_summary.get("executive_overview")), body_style))
+        else:
+            rf_summary = f"{len(active_red_flags)}"
+            if active_red_flags:
+                rf_labels = []
+                for rf in active_red_flags:
+                    if isinstance(rf, dict):
+                        rf_labels.append(str(rf.get("description") or rf.get("title") or rf.get("indicator") or "Active alert"))
+                    else:
+                        rf_labels.append(str(rf))
+                rf_summary = f"{len(active_red_flags)} ({'; '.join(rf_labels)})"
+
+            stats_rows = [
+                [
+                    Paragraph("<b>Observation Window</b>", body_style),
+                    Paragraph(f"{_xml_text(start_date)} to {_xml_text(end_date)}", body_style),
+                ],
+                [
+                    Paragraph("<b>Logged Days</b>", body_style),
+                    Paragraph(f"{_xml_text(recorded_days)} day(s)", body_style),
+                ],
+                [
+                    Paragraph("<b>Tracking Adherence</b>", body_style),
+                    Paragraph(f"{float(adherence_pct):.1f}%", body_style),
+                ],
+                [
+                    Paragraph("<b>Diagnostic Eligibility Status</b>", body_style),
+                    Paragraph(_xml_text(eligibility_status), body_style),
+                ],
+                [
+                    Paragraph("<b>Active Red Flags</b>", body_style),
+                    Paragraph(_xml_text(rf_summary), body_style),
+                ],
+            ]
+            stats_table = Table(stats_rows, colWidths=[170, 370])
+            stats_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                ("PADDING", (0, 0), (-1, -1), 5),
+            ]))
+            story.append(stats_table)
+            story.append(Spacer(1, 4))
+            story.append(
+                Paragraph(
+                    _xml_text("AI Narrative Synthesis: Disabled until Gemini API is configured"),
+                    disclaimer_style,
+                )
+            )
         story.append(Spacer(1, 8))
 
         # Primary Symptom Drivers Table
         story.append(Paragraph("2. Longitudinal Sentinel Symptoms (30-Day Trajectory)", section_heading))
-        trends = analytics_payload.get("symptom_trends", {})
+        trends = analytics_payload.get("symptom_trends") or {}
         symptom_table_data = [
             [
                 Paragraph("<b>Symptom</b>", body_style),
@@ -135,14 +219,14 @@ class ClinicalPDFGenerator:
             ]
         ]
         for code, data in trends.items():
-            traj = data.get("trend", "stable").upper()
+            traj = (data.get("trend") or "stable").upper()
             traj_color = "#dc2626" if traj == "INCREASING" else ("#16a34a" if traj == "DECREASING" else "#475569")
             symptom_table_data.append([
-                Paragraph(data.get("name", code), body_style),
-                Paragraph(f"{data.get('presence_rate_pct', 0.0)}%", body_style),
-                Paragraph(f"{data.get('current_sma_30', 0.0):.1f} / 4.0", body_style),
-                Paragraph(f"<font color='{traj_color}'><b>{traj}</b></font>", body_style),
-                Paragraph(data.get("confidence", "moderate").capitalize(), body_style),
+                Paragraph(_xml_text(data.get("name") or code), body_style),
+                Paragraph(f"{data.get('presence_rate_pct') or 0.0}%", body_style),
+                Paragraph(f"{data.get('current_sma_30') or 0.0:.1f} / 4.0", body_style),
+                Paragraph(f"<font color='{traj_color}'><b>{_xml_text(traj)}</b></font>", body_style),
+                Paragraph(_xml_text((data.get("confidence") or "moderate").capitalize()), body_style),
             ])
 
         if len(symptom_table_data) > 1:
@@ -159,7 +243,7 @@ class ClinicalPDFGenerator:
 
         # Differential Screening & Comorbidity Matches
         story.append(Paragraph("3. Clinical Differential & Comorbidity Screening Matches", section_heading))
-        screenings = analytics_payload.get("differential_screenings", [])
+        screenings = analytics_payload.get("differential_screenings") or []
         if screenings:
             diff_table_data = [
                 [
@@ -170,14 +254,19 @@ class ClinicalPDFGenerator:
                 ]
             ]
             for s in screenings:
-                score = s.get("confidence_score", 0.0)
-                tier = s.get("risk_tier", "low").upper()
+                score = s.get("confidence_score") or 0.0
+                tier = (s.get("risk_tier") or "low").upper()
                 tier_color = "#dc2626" if tier in ["HIGH", "CRITICAL"] else "#ca8a04"
+                criteria_text = "; ".join((s.get("matching_criteria_met") or [])[:2])
                 diff_table_data.append([
-                    Paragraph(f"<b>{s.get('condition_name')}</b><br/><font size=7.5 color='#64748b'>{s.get('category')}</font>", body_style),
+                    Paragraph(
+                        f"<b>{_xml_text(s.get('condition_name') or s.get('condition_code') or '')}</b>"
+                        f"<br/><font size=7.5 color='#64748b'>{_xml_text(s.get('category'))}</font>",
+                        body_style,
+                    ),
                     Paragraph(f"<b>{score:.0f}%</b>", body_style),
-                    Paragraph(f"<font color='{tier_color}'><b>{tier}</b></font>", body_style),
-                    Paragraph("; ".join(s.get("matching_criteria_met", [])[:2]), body_style),
+                    Paragraph(f"<font color='{tier_color}'><b>{_xml_text(tier)}</b></font>", body_style),
+                    Paragraph(_xml_text(criteria_text), body_style),
                 ])
             diff_table = Table(diff_table_data, colWidths=[150, 70, 70, 250])
             diff_table.setStyle(TableStyle([
@@ -192,7 +281,7 @@ class ClinicalPDFGenerator:
 
         # Confirmed Local Lab Results
         story.append(Paragraph("4. Confirmed Local Laboratory Markers", section_heading))
-        labs = analytics_payload.get("verified_lab_markers", [])
+        labs = analytics_payload.get("verified_lab_markers") or []
         if labs:
             lab_table_data = [
                 [
@@ -204,15 +293,15 @@ class ClinicalPDFGenerator:
                 ]
             ]
             for l in labs:
-                flag = l.get("flag", "normal").upper()
+                flag = (l.get("flag") or "normal").upper()
                 flag_color = "#dc2626" if flag in ["HIGH", "LOW", "CRITICAL"] else "#16a34a"
                 ref_text = f"{l.get('reference_range_low', '')} - {l.get('reference_range_high', '')}" if l.get('reference_range_low') is not None else "N/A"
                 lab_table_data.append([
-                    Paragraph(l.get("analyte_name", ""), body_style),
-                    Paragraph(f"<b>{l.get('numeric_value', '')}</b>", body_style),
-                    Paragraph(l.get("unit", ""), body_style),
-                    Paragraph(ref_text, body_style),
-                    Paragraph(f"<font color='{flag_color}'><b>{flag}</b></font>", body_style),
+                    Paragraph(_xml_text(l.get("analyte_name") or ""), body_style),
+                    Paragraph(f"<b>{_xml_text(l.get('numeric_value', ''))}</b>", body_style),
+                    Paragraph(_xml_text(l.get("unit") or ""), body_style),
+                    Paragraph(_xml_text(ref_text), body_style),
+                    Paragraph(f"<font color='{flag_color}'><b>{_xml_text(flag)}</b></font>", body_style),
                 ])
             lab_table = Table(lab_table_data, colWidths=[140, 80, 80, 140, 100])
             lab_table.setStyle(TableStyle([
@@ -225,10 +314,41 @@ class ClinicalPDFGenerator:
             story.append(Paragraph("No laboratory reports verified for this patient interval.", body_style))
         story.append(Spacer(1, 15))
 
-        # Recommendations
-        story.append(Paragraph("5. Pertinent Clinical Recommendations", section_heading))
-        for rec in ai_summary.get("pertinent_clinical_recommendations", []):
-            story.append(Paragraph(f"• {rec}", body_style))
+        # Section 5: Recommended Clinical Next Steps
+        story.append(Paragraph("5. Recommended Clinical Next Steps", section_heading))
+        ai_recs = (
+            ai_summary.get("pertinent_clinical_recommendations")
+            if isinstance(ai_summary, dict)
+            else None
+        )
+        if ai_recs:
+            for rec in ai_recs:
+                story.append(Paragraph(f"• {_xml_text(rec)}", body_style))
+        else:
+            deterministic_steps: List[str] = []
+            for rf in active_red_flags:
+                if isinstance(rf, dict):
+                    code_tag = rf.get("indicator") or rf.get("condition_code") or "RED FLAG"
+                    desc = rf.get("description") or rf.get("title") or "Active clinical red flag detected"
+                    action = rf.get("recommended_action") or rf.get("advisory")
+                    step = f"Urgent evaluation ({code_tag}): {desc}" + (f" — {action}" if action else "")
+                    deterministic_steps.append(step)
+                elif rf:
+                    deterministic_steps.append(f"Urgent evaluation: {rf}")
+
+            for s in screenings or []:
+                workup = s.get("recommended_workup") if isinstance(s, dict) else None
+                if workup:
+                    cond_name = s.get("condition_name") or s.get("condition_code") or "Differential Screening"
+                    deterministic_steps.append(f"{cond_name} — Recommended workup: {workup}")
+
+            if not deterministic_steps:
+                deterministic_steps.append(
+                    "Continue structured daily tracking toward the 30-day diagnostic eligibility baseline"
+                )
+
+            for step in deterministic_steps:
+                story.append(Paragraph(f"• {_xml_text(step)}", body_style))
         story.append(Spacer(1, 15))
 
         # Medicolegal Disclaimer
@@ -240,7 +360,7 @@ class ClinicalPDFGenerator:
             "examination, pelvic ultrasound, and physician discretion."
         )
         story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#cbd5e1"), spaceAfter=5))
-        story.append(Paragraph(disclaimer_text, disclaimer_style))
+        story.append(Paragraph(_xml_text(disclaimer_text), disclaimer_style))
 
         doc.build(story)
         pdf_bytes = buffer.getvalue()

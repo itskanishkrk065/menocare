@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, CheckCircle, AlertTriangle, Calendar, Flame, Moon, CloudSun, Smile, ShieldAlert, Sparkles } from 'lucide-react';
 import { api } from '../../api/client';
+import { AnimatedOverlay } from '../shared';
 
 interface DailyCheckInModalProps {
   isOpen: boolean;
@@ -32,8 +33,6 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
   const [basalTemp, setBasalTemp] = useState<string>('');
   const [pelvicPain, setPelvicPain] = useState(0);
   const [notes, setNotes] = useState('');
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,8 +92,15 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-charcoal/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-cream rounded-2xl max-w-2xl w-full border border-[var(--card-border)] shadow-warm-lg my-8 overflow-hidden">
+    <AnimatedOverlay
+      open={isOpen}
+      onClose={onClose}
+      variant="modal"
+      zIndexClassName="z-50"
+      backdropClassName="bg-charcoal/40 backdrop-blur-sm"
+      panelClassName="bg-cream rounded-2xl max-w-2xl w-full border border-[var(--card-border)] shadow-warm-lg my-8 overflow-hidden"
+      ariaLabel="Daily Symptom Check-In"
+    >
         {/* Header */}
         <div className="bg-[var(--surface-secondary)] border-b border-[var(--card-border)] px-6 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-3">
@@ -340,7 +346,6 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({ isOpen, on
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AnimatedOverlay>
   );
 };

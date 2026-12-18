@@ -20,6 +20,7 @@ import {
   type TransformedBurdenPoint,
 } from '../../utils/overviewChartTransform';
 import { OVERVIEW_COLORS, scoreToSeverity } from '../../theme/overviewTokens';
+import { MENO_GRID_PROPS, MENO_AXIS_TICK } from '../shared';
 
 interface OverviewBurdenChartProps {
   overview: PatientOverviewResponse;
@@ -50,7 +51,7 @@ const BurdenChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, tod
   const dateLabel = isToday ? `Today (${formatShortDate(point.date)})` : formatShortDate(point.date);
 
   return (
-    <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-3 py-2 shadow-sm text-xs text-[var(--text-primary)] space-y-0.5">
+    <div className="bg-[var(--card-bg)] border border-[var(--card-border)] rounded-xl px-3 py-2 shadow-warm-lg text-xs text-[var(--text-primary)] space-y-0.5 tabular-nums">
       {point.status === 'complete' && point.burden !== null ? (
         <div className="font-semibold">
           {dateLabel} · {scoreToSeverity(point.burden, 24).label} ({point.burden}/24)
@@ -175,7 +176,7 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
             y1={-4}
             x2={0}
             y2={1}
-            stroke={OVERVIEW_COLORS.textSecondary}
+            stroke={MENO_AXIS_TICK.fill}
             strokeOpacity={0.35}
             strokeWidth={1}
           />
@@ -184,8 +185,8 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
           x={0}
           y={12}
           textAnchor="middle"
-          fill={OVERVIEW_COLORS.textSecondary}
-          fontSize={10}
+          fill={MENO_AXIS_TICK.fill}
+          fontSize={MENO_AXIS_TICK.fontSize}
         >
           {formatShortDate(iso)}
         </text>
@@ -194,17 +195,14 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
   };
 
   return (
-    <div
-      className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] space-y-3"
-      style={{ boxShadow: '0 1px 3px rgba(60, 50, 30, 0.06)' }}
-    >
+    <div className="bg-[var(--card-bg)] rounded-2xl p-4 sm:p-5 border border-[var(--card-border)] shadow-warm-sm space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-serif text-base font-semibold text-[var(--text-primary)]">
+            <h3 className="font-sans text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
               Symptom Trend
             </h3>
-            <span className="text-[11px] text-[var(--text-secondary)] bg-[var(--page-bg)] border border-[var(--card-border)] rounded-full px-2.5 py-0.5">
+            <span className="text-[11px] text-[var(--text-secondary)] bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-full px-2.5 py-0.5">
               {statusLine}
             </span>
           </div>
@@ -230,7 +228,7 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
 
       <div className="h-44 sm:h-48 w-full">
         {timelineMeta.loggedCount === 0 ? (
-          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--page-bg)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
+          <div className="h-full flex items-center justify-center rounded-xl bg-[var(--surface-secondary)] border border-dashed border-[var(--card-border)] p-4 text-center text-xs text-[var(--text-secondary)]">
             No check-ins recorded in the last {selectedDays} days.
           </div>
         ) : (
@@ -276,19 +274,19 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
                 label={{ value: 'Higher', position: 'right', fill: OVERVIEW_COLORS.blushText, fontSize: 10 }}
               />
 
-              <CartesianGrid strokeDasharray="3 3" stroke={OVERVIEW_COLORS.cardBorder} vertical={false} />
+              <CartesianGrid {...MENO_GRID_PROPS} />
               <XAxis
                 dataKey="date"
                 tick={renderXAxisTick}
                 tickLine={false}
-                axisLine={{ stroke: OVERVIEW_COLORS.cardBorder }}
+                axisLine={{ stroke: 'var(--chart-grid)' }}
                 minTickGap={48}
                 interval="preserveStartEnd"
               />
               <YAxis
                 domain={[0, 24]}
                 ticks={[0, 8, 16, 24]}
-                tick={{ fontSize: 10, fill: OVERVIEW_COLORS.textSecondary }}
+                tick={MENO_AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
                 width={28}
@@ -317,14 +315,7 @@ export const OverviewBurdenChart: React.FC<OverviewBurdenChartProps> = ({
                   />
                 </>
               )}
-              <span className="inline-flex items-center gap-1.5">
-          <span
-            className="w-0.5 h-2.5 inline-block"
-            style={{ backgroundColor: OVERVIEW_COLORS.textSecondary, opacity: 0.45 }}
-          />
-          <span>No check-in</span>
-        </span>
-        {overall_summary.prev_avg_daily_burden !== null && (
+              {overall_summary.prev_avg_daily_burden !== null && (
                 <ReferenceLine
                   y={overall_summary.prev_avg_daily_burden}
                   stroke={OVERVIEW_COLORS.blushStrong}

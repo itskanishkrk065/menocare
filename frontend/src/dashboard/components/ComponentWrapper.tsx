@@ -419,7 +419,9 @@ export const ComponentWrapper: React.FC<ComponentWrapperProps> = ({
           );
         })}
 
-      {stretchedChildren}
+      <div className="pt-8 flex-1 min-h-0 flex flex-col">
+        {stretchedChildren}
+      </div>
     </div>
   );
 };
