@@ -31,6 +31,19 @@ class Settings(BaseSettings):
         "/tmp/menocare_uploads" if os.getenv("VERCEL") else os.path.abspath("./backend/uploads"),
     )
 
+    # Unified clinical engine in triage:
+    #   "off"    legacy triage only; no snapshots are written or read
+    #   "shadow" snapshots are written and the unified triage view is computed alongside; legacy decides
+    #   "on"    the unified view decides (live Tier A safety net, lab-ruled-out alerts stop counting)
+    UNIFIED_TRIAGE_MODE: str = os.getenv("UNIFIED_TRIAGE_MODE", "shadow")
+
+    # Ask the questions whose answers are expected to teach the most first (same questions, new order).
+    INFORMATION_GAIN_QUESTIONING: bool = os.getenv("INFORMATION_GAIN_QUESTIONING", "false").strip().lower() in ("1", "true", "yes")
+
+    # Path to a fitted-weights file (backend/scripts/fit_evidence_model.py). When set, the unified
+    # state reports the fitted probabilities alongside the shipped ones.
+    UNIFIED_EVIDENCE_FIT: Optional[str] = os.getenv("UNIFIED_EVIDENCE_FIT", None)
+
     # CORS
     BACKEND_CORS_ORIGINS: list[str] = [
         "http://localhost:3000",

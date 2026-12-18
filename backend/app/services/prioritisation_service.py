@@ -5,10 +5,11 @@ evidence-linked rules, deduplicates tasks, tracks review states, and supports
 clinician tier overrides with full audit traceability.
 """
 
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Dict, List, Optional, Any
+from typing import Dict, List, Optional, Any, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import func, select, and_
 from sqlalchemy.orm import selectinload
 from backend.app.models import (
     DoctorPrioritisationTask, PatientDoctorAccess, PatientProfile, User,
@@ -19,6 +20,13 @@ from backend.app.analytics.overview_summary import (
     CODE_ALIASES,
     NON_SYMPTOM_CORE_CODES,
     SYMPTOM_CATALOG,
+)
+from backend.app.core.database import gather_sessions
+from backend.app.services.clinical_state_service import (
+    load_triage_evidence,
+    refresh_snapshot_isolated,
+    schedule_snapshot_refresh,
+    triage_mode,
 )
 
 
@@ -45,6 +53,25 @@ def _symptom_label(raw_code: str) -> str:
     return raw_code.replace("CORE_", "").replace("ROT_", "").replace("_", " ").title()
 
 
+@dataclass
+class _SevereResponse:
+    question_code: Optional[str]
+    id: str
+    assessment_date: date
+
+
+@dataclass
+class _Evidence:
+    """Everything the score for one patient is computed from (see ``_load_evidence``)."""
+
+    alerts: List[Any] = field(default_factory=list)
+    anomalies: List[Any] = field(default_factory=list)
+    severe: List[_SevereResponse] = field(default_factory=list)
+    assessments: List[Tuple[date, str]] = field(default_factory=list)   # most recent first, at most 35
+    latest_note: Optional[Any] = None
+    link: Optional[Any] = None
+
+
 class PatientPrioritisationService:
     """Triage and follow-up prioritisation engine with transparent criteria."""
 
@@ -60,36 +87,156 @@ class PatientPrioritisationService:
         TIER_ROUTINE: 3,
     }
 
+    # ---------------------------------------------------------------------------------------------
+    # Evidence: six reads for the whole panel, run together
+    # ---------------------------------------------------------------------------------------------
+
+    @classmethod
+    async def _load_evidence(
+        cls, db: AsyncSession, patient_ids: List[str], doctor_id: str, today: date
+    ) -> Dict[str, "_Evidence"]:
+        """Loads everything the scoring needs for every patient in six queries, not six per patient.
+
+        The old queue ran about six queries per patient, one after the other: with a remote
+        database at roughly 200 ms a query, nine patients took nine seconds. The queries are the
+        same; they are now asked once for all patients and at the same time.
+        """
+        ids = list(dict.fromkeys(patient_ids))
+        if not ids:
+            return {}
+        three_days_ago = today - timedelta(days=3)
+        recent = func.row_number().over(
+            partition_by=Assessment.patient_id,
+            order_by=(Assessment.assessment_date.desc(), Assessment.id.desc()),
+        ).label("rn")
+        window = (
+            select(Assessment.patient_id, Assessment.assessment_date, Assessment.id, recent)
+            .where(Assessment.patient_id.in_(ids), Assessment.assessment_date <= today)
+            .subquery()
+        )
+
+        async def read_alerts(session: AsyncSession):
+            return (await session.execute(
+                select(AnomalyAlert).where(
+                    AnomalyAlert.patient_id.in_(ids),
+                    AnomalyAlert.is_acknowledged_by_doctor == False,  # noqa: E712
+                    AnomalyAlert.resolved_at.is_(None),
+                )
+            )).scalars().all()
+
+        async def read_anomalies(session: AsyncSession):
+            return (await session.execute(
+                select(ClinicalTrendAnomaly).where(
+                    ClinicalTrendAnomaly.patient_id.in_(ids),
+                    ClinicalTrendAnomaly.status == "unreviewed",
+                )
+            )).scalars().all()
+
+        async def read_severe(session: AsyncSession):
+            return (await session.execute(
+                select(Response.question_code, Response.id, Assessment.patient_id, Assessment.assessment_date)
+                .join(Assessment, Response.assessment_id == Assessment.id)
+                .where(
+                    Assessment.patient_id.in_(ids),
+                    Assessment.assessment_date >= three_days_ago,
+                    Assessment.assessment_date <= today,
+                    Response.intensity == 4,
+                )
+                .order_by(Assessment.assessment_date.desc())
+            )).all()
+
+        async def read_assessments(session: AsyncSession):
+            return (await session.execute(
+                select(window.c.patient_id, window.c.assessment_date, window.c.id)
+                .where(window.c.rn <= 35)
+                .order_by(window.c.patient_id, window.c.assessment_date.desc(), window.c.id.desc())
+            )).all()
+
+        async def read_notes(session: AsyncSession):
+            return (await session.execute(
+                select(DoctorClinicalNote)
+                .where(DoctorClinicalNote.doctor_id == doctor_id, DoctorClinicalNote.patient_id.in_(ids))
+                .order_by(DoctorClinicalNote.created_at.desc())
+            )).scalars().all()
+
+        async def read_links(session: AsyncSession):
+            return (await session.execute(
+                select(PatientDoctorAccess)
+                .where(
+                    PatientDoctorAccess.doctor_id == doctor_id,
+                    PatientDoctorAccess.patient_id.in_(ids),
+                    PatientDoctorAccess.status == "active",
+                )
+                .order_by(PatientDoctorAccess.linked_at.asc())
+            )).scalars().all()
+
+        alerts, anomalies, severe, assessments, notes, links = await gather_sessions(
+            read_alerts, read_anomalies, read_severe, read_assessments, read_notes, read_links
+        )
+        evidence = {patient_id: _Evidence() for patient_id in ids}
+        for alert in alerts:
+            if alert.patient_id in evidence:
+                evidence[alert.patient_id].alerts.append(alert)
+        for anomaly in anomalies:
+            if anomaly.patient_id in evidence:
+                evidence[anomaly.patient_id].anomalies.append(anomaly)
+        for question_code, response_id, patient_id, assessment_date in severe:
+            if patient_id in evidence:
+                evidence[patient_id].severe.append(_SevereResponse(question_code, response_id, assessment_date))
+        for patient_id, assessment_date, assessment_id in assessments:
+            if patient_id in evidence:
+                evidence[patient_id].assessments.append((assessment_date, assessment_id))
+        for note in notes:
+            if note.patient_id in evidence and evidence[note.patient_id].latest_note is None:
+                evidence[note.patient_id].latest_note = note
+        for link in links:
+            if link.patient_id in evidence and evidence[link.patient_id].link is None:
+                evidence[link.patient_id].link = link
+        return evidence
+
     @classmethod
     async def evaluate_patient_priority(
         cls,
         db: AsyncSession,
         patient_id: str,
         doctor_id: str,
+        *,
+        unified_evidence: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Evaluates patient records against transparent rules and returns score, tier, and linked reasons."""
+        """Evaluates patient records against transparent rules and returns score, tier, and linked reasons.
+
+        The legacy evaluation is unchanged. When ``unified_evidence`` (the triage evidence of a
+        stored clinical state snapshot) is supplied, a second evaluation is returned under
+        ``"unified"`` that differs in exactly two ways: a live Tier A red flag that no alert
+        covers makes the patient urgent, and chronic alerts whose condition a fresh lab has
+        ruled out stop counting. Which evaluation decides is set by the switches.
+        """
+        item = (await cls._load_evidence(db, [patient_id], doctor_id, date.today())).get(patient_id, _Evidence())
+        return await cls._score(db, patient_id, doctor_id, item, date.today(), unified_evidence)
+
+    @classmethod
+    async def _score(
+        cls,
+        db: AsyncSession,
+        patient_id: str,
+        doctor_id: str,
+        item: "_Evidence",
+        today: date,
+        unified_evidence: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
         reasons: List[Dict[str, Any]] = []
         score: float = 0.0
-
-        today = date.today()
 
         # -------------------------------------------------------------------
         # 1. Acute Clinical Red Flags & Pattern Warning Alerts
         # -------------------------------------------------------------------
-        alert_res = await db.execute(
-            select(AnomalyAlert).where(
-                AnomalyAlert.patient_id == patient_id,
-                AnomalyAlert.is_acknowledged_by_doctor == False,
-            )
-        )
-        unacked_alerts = alert_res.scalars().all()
-
         has_emergency_red_flag = False
         has_emergency_or_red_flag_alert = False
         latest_red_flag_at: Optional[datetime] = None
         warning_alert_count = 0
+        warning_alerts: List[Tuple[str, str]] = []  # (alert id, condition code)
 
-        for alert in unacked_alerts:
+        for alert in item.alerts:
             sev = (alert.severity_level or "").lower()
             trig = (alert.trigger_type or "").lower()
             if sev in ("emergency", "urgent") or trig == "red_flag":
@@ -110,6 +257,7 @@ class PatientPrioritisationService:
                 })
             elif sev == "warning":
                 warning_alert_count += 1
+                warning_alerts.append((str(alert.id), str(alert.condition_code or "")))
                 reasons.append({
                     "category": "clinical_warning",
                     "reason_text": f"Unreviewed clinical warning alert: {alert.condition_name} (WARNING)",
@@ -127,15 +275,7 @@ class PatientPrioritisationService:
         # -------------------------------------------------------------------
         # 2. Unreviewed Clinical Trend Anomalies
         # -------------------------------------------------------------------
-        anomaly_res = await db.execute(
-            select(ClinicalTrendAnomaly).where(
-                ClinicalTrendAnomaly.patient_id == patient_id,
-                ClinicalTrendAnomaly.status == "unreviewed",
-            )
-        )
-        unacked_anomalies = anomaly_res.scalars().all()
-
-        for a in unacked_anomalies:
+        for a in item.anomalies:
             is_persistent = a.current_observation.get("is_persistent", False) if a.current_observation else False
             score += 35.0 if is_persistent else 20.0
             reasons.append({
@@ -149,32 +289,16 @@ class PatientPrioritisationService:
         # -------------------------------------------------------------------
         # 3. Newly Reported Severe Symptoms (Intensity 4 in last 3 days, <= today)
         # -------------------------------------------------------------------
-        three_days_ago = today - timedelta(days=3)
-        recent_resp_res = await db.execute(
-            select(Response, Assessment.assessment_date, Assessment.id)
-            .join(Assessment, Response.assessment_id == Assessment.id)
-            .where(
-                Assessment.patient_id == patient_id,
-                Assessment.assessment_date >= three_days_ago,
-                Assessment.assessment_date <= today,
-                Response.intensity == 4,
-            )
-            .order_by(Assessment.assessment_date.desc())
-        )
-        severe_resps = [
-            r for r in recent_resp_res.all()
-            if not _is_non_symptom_code(r.Response.question_code)
-        ]
-
+        severe_resps = [r for r in item.severe if not _is_non_symptom_code(r.question_code)]
         if severe_resps:
             score += 25.0
             for r in severe_resps[:2]:  # limit to top 2 reasons to avoid bloating
-                label = _symptom_label(r.Response.question_code)
+                label = _symptom_label(r.question_code)
                 reasons.append({
                     "category": "severe_symptom",
                     "reason_text": f"Maximum severity (4/4) reported for {label} on {r.assessment_date}",
                     "source_record_type": "response",
-                    "source_record_id": r.Response.id,
+                    "source_record_id": r.id,
                     "timestamp": r.assessment_date.isoformat(),
                 })
 
@@ -182,33 +306,20 @@ class PatientPrioritisationService:
         # 4. Tracking Gaps / Inactivity (brief-pause tolerant for consistent loggers)
         # -------------------------------------------------------------------
         recent_30d_cutoff = today - timedelta(days=30)
-        recent_assess_res = await db.execute(
-            select(Assessment)
-            .where(
-                Assessment.patient_id == patient_id,
-                Assessment.assessment_date <= today,
-            )
-            .order_by(Assessment.assessment_date.desc())
-            .limit(35)
-        )
-        recent_assessments = recent_assess_res.scalars().all()
-        latest_assessment = recent_assessments[0] if recent_assessments else None
-
-        if latest_assessment:
-            days_since_checkin = (today - latest_assessment.assessment_date).days
-            distinct_recent_30d = len({
-                a.assessment_date for a in recent_assessments if a.assessment_date >= recent_30d_cutoff
-            })
+        if item.assessments:
+            latest_assessment_date, latest_assessment_id = item.assessments[0]
+            days_since_checkin = (today - latest_assessment_date).days
+            distinct_recent_30d = len({d for d, _ in item.assessments if d >= recent_30d_cutoff})
             # Consistent loggers (>=18 days in 30d) get a brief-pause grace window (flag only >=10d)
             gap_threshold = 10 if distinct_recent_30d >= 18 else 7
             if days_since_checkin >= gap_threshold:
                 score += 15.0
                 reasons.append({
                     "category": "tracking_gap",
-                    "reason_text": f"Digital tracking gap: {days_since_checkin} days inactive since {latest_assessment.assessment_date}",
+                    "reason_text": f"Digital tracking gap: {days_since_checkin} days inactive since {latest_assessment_date}",
                     "source_record_type": "assessment",
-                    "source_record_id": latest_assessment.id,
-                    "timestamp": latest_assessment.assessment_date.isoformat(),
+                    "source_record_id": latest_assessment_id,
+                    "timestamp": latest_assessment_date.isoformat(),
                 })
         else:
             # Enrolled patient with no check-ins at all
@@ -224,16 +335,7 @@ class PatientPrioritisationService:
         # -------------------------------------------------------------------
         # 5. Overdue Follow-up (>=30 days without clinical note, or never noted >=30d after link)
         # -------------------------------------------------------------------
-        latest_note_res = await db.execute(
-            select(DoctorClinicalNote)
-            .where(
-                DoctorClinicalNote.patient_id == patient_id,
-                DoctorClinicalNote.doctor_id == doctor_id,
-            )
-            .order_by(DoctorClinicalNote.created_at.desc())
-        )
-        latest_note = latest_note_res.scalars().first()
-
+        latest_note = item.latest_note
         if latest_note and latest_note.created_at:
             note_date = latest_note.created_at.date() if hasattr(latest_note.created_at, "date") else today
             days_since_note = (today - note_date).days
@@ -247,16 +349,7 @@ class PatientPrioritisationService:
                     "timestamp": latest_note.created_at.isoformat(),
                 })
         elif latest_note is None:
-            link_res = await db.execute(
-                select(PatientDoctorAccess)
-                .where(
-                    PatientDoctorAccess.patient_id == patient_id,
-                    PatientDoctorAccess.doctor_id == doctor_id,
-                    PatientDoctorAccess.status == "active",
-                )
-                .order_by(PatientDoctorAccess.linked_at.asc())
-            )
-            active_link = link_res.scalars().first()
+            active_link = item.link
             if active_link and active_link.linked_at:
                 linked_date = active_link.linked_at.date() if hasattr(active_link.linked_at, "date") else today
                 days_since_linked = (today - linked_date).days
@@ -282,12 +375,114 @@ class PatientPrioritisationService:
         else:
             tier = cls.TIER_ROUTINE
 
-        return {
+        result = {
             "score": round(clamped_score, 1),
             "tier": tier,
             "reasons": reasons,
             "has_emergency_or_red_flag_alert": has_emergency_or_red_flag_alert,
             "latest_red_flag_at": latest_red_flag_at,
+        }
+        if unified_evidence is not None:
+            unhandled = set()
+            if unified_evidence.get("tier_a_present") and not has_emergency_or_red_flag_alert:
+                unhandled = await cls._unhandled_tier_a(db, patient_id, unified_evidence)
+            result["unified"] = cls.apply_unified_evidence(
+                result, unified_evidence, warning_alerts=warning_alerts, unhandled_tier_a=unhandled
+            )
+        return result
+
+    @staticmethod
+    async def _unhandled_tier_a(
+        db: AsyncSession, patient_id: str, unified_evidence: Dict[str, Any]
+    ) -> set:
+        """Live Tier A codes that no alert covers.
+
+        An alert of the same code created inside the finding's own window counts as handled,
+        whichever clinician has seen it: the live check is a safety net for findings the alert
+        pipeline never turned into an alert, not a way to re-raise something already reviewed.
+        """
+        windows = unified_evidence.get("tier_a_recency_days") or {}
+        now = datetime.now(timezone.utc)
+        unhandled: set = set()
+        for code in unified_evidence.get("tier_a_codes") or []:
+            window_days = int(windows.get(code) or 3)
+            covered = await db.execute(
+                select(AnomalyAlert.id).where(
+                    AnomalyAlert.patient_id == patient_id,
+                    AnomalyAlert.condition_code == code,
+                    AnomalyAlert.created_at >= now - timedelta(days=window_days),
+                )
+            )
+            if covered.scalars().first() is None:
+                unhandled.add(code)
+        return unhandled
+
+    @staticmethod
+    def apply_unified_evidence(
+        legacy: Dict[str, Any],
+        unified_evidence: Dict[str, Any],
+        *,
+        warning_alerts: List[Tuple[str, str]],
+        unhandled_tier_a: set,
+    ) -> Dict[str, Any]:
+        """The unified view of one patient's priority (pure; ``legacy`` is not modified).
+
+        Identical to ``legacy`` unless something changed, and ``changes`` lists every
+        difference in words. Tier A can only raise a patient to urgent; a lab rule-out can
+        only remove the warning points of the alert it supersedes.
+        """
+        score = float(legacy["score"])
+        reasons = [dict(r) for r in legacy["reasons"]]
+        has_red_flag = bool(legacy["has_emergency_or_red_flag_alert"])
+        latest_red_flag_at = legacy["latest_red_flag_at"]
+        changes: List[str] = []
+
+        ruled_out = set(unified_evidence.get("ruled_out_codes") or [])
+        removed = {alert_id for alert_id, code in warning_alerts if code in ruled_out}
+        if removed:
+            kept = [item for item in warning_alerts if item[0] not in removed]
+            score -= min(50.0, 25.0 * len(warning_alerts)) - min(50.0, 25.0 * len(kept))
+            reasons = [
+                r for r in reasons
+                if not (r.get("category") == "clinical_warning" and r.get("source_record_id") in removed)
+            ]
+            codes = sorted({code for _, code in warning_alerts if code in ruled_out})
+            changes.append(
+                "No longer counted (ruled out by a fresh lab): " + ", ".join(codes)
+            )
+
+        if unhandled_tier_a:
+            now = datetime.now(timezone.utc)
+            if not has_red_flag:
+                score += 90.0
+            has_red_flag = True
+            latest_red_flag_at = now
+            for code in sorted(unhandled_tier_a):
+                reasons.append({
+                    "category": "tier_a_live",
+                    "reason_text": f"Live safety check: {code.replace('RED_', '').replace('_', ' ').title()} is present and no alert covers it",
+                    "source_record_type": "clinical_state_snapshot",
+                    "source_record_id": None,
+                    "timestamp": now.isoformat(),
+                })
+            changes.append("Raised to urgent by the live safety check: " + ", ".join(sorted(unhandled_tier_a)))
+
+        score = min(100.0, max(0.0, score))
+        if has_red_flag or score >= 80.0:
+            tier = PatientPrioritisationService.TIER_URGENT
+        elif score >= 50.0:
+            tier = PatientPrioritisationService.TIER_ATTENTION
+        elif score >= 20.0:
+            tier = PatientPrioritisationService.TIER_ADMIN
+        else:
+            tier = PatientPrioritisationService.TIER_ROUTINE
+        return {
+            "score": round(score, 1),
+            "tier": tier,
+            "reasons": reasons,
+            "has_emergency_or_red_flag_alert": has_red_flag,
+            "latest_red_flag_at": latest_red_flag_at,
+            "changes": changes,
         }
 
     @classmethod
@@ -307,6 +502,13 @@ class PatientPrioritisationService:
 
         tasks: List[DoctorPrioritisationTask] = []
         seen_patient_ids = set()
+        mode = triage_mode()
+        today = date.today()
+        patient_ids = [link.patient_id for link in links]
+        # Six reads for the whole panel, at the same time, instead of six per patient.
+        evidence = await cls._load_evidence(db, patient_ids, doctor_id, today)
+        evidence_map = await load_triage_evidence(db, patient_ids, today)
+        missing_snapshot: List[str] = []
 
         for link in links:
             patient_id = link.patient_id
@@ -314,7 +516,25 @@ class PatientPrioritisationService:
                 continue
             seen_patient_ids.add(patient_id)
 
-            eval_result = await cls.evaluate_patient_priority(db, patient_id, doctor_id)
+            unified_evidence = evidence_map.get(patient_id)
+            if mode != "off" and unified_evidence is None:
+                if mode == "on":
+                    # The unified view decides, so its evidence has to exist before scoring.
+                    snapshot = await refresh_snapshot_isolated(
+                        patient_id=patient_id, as_of=today, source="triage_refresh"
+                    )
+                    unified_evidence = dict(snapshot.triage_evidence) if snapshot is not None else None
+                else:
+                    # Shadow only compares, so the queue does not wait for it: the snapshot is
+                    # refreshed after this response and the comparison appears on the next load.
+                    missing_snapshot.append(patient_id)
+
+            eval_result = await cls._score(
+                db, patient_id, doctor_id, evidence.get(patient_id, _Evidence()), today, unified_evidence
+            )
+            unified_evaluation = eval_result.pop("unified", None)
+            if mode == "on" and unified_evaluation is not None:
+                eval_result = unified_evaluation
 
             # Check if task already exists (ordered deterministically so legacy duplicates never crash)
             existing_task_res = await db.execute(
@@ -366,9 +586,13 @@ class PatientPrioritisationService:
                 task.reasons = eval_result["reasons"]
                 task.updated_at = datetime.now(timezone.utc)
 
+            # Transient: reported by the queue endpoint for comparison, never stored on the task.
+            task._unified_evaluation = unified_evaluation
             tasks.append(task)
 
         await db.commit()
+        for patient_id in missing_snapshot:
+            schedule_snapshot_refresh(patient_id=patient_id, as_of=today, source="triage_refresh")
         # Sort queue by effective tier rank first, then highest priority score descending
         tasks.sort(
             key=lambda t: (

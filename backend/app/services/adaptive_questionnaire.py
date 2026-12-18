@@ -22,6 +22,8 @@ from backend.app.models import (
     PatientMedication,
 )
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.patient_bundle import invalidate_patient_records
+from backend.app.services.clinical_state_service import information_gain_priority, schedule_snapshot_refresh
 from backend.app.core.json_types import decode_json_if_serialized
 
 VALID_BLEEDING_STATUSES = frozenset({"none", "spotting", "light", "normal", "heavy"})
@@ -448,9 +450,16 @@ class AdaptiveQuestionnaireScheduler:
 
     @classmethod
     def select_rotating_questions_for_assessment(
-        cls, tracker: PatientRotationTracker
+        cls,
+        tracker: PatientRotationTracker,
+        priority: Optional[Dict[str, float]] = None,
     ) -> List[str]:
-        """Selects exactly 6 rotating questions guaranteeing cycle coverage and fair remainder handling."""
+        """Selects exactly 6 rotating questions guaranteeing cycle coverage and fair remainder handling.
+
+        ``priority`` (code -> higher first) only changes the order among the questions that are
+        already due. Which questions are due, and the guarantee that each comes round once per
+        cycle, are decided exactly as before. Recovered questions keep coming first.
+        """
         all_codes = [q["code"] for q in ROTATING_QUESTION_BANK]
         pool_size = len(all_codes)
         if pool_size < cls.ROTATING_COUNT:
@@ -474,6 +483,8 @@ class AdaptiveQuestionnaireScheduler:
             c for c in all_codes
             if c not in assigned_in_cycle and c not in completed_set and c not in selected
         ]
+        if priority:
+            unassigned_in_cycle.sort(key=lambda c: -float(priority.get(c, 0.0)))
         for code in unassigned_in_cycle:
             if len(selected) < cls.ROTATING_COUNT:
                 selected.append(code)
@@ -641,7 +652,13 @@ class AdaptiveQuestionnaireScheduler:
                 tracker.unanswered_recovery_pool = recovery
 
             core_codes = [q["code"] for q in CORE_QUESTIONS]
-            rot_codes = cls.select_rotating_questions_for_assessment(tracker)
+            # When enabled, the questions that are due are ordered by how much their answers are
+            # expected to teach. The set is unchanged; only the order is.
+            priority = await information_gain_priority(
+                db, patient_id, assessment_date, [q["code"] for q in ROTATING_QUESTION_BANK],
+                {q["code"]: str(q.get("text") or q.get("name") or q["code"]) for q in ROTATING_QUESTION_BANK},
+            )
+            rot_codes = cls.select_rotating_questions_for_assessment(tracker, priority=priority)
             adapt_codes = []
 
             session = QuestionnaireSession(
@@ -1006,6 +1023,7 @@ class AdaptiveQuestionnaireScheduler:
                 bl_rec.pelvic_pain_intensity = pain_val
 
         await db.commit()
+        invalidate_patient_records(str(patient_id))
 
         # 6. Deterministic anomaly screening over the patient's full history (the same engine
         #    as POST /assessments/daily). Only non-duplicate alerts are persisted.
@@ -1166,6 +1184,9 @@ class AdaptiveQuestionnaireScheduler:
             existing_res.scalars().all(),
         )
 
+        # The stored unified clinical state is refreshed once this transaction is committed
+        # (see the two exits below), so the session never waits for the engine.
+
         created_alerts: List[Tuple[Dict[str, Any], AnomalyAlert]] = []
         for alert_data in filtered_alerts:
             alert_obj = AnomalyAlert(**alert_data)
@@ -1173,9 +1194,11 @@ class AdaptiveQuestionnaireScheduler:
             created_alerts.append((alert_data, alert_obj))
 
         if not created_alerts:
+            schedule_snapshot_refresh(patient_id=patient_id, as_of=date.today(), source="adaptive")
             return []
 
         await db.commit()
+        schedule_snapshot_refresh(patient_id=patient_id, as_of=date.today(), source="adaptive")
 
         return [
             {

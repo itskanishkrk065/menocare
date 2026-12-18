@@ -321,8 +321,14 @@ class DifferentialScreeningEngine:
         lab_observations: Optional[List[Dict[str, Any]]] = None,
         surgical_history: Optional[Dict[str, Any]] = None,
         active_medications: Optional[Sequence[Any]] = None,
+        force_tier_b: bool = False,
     ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-        """Evaluates all 15 condition rules and returns `(results, clinical_context)` for full provenance."""
+        """Evaluates all 15 condition rules and returns `(results, clinical_context)` for full provenance.
+
+        ``force_tier_b`` runs the chronic rules even when the 30-day gate is shut. It exists for
+        ablation studies ("what would screening have produced before maturity?"); production
+        callers never set it, and results from a forced run must not be surfaced as alerts.
+        """
         results: List[Dict[str, Any]] = []
         effective_today = today if today is not None else date.today()
         canonical_stage = normalize_straw_stage(straw_stage)
@@ -335,6 +341,9 @@ class DifferentialScreeningEngine:
         suppressed_rules: Dict[str, str] = {}
         suggested_workups: List[Dict[str, Any]] = []
         global_confounder_notes: List[str] = []
+        # Per-condition record of what each rule found (objective vs raw symptom points), so the
+        # unified evidence model can re-express this engine's own output without recomputing it.
+        rule_evaluations: List[Dict[str, Any]] = []
 
         if med_ctx["in_hrt_titration"]:
             global_confounder_notes.append(
@@ -701,12 +710,35 @@ class DifferentialScreeningEngine:
             is_tier_a: bool = False,
             confounders: Optional[List[str]] = None,
             cap_preliminary_below_alert: bool = False,
+            suppress: Optional[str] = None,
         ) -> None:
+            """Records one rule's evidence and, unless ``suppress`` is given, emits it as a result.
+
+            A suppressed rule (ruled out by a fresh lab) is still evaluated and recorded, so its
+            symptom evidence is never lost; it simply does not appear in ``results``.
+            """
             scaled_sym = symptom_pts if is_tier_a else (symptom_pts * symptom_reliability)
             total = objective_pts + scaled_sym
             ev_tier = _evidence_tier(has_objective_anchor=has_objective_anchor, is_tier_a=is_tier_a)
             if cap_preliminary_below_alert and ev_tier == "preliminary":
                 total = min(total, 55.0)
+            rule_evaluations.append({
+                "condition_code": condition_code,
+                "objective_points": round(objective_pts, 3),
+                "symptom_points": round(symptom_pts, 3),
+                "symptom_points_scaled": round(scaled_sym, 3),
+                "symptom_reliability_applied": 1.0 if is_tier_a else symptom_reliability,
+                "is_tier_a": is_tier_a,
+                "evidence_strength": ev_tier,
+                "threshold": threshold,
+                "total": round(total, 1),
+                "emitted": bool(total >= threshold) and not suppress,
+                "suppressed_reason": suppress,
+                "criteria": list(criteria),
+                "confounders": list(confounders or []),
+            })
+            if suppress:
+                return
             if total >= threshold:
                 results.append(
                     cls._format_result(
@@ -767,7 +799,7 @@ class DifferentialScreeningEngine:
             effective_observation_days >= REQUIRED_DIAGNOSTIC_OBSERVATION_DAYS
             and screening_gate in ("open", "degraded")
         )
-        if not tier_b_allowed:
+        if not tier_b_allowed and not force_tier_b:
             results.sort(key=lambda x: x["confidence_score"], reverse=True)
             context = {
                 "engine_version": ENGINE_VERSION,
@@ -785,6 +817,7 @@ class DifferentialScreeningEngine:
                 "suppressed_rules": suppressed_rules,
                 "suggested_workups": suggested_workups,
                 "confounder_notes": global_confounder_notes,
+                "rule_evaluations": rule_evaluations,
             }
             return results, context
 
@@ -852,68 +885,75 @@ class DifferentialScreeningEngine:
         tsh_fresh_normal = is_fresh_normal_lab(active_labs, "tsh", min_val=0.4, max_val=4.5)
         ft4_low = free_t4 is not None and free_t4 < 0.8
 
-        if tsh_fresh_normal and not ft4_low:
-            suppressed_rules["THYROID_HYPO"] = f"Ruled out by fresh normal TSH ({tsh:.2f} uIU/mL)"
-        else:
-            thy_obj = 0.0
-            thy_sym = 0.0
-            thy_criteria: List[str] = []
-            thy_anchor = False
+        thyroid_ruled_out = bool(tsh_fresh_normal and not ft4_low)
 
-            if tsh is not None and tsh > 4.5:
-                w = lab_weight("tsh")
-                thy_obj += 50.0 * w
-                thy_anchor = thy_anchor or (w >= 1.0)
-                thy_criteria.append(f"Elevated TSH of {tsh:.2f} uIU/mL (above normal reference 0.4 - 4.5)")
+        # Evaluated even when ruled out, so the rule record keeps the symptom evidence the
+        # condition would have carried (used by the unified engine and by ablation studies).
+        thy_obj = 0.0
+        thy_sym = 0.0
+        thy_criteria: List[str] = []
+        thy_anchor = False
 
-            if ft4_low and free_t4 is not None:
-                w = lab_weight("free_t4")
-                thy_obj += 25.0 * w
-                thy_anchor = thy_anchor or (w >= 1.0)
-                thy_criteria.append(f"Low Free T4 of {free_t4:.2f} ng/dL (below normal reference 0.8 - 1.8)")
+        if tsh is not None and tsh > 4.5:
+            w = lab_weight("tsh")
+            thy_obj += 50.0 * w
+            thy_anchor = thy_anchor or (w >= 1.0)
+            thy_criteria.append(f"Elevated TSH of {tsh:.2f} uIU/mL (above normal reference 0.4 - 4.5)")
 
-            if fatigue_persistent_7:
-                thy_sym += 25.0
+        if ft4_low and free_t4 is not None:
+            w = lab_weight("free_t4")
+            thy_obj += 25.0 * w
+            thy_anchor = thy_anchor or (w >= 1.0)
+            thy_criteria.append(f"Low Free T4 of {free_t4:.2f} ng/dL (below normal reference 0.8 - 1.8)")
+
+        if fatigue_persistent_7:
+            thy_sym += 25.0
+            thy_criteria.append(
+                f"Persistent severe fatigue on {fatigue_ge_3_days} of {fatigue_assessed_n} recent tracked days"
+            )
+
+        cold_ok, cold_days, _ = is_persistent_rotating("ROT_THY_CHL", 2.0)
+        hypo_keywords = [
+            "cold intolerance",
+            "feeling cold",
+            "constantly chilled",
+            "constipation",
+            "constipated",
+            "sluggish",
+            "puffy face",
+        ]
+        if cold_ok or notes_corroborated_keywords(hypo_keywords, has_anchor=thy_anchor):
+            thy_sym += 25.0
+            if cold_ok:
                 thy_criteria.append(
-                    f"Persistent severe fatigue on {fatigue_ge_3_days} of {fatigue_assessed_n} recent tracked days"
-                )
-
-            cold_ok, cold_days, _ = is_persistent_rotating("ROT_THY_CHL", 2.0)
-            hypo_keywords = [
-                "cold intolerance",
-                "feeling cold",
-                "constantly chilled",
-                "constipation",
-                "constipated",
-                "sluggish",
-                "puffy face",
-            ]
-            if cold_ok or notes_corroborated_keywords(hypo_keywords, has_anchor=thy_anchor):
-                thy_sym += 25.0
-                if cold_ok:
-                    thy_criteria.append(
-                        f"Reported characteristic hypothyroid symptoms (cold sensitivity on {cold_days} recent tracked days)"
-                    )
-                else:
-                    thy_criteria.append("Reported characteristic hypothyroid symptoms (cold intolerance, constipation)")
-
-            # Without a thyroid lab, persistent symptoms suggest TSH/FT4 workup rather than alarming alert
-            if not thy_anchor and thy_obj == 0.0 and thy_sym >= 40.0:
-                suggested_workups.append({
-                    "condition_code": "THYROID_HYPO",
-                    "suggested_lab": "Serum TSH and Free T4",
-                    "reason": "Persistent fatigue with cold sensitivity/hypothyroid cues but no recent thyroid lab on file.",
-                })
-                _emit(
-                    "THYROID_HYPO",
-                    0.0,
-                    min(thy_sym, 50.0),
-                    thy_criteria + ["No recent TSH/Free T4 lab on file — recommend thyroid panel before confirming."],
-                    has_objective_anchor=False,
-                    cap_preliminary_below_alert=True,
+                    f"Reported characteristic hypothyroid symptoms (cold sensitivity on {cold_days} recent tracked days)"
                 )
             else:
-                _emit("THYROID_HYPO", thy_obj, thy_sym, thy_criteria, has_objective_anchor=thy_anchor)
+                thy_criteria.append("Reported characteristic hypothyroid symptoms (cold intolerance, constipation)")
+
+        # Without a thyroid lab, persistent symptoms suggest TSH/FT4 workup rather than alarming alert
+        if thyroid_ruled_out:
+            suppressed_rules["THYROID_HYPO"] = f"Ruled out by fresh normal TSH ({tsh:.2f} uIU/mL)"
+            _emit(
+                "THYROID_HYPO", thy_obj, thy_sym, thy_criteria, has_objective_anchor=thy_anchor,
+                suppress="fresh normal TSH",
+            )
+        elif not thy_anchor and thy_obj == 0.0 and thy_sym >= 40.0:
+            suggested_workups.append({
+                "condition_code": "THYROID_HYPO",
+                "suggested_lab": "Serum TSH and Free T4",
+                "reason": "Persistent fatigue with cold sensitivity/hypothyroid cues but no recent thyroid lab on file.",
+            })
+            _emit(
+                "THYROID_HYPO",
+                0.0,
+                min(thy_sym, 50.0),
+                thy_criteria + ["No recent TSH/Free T4 lab on file — recommend thyroid panel before confirming."],
+                has_objective_anchor=False,
+                cap_preliminary_below_alert=True,
+            )
+        else:
+            _emit("THYROID_HYPO", thy_obj, thy_sym, thy_criteria, has_objective_anchor=thy_anchor)
 
         # -------------------------------------------------------------------
         # Rule 4: Uterine Leiomyomas (Fibroids) - PALM-L (requires uterus)
@@ -986,30 +1026,38 @@ class DifferentialScreeningEngine:
         # -------------------------------------------------------------------
         hb_fresh_normal = is_fresh_normal_lab(active_labs, "hemoglobin", min_val=12.5)
         ferritin_fresh_normal = is_fresh_normal_lab(active_labs, "ferritin", min_val=50.0)
-        if (hb_fresh_normal and ferritin_fresh_normal) or (ferritin_fresh_normal and (hemoglobin is None or hemoglobin >= 12.0)):
+        anemia_ruled_out = bool(
+            (hb_fresh_normal and ferritin_fresh_normal)
+            or (ferritin_fresh_normal and (hemoglobin is None or hemoglobin >= 12.0))
+        )
+
+        # Evaluated even when ruled out, so the rule record keeps the symptom evidence.
+        ane_obj = 0.0
+        ane_sym = 0.0
+        ane_criteria: List[str] = []
+        ane_anchor = False
+
+        if hemoglobin is not None and hemoglobin < 12.0:
+            w = lab_weight("hemoglobin")
+            ane_obj += 45.0 * w
+            ane_anchor = ane_anchor or (w >= 1.0)
+            ane_criteria.append(f"Low Hemoglobin of {hemoglobin} g/dL (normal >= 12.0)")
+
+        if ferritin is not None and ferritin < 30.0:
+            w = lab_weight("ferritin")
+            ane_obj += 35.0 * w
+            ane_anchor = ane_anchor or (w >= 1.0)
+            ane_criteria.append(f"Depleted serum ferritin of {ferritin} ng/mL (depleted iron stores)")
+
+        if fatigue_persistent_7 and has_heavy_bleeding:
+            ane_sym += 20.0
+            ane_criteria.append("Severe persistent fatigue paired with recurrent heavy menstrual bleeding")
+
+        if anemia_ruled_out:
             suppressed_rules["IRON_DEFICIENCY_ANEMIA"] = "Ruled out by fresh normal hemoglobin/ferritin"
+            _emit("IRON_DEFICIENCY_ANEMIA", ane_obj, ane_sym, ane_criteria, has_objective_anchor=ane_anchor,
+                  suppress="fresh normal hemoglobin/ferritin")
         else:
-            ane_obj = 0.0
-            ane_sym = 0.0
-            ane_criteria: List[str] = []
-            ane_anchor = False
-
-            if hemoglobin is not None and hemoglobin < 12.0:
-                w = lab_weight("hemoglobin")
-                ane_obj += 45.0 * w
-                ane_anchor = ane_anchor or (w >= 1.0)
-                ane_criteria.append(f"Low Hemoglobin of {hemoglobin} g/dL (normal >= 12.0)")
-
-            if ferritin is not None and ferritin < 30.0:
-                w = lab_weight("ferritin")
-                ane_obj += 35.0 * w
-                ane_anchor = ane_anchor or (w >= 1.0)
-                ane_criteria.append(f"Depleted serum ferritin of {ferritin} ng/mL (depleted iron stores)")
-
-            if fatigue_persistent_7 and has_heavy_bleeding:
-                ane_sym += 20.0
-                ane_criteria.append("Severe persistent fatigue paired with recurrent heavy menstrual bleeding")
-
             _emit("IRON_DEFICIENCY_ANEMIA", ane_obj, ane_sym, ane_criteria, has_objective_anchor=ane_anchor)
 
         # -------------------------------------------------------------------
@@ -1201,8 +1249,39 @@ class DifferentialScreeningEngine:
             or (fasting_glucose is not None and fasting_glucose >= 100.0)
             or (triglycerides is not None and triglycerides >= 150.0)
         )
-        if a1c_fresh_normal and fbg_fresh_normal and not (triglycerides is not None and triglycerides >= 150.0):
+        def _metabolic_symptom_items(met_anchor: bool) -> Tuple[float, List[str]]:
+            """Symptom evidence for the metabolic rule: fatigue plus appetite or weight cues."""
+            points = 0.0
+            items: List[str] = []
+            if fatigue_persistent_5:
+                points += 15.0
+                items.append(f"Chronic lethargy with severe fatigue on {fatigue_ge_3_days} recent tracked days")
+            app_ok, _, _ = is_persistent_rotating("ROT_MET_APP", 3.0)
+            if app_ok or notes_corroborated_keywords([
+                "weight gain",
+                "gaining weight",
+                "unexplained weight",
+                "sugar cravings",
+                "carb cravings",
+                "craving sugar",
+                "always hungry",
+                "excessive thirst",
+                "frequent urination",
+                "polyuria",
+            ], has_anchor=met_anchor):
+                points += 15.0
+                items.append("Reported visceral weight gain, sugar cravings, or polyuria")
+            return points, items
+
+        metabolic_ruled_out = bool(
+            a1c_fresh_normal and fbg_fresh_normal and not (triglycerides is not None and triglycerides >= 150.0)
+        )
+        if metabolic_ruled_out:
+            # Evaluated even when ruled out, so the rule record keeps the symptom evidence.
+            met_sym, met_sym_criteria = _metabolic_symptom_items(False)
             suppressed_rules["METABOLIC_SYNDROME_T2D"] = "Ruled out by fresh normal HbA1c and fasting glucose"
+            _emit("METABOLIC_SYNDROME_T2D", 0.0, met_sym, met_sym_criteria, has_objective_anchor=False,
+                  suppress="fresh normal HbA1c and fasting glucose")
         elif has_dysglycemia_marker:
             met_obj = 0.0
             met_sym = 0.0
@@ -1225,24 +1304,8 @@ class DifferentialScreeningEngine:
                 met_obj += 15.0 * w
                 met_criteria.append(f"Hypertriglyceridemia of {triglycerides} mg/dL (metabolic syndrome criterion >= 150)")
 
-            if fatigue_persistent_5:
-                met_sym += 15.0
-                met_criteria.append(f"Chronic lethargy with severe fatigue on {fatigue_ge_3_days} recent tracked days")
-            app_ok, _, _ = is_persistent_rotating("ROT_MET_APP", 3.0)
-            if app_ok or notes_corroborated_keywords([
-                "weight gain",
-                "gaining weight",
-                "unexplained weight",
-                "sugar cravings",
-                "carb cravings",
-                "craving sugar",
-                "always hungry",
-                "excessive thirst",
-                "frequent urination",
-                "polyuria",
-            ], has_anchor=met_anchor):
-                met_sym += 15.0
-                met_criteria.append("Reported visceral weight gain, sugar cravings, or polyuria")
+            met_sym, met_sym_criteria = _metabolic_symptom_items(met_anchor)
+            met_criteria.extend(met_sym_criteria)
 
             _emit("METABOLIC_SYNDROME_T2D", met_obj, met_sym, met_criteria, has_objective_anchor=met_anchor)
 
@@ -1470,7 +1533,10 @@ class DifferentialScreeningEngine:
             "suppressed_rules": suppressed_rules,
             "suggested_workups": suggested_workups,
             "confounder_notes": global_confounder_notes,
+            "rule_evaluations": rule_evaluations,
         }
+        if force_tier_b:
+            context["tier_b_forced"] = True
         return results, context
 
     @staticmethod

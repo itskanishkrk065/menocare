@@ -1,6 +1,8 @@
 """Main FastAPI application entry point."""
 
+import asyncio
 import logging
+import os
 import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
@@ -11,13 +13,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 logger = logging.getLogger(__name__)
 from backend.app.core.config import settings
-from backend.app.core.database import engine, Base, ensure_schema_migrations
+from backend.app.core.database import engine, Base, ensure_schema_migrations, keep_pool_warm
 from backend.app.models import QuestionnaireVersion, Question
 from backend.app.clinical.instruments import MRS_QUESTIONS, DAILY_SENTINEL_ITEMS
 from backend.app.services.ai_summarizer import AISummarizationGateway
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 
 # Routers
 from backend.app.api.v1.auth import router as auth_router
@@ -37,6 +40,9 @@ from backend.app.api.v1.doctor_triage import router as doctor_triage_router
 from backend.app.api.v1.journey import router as journey_router
 from backend.app.api.v1.care_companion import router as care_companion_router
 from backend.app.api.v1.page_layouts import router as page_layouts_router
+from backend.app.api.v1.dev_console import dev_console_enabled
+from backend.app.api.v1.features import router as features_router
+from backend.app.api.v1.dev_console import router as dev_console_router
 
 
 @asynccontextmanager
@@ -46,6 +52,11 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await ensure_schema_migrations(conn)
+
+    # 1b. Keep database connections warm on a long-running server (not on serverless).
+    warmer = None
+    if not os.getenv("VERCEL"):
+        warmer = asyncio.create_task(keep_pool_warm())
 
     # 2. Seed initial questionnaire versions safely
     async with AsyncSession(engine) as session:
@@ -209,6 +220,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Compress responses. The analytics payloads are tens of kilobytes of JSON.
+app.add_middleware(GZipMiddleware, minimum_size=900)
+
 # Register API v1 endpoints
 app.include_router(auth_router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
 app.include_router(patients_router, prefix=f"{settings.API_V1_STR}/patients", tags=["Patient Management"])
@@ -224,6 +238,18 @@ app.include_router(adaptive_assessments_router, prefix=f"{settings.API_V1_STR}/a
 app.include_router(symptom_intake_router, prefix=f"{settings.API_V1_STR}/symptoms", tags=["Intelligent Symptom Classification"])
 app.include_router(clinical_anomalies_router, prefix=f"{settings.API_V1_STR}/anomalies", tags=["Clinical Trend Anomaly Detection"])
 app.include_router(doctor_triage_router, prefix=f"{settings.API_V1_STR}/triage", tags=["Doctor Follow-up Prioritisation"])
+
+# Which parts of the unified engine the website may show (public, names features only).
+app.include_router(features_router, prefix=settings.API_V1_STR, tags=["Features"])
+
+# Developer console (synthetic data only): on by default for a local SQLite database, never for
+# another database unless MENOCARE_DEV_CONSOLE=true.
+if dev_console_enabled():
+    app.include_router(dev_console_router, prefix=f"{settings.API_V1_STR}/dev", tags=["Developer console"])
+    logging.getLogger("menocare").warning(
+        "Developer console enabled at %s/dev/console. Set MENOCARE_DEV_CONSOLE=false on any shared server.",
+        settings.API_V1_STR,
+    )
 app.include_router(journey_router, prefix=f"{settings.API_V1_STR}/journey", tags=["Patient Health Journey & Journal"])
 app.include_router(care_companion_router, prefix=f"{settings.API_V1_STR}/care-companion", tags=["Care Companion & Doctor Prep"])
 app.include_router(page_layouts_router, prefix=f"{settings.API_V1_STR}/page-layouts", tags=["Application-Wide Page Personalisation"])

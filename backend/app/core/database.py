@@ -113,6 +113,11 @@ engine = create_async_engine(
     echo=False,
     connect_args=engine_connect_args,
     pool_pre_ping=True,
+    # With a remote database a new connection costs hundreds of milliseconds, so the pool is
+    # larger than the default and connections are recycled before a pooler drops them.
+    pool_size=10,
+    max_overflow=20,
+    pool_recycle=1800,
 )
 
 async_session_maker = async_sessionmaker(
@@ -120,6 +125,48 @@ async_session_maker = async_sessionmaker(
     class_=AsyncSession,
     expire_on_commit=False,
 )
+
+
+async def gather_sessions(*queries):
+    """Runs independent read queries at the same time, each on its own connection.
+
+    With a remote database one round trip costs about 200 ms, so five queries run one after the
+    other take a second. Run together they take one round trip. Each argument is an async
+    function that takes a session and returns a result; results come back in the same order.
+    Write nothing through these sessions: callers keep their own session for writes.
+    """
+    import asyncio
+
+    async def run_one(query):
+        async with async_session_maker() as session:
+            return await query(session)
+
+    if not queries:
+        return []
+    return list(await asyncio.gather(*(run_one(query) for query in queries)))
+
+
+async def keep_pool_warm(interval_seconds: float = 25.0, connections: int = 4) -> None:
+    """Keeps a few connections open to the database so no request pays for a cold one.
+
+    The first query on a cold connection to a remote database can take about two seconds
+    (TLS, pooler, authentication). This runs forever; start it as a background task.
+    """
+    import asyncio
+
+    while True:
+        try:
+            await asyncio.gather(*(
+                (lambda: _touch())() for _ in range(connections)
+            ))
+        except Exception:  # noqa: BLE001 - a failed warm-up is logged and tried again later
+            logging.getLogger("menocare.database").debug("Pool warm-up failed", exc_info=True)
+        await asyncio.sleep(interval_seconds)
+
+
+async def _touch() -> None:
+    async with async_session_maker() as session:
+        await session.execute(text("SELECT 1"))
 
 
 async def ensure_schema_migrations(conn) -> None:
@@ -139,6 +186,8 @@ async def ensure_schema_migrations(conn) -> None:
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN motion_preference VARCHAR(16) DEFAULT 'standard'",
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN dashboard_layout JSON",
         "ALTER TABLE patient_personalisation_profiles ADD COLUMN experience_settings JSON",
+        "ALTER TABLE anomaly_alerts ADD COLUMN resolved_at TIMESTAMP",
+        "ALTER TABLE anomaly_alerts ADD COLUMN resolution_reason TEXT",
     )
     if is_pg:
         statements = tuple(

@@ -17,6 +17,14 @@ from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.canonical_score import evaluate_eligibility_snapshot
 from backend.app.analytics.cycle_predictor import predict_next_period
+from backend.app.analytics.patient_bundle import build_patient_bundle, load_patient_bundle, resolve_as_of
+from backend.app.analytics.unified_engine import EngineOptions, UnifiedClinicalEngine
+from backend.app.services import engine_switches
+from backend.app.analytics.forecasting import forecast_patient
+from backend.app.analytics.stage_estimator import estimate_stage
+from backend.app.services.adaptive_questionnaire import ROTATING_QUESTION_BANK
+from backend.app.services.clinical_state_service import open_alerts_statement, question_plan
+from backend.app.services.feedback_service import load_feedback_summary
 from backend.app.analytics.overview_summary import (
     build_patient_overview_payload,
     normalize_question_code,
@@ -400,6 +408,8 @@ async def get_cycle_prediction(
 @router.get("/differential")
 async def get_differential_screenings(
     patient_id: Optional[str] = Query(default=None),
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -488,7 +498,34 @@ async def get_differential_screenings(
         active_medications=merged_meds,
     )
 
-    return {
+    # Unified state: exactly the data already loaded above, evaluated through one patient-local
+    # clock. Additive only, and absent entirely while the engine is switched off.
+    unified_state = None
+    if engine_switches.engine_on():
+        as_of, as_of_source = resolve_as_of(client_date, tz)
+        options = EngineOptions(**engine_switches.option_values())
+        feedback = await load_feedback_summary(db, patient_ids=[patient.id]) if options.feedback_summary else {}
+        unified_state = UnifiedClinicalEngine.evaluate_patient(
+            build_patient_bundle(
+                patient_id=patient.id,
+                as_of=as_of,
+                patient_age=as_of.year - patient.birth_year,
+                straw_stage=patient.straw_stage,
+                daily_records=daily_records_dict,
+                bleeding_records=bleeding_dicts,
+                verified_labs=verified_labs,
+                lab_observations=lab_observations,
+                active_medications=merged_meds,
+                surgical_history=surg,
+                amenorrhea_days=amenorrhea_days,
+                lifetime_complete_days=eligibility["gate_count_observation_days"],
+                clock_source=as_of_source,
+            ),
+            feedback=feedback,
+            options=options,
+        ).to_dict()
+
+    payload = {
         "patient_id": patient.id,
         "straw_stage": patient.straw_stage,
         "screenings": matches,
@@ -507,3 +544,111 @@ async def get_differential_screenings(
             and clinical_context["screening_gate"] in ("open", "degraded")
         ),
     }
+    if unified_state is not None:
+        payload["unified_state"] = unified_state
+    return payload
+
+
+@router.get("/unified-state")
+async def get_unified_clinical_state(
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Evaluates the patient with every clinical engine through one clock and one output.
+
+    Answers 404 while the engine is switched off.
+
+    Returns the ``UnifiedClinicalState`` (schema 1.0): reliability weight and screening gate,
+    Tier A red flags, the 15-condition evidence table with exact log-odds attribution, the
+    robust shift and cycle pass-throughs, a read-only reconciliation of open alerts, triage
+    evidence and a plain-language patient summary. Probabilities are uncalibrated evidence
+    scores, not diagnoses. ``client_date`` or ``tz`` sets the patient-local ``as_of`` date.
+    """
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+    as_of, as_of_source = resolve_as_of(client_date, tz)
+    bundle = await load_patient_bundle(db, patient, as_of, clock_source=as_of_source)
+
+    open_alerts = (await db.execute(open_alerts_statement(patient.id))).scalars().all()
+
+    options = _require_engine()
+    feedback = await load_feedback_summary(db, patient_ids=[patient.id]) if options.feedback_summary else {}
+    state = UnifiedClinicalEngine.evaluate_patient(bundle, open_alerts=open_alerts, feedback=feedback, options=options)
+    return {
+        "as_of": as_of.isoformat(),
+        "as_of_source": as_of_source,
+        "unified_state": state.to_dict(),
+    }
+
+
+def _as_of_params(tz: Optional[str], client_date: Optional[date]):
+    return resolve_as_of(client_date, tz)
+
+
+def _require_engine(feature: Optional[str] = None) -> EngineOptions:
+    """404 when the engine, or the part being asked for, is switched off (the app behaves as before it existed)."""
+    switches = engine_switches.current()
+    if not switches["engine"] or (feature is not None and not switches[feature]):
+        raise HTTPException(status_code=404, detail="This part of the unified clinical engine is switched off.")
+    return EngineOptions(**engine_switches.option_values())
+
+
+@router.get("/stage")
+async def get_stage_estimate(
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Derives the STRAW+10 stage from the patient's own data and compares it with the reported stage."""
+    _require_engine("stage_estimation")
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+    as_of, as_of_source = _as_of_params(tz, client_date)
+    bundle = await load_patient_bundle(db, patient, as_of, clock_source=as_of_source)
+    return estimate_stage(
+        bleeding_records=bundle.bleeding_records, patient_age=bundle.patient_age,
+        surgical_history=bundle.surgical_history, active_medications=bundle.active_medications,
+        lab_observations=bundle.lab_observations, reported_stage=bundle.straw_stage,
+        amenorrhea_days=bundle.amenorrhea_days, today=as_of,
+    )
+
+
+@router.get("/forecast")
+async def get_symptom_forecast(
+    horizon_days: int = Query(default=7, ge=1, le=14, description="Days ahead to forecast"),
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Next-week outlook per core symptom, with an 80% interval and its own backtest."""
+    _require_engine("forecast")
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+    as_of, _ = _as_of_params(tz, client_date)
+    bundle = await load_patient_bundle(db, patient, as_of, clock_source="forecast")
+    return forecast_patient(bundle.daily_records, as_of, horizon=horizon_days)
+
+
+@router.get("/question-plan")
+async def get_question_plan(
+    tz: Optional[str] = Query(default=None, description="IANA timezone e.g. Asia/Kolkata"),
+    client_date: Optional[date] = Query(default=None, description="Optional local date override YYYY-MM-DD"),
+    patient_id: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Ranks the rotating questions by expected information gain (read-only; ranking only)."""
+    _require_engine()
+    patient = await _resolve_patient_target(patient_id, current_user, db)
+    as_of, _ = _as_of_params(tz, client_date)
+    return await question_plan(
+        db,
+        patient_id=patient.id,
+        as_of=as_of,
+        candidate_codes=[q["code"] for q in ROTATING_QUESTION_BANK],
+        names={q["code"]: str(q.get("text") or q.get("name") or q["code"]) for q in ROTATING_QUESTION_BANK},
+    )

@@ -10,6 +10,8 @@ import { api } from '../../api/client';
 import type { NextActionItem, PatientOverviewResponse } from '../../types/patientOverview';
 import { getPatientFriendlyAlertCopy } from './AnomalyBanner';
 import { filterAndFormatNextActions } from './PatientNextActionsCard';
+import { SymptomOutlookCard } from '../shared/clinical/SymptomOutlookCard';
+import { PatientScreeningNote } from '../shared/clinical/PatientScreeningNote';
 import type { InsightStatus, StoredInsightState } from '../../utils/insightsStore';
 import {
   CollapsibleListItem,
@@ -212,6 +214,10 @@ export const PatientInsightsView: React.FC<PatientInsightsViewProps> = ({
         onAction={startCheckIn}
         actionLabel="Complete Today's Check-in"
       />
+
+      {/* What the engine can honestly say right now, and the week ahead (both hide when empty) */}
+      <PatientScreeningNote />
+      <SymptomOutlookCard />
 
       {/* Compact Status Summary Strip (Header & view toggle live in PatientDashboard) */}
       <div className="flex flex-wrap items-center gap-2.5">

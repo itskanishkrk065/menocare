@@ -15,6 +15,9 @@ from backend.app.models import (
 from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.patient_bundle import build_patient_bundle
+from backend.app.analytics.unified_engine import EngineOptions, UnifiedClinicalEngine
+from backend.app.services import engine_switches
 from backend.app.analytics.canonical_score import (
     compute_canonical_symptom_score,
     evaluate_eligibility_snapshot,
@@ -49,9 +52,14 @@ def _patient_pseudonym(patient: PatientProfile) -> str:
 
 
 async def _compile_deterministic_payload(
-    patient: PatientProfile, days: int, db: AsyncSession
+    patient: PatientProfile, days: int, db: AsyncSession, *, include_unified_state: bool = False
 ) -> dict:
-    """Compiles the ground truth mathematical payload for a patient."""
+    """Compiles the ground truth mathematical payload for a patient.
+
+    ``include_unified_state`` adds the unified clinical state, built from the data this
+    function has already loaded. Callers that store the payload or hand it to the narrative
+    summarizer leave it off, so those stay exactly as before.
+    """
     end_date = date.today()
     start_date = end_date - timedelta(days=days - 1)
 
@@ -258,7 +266,7 @@ async def _compile_deterministic_payload(
         if al.get("trigger_type") == "red_flag"
     ]
 
-    return {
+    payload = {
         "patient_id": patient.id,
         "evaluation_window_days": days,
         "adherence_rate_pct": adherence,
@@ -272,6 +280,26 @@ async def _compile_deterministic_payload(
         "active_red_flags": active_red_flags,
         "verified_lab_markers": lab_markers_summary,
     }
+    if include_unified_state and engine_switches.engine_on():
+        payload["unified_state"] = UnifiedClinicalEngine.evaluate_patient(
+            build_patient_bundle(
+                patient_id=patient.id,
+                as_of=end_date,
+                patient_age=patient_age,
+                straw_stage=patient.straw_stage,
+                daily_records=all_daily_records_dict,
+                bleeding_records=bleeding_dicts,
+                verified_labs=verified_labs_dict,
+                lab_observations=lab_observations,
+                active_medications=merged_meds,
+                surgical_history=surg,
+                amenorrhea_days=amenorrhea_days,
+                lifetime_complete_days=eligibility["gate_count_observation_days"],
+                clock_source="report_window",
+            ),
+            options=EngineOptions(**engine_switches.option_values()),
+        ).to_dict()
+    return payload
 
 
 @router.post("/generate")
@@ -314,7 +342,10 @@ async def generate_clinical_summary(
     else:
         raise HTTPException(status_code=403, detail="Unauthorized.")
 
-    payload = await _compile_deterministic_payload(patient, days, db)
+    payload = await _compile_deterministic_payload(patient, days, db, include_unified_state=True)
+    # The unified state goes back to the caller only; the stored report and the AI narrative
+    # keep exactly the payload they had before.
+    unified_state = payload.pop("unified_state", None)
     pseudonym = _patient_pseudonym(patient)
 
     ai_enabled = _is_ai_summary_configured()
@@ -359,6 +390,7 @@ async def generate_clinical_summary(
         "is_fallback_template": is_fallback,
         "ai_summary": summary_dict,
         "analytical_payload": payload,
+        "unified_state": unified_state,
         "generated_at": report.created_at,
     }
 

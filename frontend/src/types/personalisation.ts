@@ -13,7 +13,15 @@ export type ExplanationStyle = 'concise' | 'detailed';
 export type SupportedLanguage = 'en';
 
 export type AppearanceMode = 'light' | 'dark' | 'system';
-export type AccentPalette = 'sage' | 'blush' | 'lavender' | 'teal' | 'terracotta';
+export type AccentPalette =
+  | 'sage'
+  | 'blush'
+  | 'lavender'
+  | 'teal'
+  | 'terracotta'
+  | 'olive'
+  | 'espresso'
+  | 'indigo';
 export type TextScale = 'standard' | 'large' | 'xlarge';
 export type DisplayDensity = 'comfortable' | 'compact';
 export type MotionPreference = 'standard' | 'reduced';

@@ -16,6 +16,8 @@ from backend.app.clinical.instruments import (
     DAILY_SENTINEL_ITEMS, MRS_QUESTIONS, calculate_mrs_score, determine_straw_stage
 )
 from backend.app.analytics.anomaly import AnomalyAlertEngine
+from backend.app.analytics.patient_bundle import invalidate_patient_records
+from backend.app.services.clinical_state_service import schedule_snapshot_refresh
 from backend.app.api.deps import get_current_user, get_current_patient
 
 router = APIRouter()
@@ -243,6 +245,13 @@ async def submit_daily_check_in(
 
     if created_alerts:
         await db.commit()
+
+    # The stored unified clinical state is refreshed after this response has gone out, so the
+    # check-in itself never waits for the engine.
+    invalidate_patient_records(str(patient.id))
+    schedule_snapshot_refresh(
+        patient_id=patient.id, as_of=datetime.now(timezone.utc).date(), source="checkin"
+    )
 
     return {
         "success": True,

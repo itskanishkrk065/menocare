@@ -262,440 +262,767 @@
     --sage-text: #CBE9E2;
   }
 
-  /* 2. Velvet Rosewood */
+  /* 2. Oxblood & Aged Gold */
   html[data-accent="blush"] {
-    --page-bg: #FFF8F6;
-    --background: #FFF8F6;
-    --card-bg: #FFFFFF;
-    --card: #FFFFFF;
-    --surface-secondary: #F8EDEC;
+    --page-bg: #F6F1EC;
+    --background: #F6F1EC;
+    --card-bg: #FDFBF9;
+    --card: #FDFBF9;
+    --surface-secondary: #EFE7E2;
     --surface-elevated: #FFFFFF;
-    --surface-hover: #F3E3E2;
-    --surface-selected: #F8E4E7;
-    --popover: #FFFFFF;
-    --input: #FFFDFC;
-    --muted: #F5EAE9;
+    --surface-hover: #E7DDD7;
+    --surface-selected: #F3E5E7;
+    --popover: #FDFBF9;
+    --input: #FDFBF9;
+    --muted: #EFE7E2;
 
-    --text-primary: #2D1E22;
-    --foreground: #2D1E22;
-    --card-foreground: #2D1E22;
-    --popover-foreground: #2D1E22;
-    --text-secondary: #5D474E;
-    --muted-foreground: #5D474E;
-    --text-muted: #786068;
-    --text-disabled: #A8949B;
-    --text-on-accent: #FFFFFF;
+    --text-primary: #24161A;
+    --foreground: #24161A;
+    --card-foreground: #24161A;
+    --popover-foreground: #24161A;
+    --text-secondary: #5D494E;
+    --muted-foreground: #5D494E;
+    --text-muted: #7C666C;
+    --text-disabled: #AA989D;
+    --text-on-accent: #FDFBF9;
 
-    --primary: #7C2D3E;
-    --primary-hover: #672332;
-    --primary-pressed: #521B27;
-    --accent-secondary: #B45368;
-    --accent-tertiary: #E8929E;
-    --accent-soft: #F8E4E7;
-    --accent-border: #E2BEC4;
-    --ring: #7C2D3E;
+    --primary: #6E2233;
+    --primary-hover: #5B1B2A;
+    --primary-pressed: #481420;
+    --accent-secondary: #B88A44;
+    --accent-tertiary: #D48C94;
+    --accent-soft: #F3E5E7;
+    --accent-border: #DFC2C7;
+    --ring: #6E2233;
 
-    --card-border: #EBDCDA;
-    --border: #EBDCDA;
-    --border-subtle: #F3E8E6;
-    --border-strong: #CEB5B2;
+    --card-border: #E7DDD8;
+    --border: #E7DDD8;
+    --border-subtle: #F0E8E4;
+    --border-strong: #CBBDB6;
 
-    --sage-fill: #F8E4E7;
-    --sage-text: #672332;
-    --greeting-bg: linear-gradient(135deg, rgba(232, 146, 158, 0.22) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(248, 228, 231, 0.55) 100%);
-    --status-improving-bg: linear-gradient(135deg, #F8E4E7 0%, #FFF8F6 100%);
+    --sage-fill: #F3E5E7;
+    --sage-text: #5B1B2A;
+    --greeting-bg: linear-gradient(135deg, rgba(184, 138, 68, 0.14) 0%, rgba(253, 251, 249, 0.96) 55%, rgba(243, 229, 231, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #F3E5E7 0%, #F6F1EC 100%);
 
-    --chart-1: #7C2D3E;
-    --chart-2: #B45368;
-    --chart-3: #4F7768;
-    --chart-4: #B8874A;
-    --chart-5: #6D6892;
-    --chart-6: #8F6C68;
-    --chart-grid: #EBDCDA;
-    --chart-axis: #5D474E;
-    --chart-tooltip-bg: #2D1E22;
-    --chart-tooltip-text: #FFF8F6;
+    --chart-1: #6E2233;
+    --chart-2: #B88A44;
+    --chart-3: #3D6B5E;
+    --chart-4: #A85C4A;
+    --chart-5: #5E5378;
+    --chart-6: #87645A;
+    --chart-grid: #E7DDD8;
+    --chart-axis: #5D494E;
+    --chart-tooltip-bg: #24161A;
+    --chart-tooltip-text: #F6F1EC;
   }
 
   html[data-theme="dark"][data-accent="blush"] {
     --page-bg: #160F12;
     --background: #160F12;
-    --card-bg: #22171B;
-    --card: #22171B;
-    --surface-secondary: #2D1F24;
-    --surface-elevated: #332329;
-    --surface-hover: #38272E;
-    --surface-selected: #44232E;
+    --card-bg: #21161A;
+    --card: #21161A;
+    --surface-secondary: #2B1E23;
+    --surface-elevated: #322329;
+    --surface-hover: #3A2930;
+    --surface-selected: #381F27;
     --popover: #261A1F;
-    --input: #2D1F24;
-    --muted: #2D1F24;
+    --input: #2B1E23;
+    --muted: #2B1E23;
 
-    --text-primary: #F8EEF0;
-    --foreground: #F8EEF0;
-    --card-foreground: #F8EEF0;
-    --popover-foreground: #F8EEF0;
-    --text-secondary: #CFB9BF;
-    --muted-foreground: #CFB9BF;
-    --text-muted: #A68E95;
-    --text-disabled: #756066;
-    --text-on-accent: #210F14;
+    --text-primary: #F4ECEE;
+    --foreground: #F4ECEE;
+    --card-foreground: #F4ECEE;
+    --popover-foreground: #F4ECEE;
+    --text-secondary: #C8B8BD;
+    --muted-foreground: #C8B8BD;
+    --text-muted: #99888D;
+    --text-disabled: #6B5B60;
+    --text-on-accent: #1D0F12;
 
-    --primary: #E8929E;
-    --primary-hover: #F2ABB5;
-    --primary-pressed: #D67C89;
-    --accent-secondary: #F2B2BC;
-    --accent-tertiary: #8A4556;
-    --accent-soft: #3D1F29;
-    --accent-border: #6E3949;
-    --ring: #E8929E;
+    --primary: #D48C94;
+    --primary-hover: #DF9FA7;
+    --primary-pressed: #C27881;
+    --accent-secondary: #D4AF6A;
+    --accent-tertiary: #7D3B49;
+    --accent-soft: #381F27;
+    --accent-border: #5E3542;
+    --ring: #D48C94;
 
-    --card-border: #3F2C33;
-    --border: #3F2C33;
-    --border-subtle: #312127;
-    --border-strong: #5E434D;
+    --card-border: #36272D;
+    --border: #36272D;
+    --border-subtle: #2A1E23;
+    --border-strong: #543E46;
 
-    --sage-fill: #3D1F29;
-    --sage-text: #F5CFD5;
-    --greeting-bg: linear-gradient(135deg, rgba(124, 45, 62, 0.36) 0%, rgba(34, 23, 27, 0.98) 55%, rgba(61, 31, 41, 0.6) 100%);
-    --status-improving-bg: linear-gradient(135deg, #3D1F29 0%, #22171B 100%);
+    --sage-fill: #381F27;
+    --sage-text: #EBCACE;
+    --greeting-bg: linear-gradient(135deg, rgba(110, 34, 51, 0.24) 0%, rgba(33, 22, 26, 0.98) 55%, rgba(56, 31, 39, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #381F27 0%, #21161A 100%);
 
-    --chart-1: #E8929E;
-    --chart-2: #F2B2BC;
-    --chart-3: #85B097;
-    --chart-4: #E0B473;
-    --chart-5: #A6A0CC;
-    --chart-6: #C9A29C;
-    --chart-grid: #3F2C33;
-    --chart-axis: #CFB9BF;
+    --chart-1: #D48C94;
+    --chart-2: #D4AF6A;
+    --chart-3: #75B09E;
+    --chart-4: #D99482;
+    --chart-5: #A69AC4;
+    --chart-6: #BD968B;
+    --chart-grid: #36272D;
+    --chart-axis: #C8B8BD;
     --chart-tooltip-bg: #110B0D;
-    --chart-tooltip-text: #F8EEF0;
+    --chart-tooltip-text: #F4ECEE;
   }
 
-  /* 3. Mineral Slate & Ocean Teal */
+  /* 3. Prussian Ink & Burnished Gold */
   html[data-accent="teal"] {
-    --page-bg: #F8FAFC;
-    --background: #F8FAFC;
-    --card-bg: #FFFFFF;
-    --card: #FFFFFF;
-    --surface-secondary: #EEF4F6;
+    --page-bg: #F2F4F7;
+    --background: #F2F4F7;
+    --card-bg: #FCFDFE;
+    --card: #FCFDFE;
+    --surface-secondary: #E7ECF2;
     --surface-elevated: #FFFFFF;
-    --surface-hover: #E5EFF2;
-    --surface-selected: #E0F2F1;
-    --popover: #FFFFFF;
-    --input: #FFFFFF;
-    --muted: #EFF4F7;
+    --surface-hover: #DDE4EC;
+    --surface-selected: #E0EAF2;
+    --popover: #FCFDFE;
+    --input: #FCFDFE;
+    --muted: #E7ECF2;
 
-    --text-primary: #0F172A;
-    --foreground: #0F172A;
-    --card-foreground: #0F172A;
-    --popover-foreground: #0F172A;
-    --text-secondary: #475569;
-    --muted-foreground: #475569;
-    --text-muted: #64748B;
-    --text-disabled: #94A3B8;
-    --text-on-accent: #FFFFFF;
+    --text-primary: #12202E;
+    --foreground: #12202E;
+    --card-foreground: #12202E;
+    --popover-foreground: #12202E;
+    --text-secondary: #435567;
+    --muted-foreground: #435567;
+    --text-muted: #647687;
+    --text-disabled: #95A4B2;
+    --text-on-accent: #FCFDFE;
 
-    --primary: #0F766E;
-    --primary-hover: #115E59;
-    --primary-pressed: #134E4A;
-    --accent-secondary: #14B8A6;
-    --accent-tertiary: #38BDF8;
-    --accent-soft: #E0F2F1;
-    --accent-border: #99F6E4;
-    --ring: #0F766E;
+    --primary: #173F5F;
+    --primary-hover: #11314B;
+    --primary-pressed: #0C2438;
+    --accent-secondary: #C28B37;
+    --accent-tertiary: #6BA6CE;
+    --accent-soft: #E0EAF2;
+    --accent-border: #B8CEE0;
+    --ring: #173F5F;
 
-    --card-border: #E2E8F0;
-    --border: #E2E8F0;
-    --border-subtle: #EDF2F7;
-    --border-strong: #CBD5E1;
+    --card-border: #DCE3EA;
+    --border: #DCE3EA;
+    --border-subtle: #E8EDF2;
+    --border-strong: #BCC8D4;
 
-    --sage-fill: #E0F2F1;
-    --sage-text: #115E59;
-    --greeting-bg: linear-gradient(135deg, rgba(20, 184, 166, 0.16) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(224, 242, 241, 0.55) 100%);
-    --status-improving-bg: linear-gradient(135deg, #E0F2F1 0%, #F8FAFC 100%);
+    --sage-fill: #E0EAF2;
+    --sage-text: #11314B;
+    --greeting-bg: linear-gradient(135deg, rgba(194, 139, 55, 0.14) 0%, rgba(252, 253, 254, 0.96) 55%, rgba(224, 234, 242, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #E0EAF2 0%, #F2F4F7 100%);
 
-    --chart-1: #0F766E;
-    --chart-2: #0284C7;
-    --chart-3: #10B981;
-    --chart-4: #D97706;
-    --chart-5: #6366F1;
-    --chart-6: #E11D48;
-    --chart-grid: #E2E8F0;
-    --chart-axis: #475569;
-    --chart-tooltip-bg: #0F172A;
-    --chart-tooltip-text: #F8FAFC;
+    --chart-1: #173F5F;
+    --chart-2: #C28B37;
+    --chart-3: #2E706E;
+    --chart-4: #A65D4D;
+    --chart-5: #5B6488;
+    --chart-6: #7B6D5A;
+    --chart-grid: #DCE3EA;
+    --chart-axis: #435567;
+    --chart-tooltip-bg: #12202E;
+    --chart-tooltip-text: #F2F4F7;
   }
 
   html[data-theme="dark"][data-accent="teal"] {
-    --page-bg: #0B0F19;
-    --background: #0B0F19;
-    --card-bg: #131C2E;
-    --card: #131C2E;
-    --surface-secondary: #1A253B;
-    --surface-elevated: #1E2B44;
-    --surface-hover: #23324F;
-    --surface-selected: #13383B;
-    --popover: #162033;
-    --input: #1A253B;
-    --muted: #1A253B;
+    --page-bg: #0B1520;
+    --background: #0B1520;
+    --card-bg: #122030;
+    --card: #122030;
+    --surface-secondary: #192B40;
+    --surface-elevated: #1E334B;
+    --surface-hover: #243C57;
+    --surface-selected: #173149;
+    --popover: #162638;
+    --input: #192B40;
+    --muted: #192B40;
 
-    --text-primary: #F8FAFC;
-    --foreground: #F8FAFC;
-    --card-foreground: #F8FAFC;
-    --popover-foreground: #F8FAFC;
-    --text-secondary: #CBD5E1;
-    --muted-foreground: #CBD5E1;
-    --text-muted: #94A3B8;
-    --text-disabled: #64748B;
-    --text-on-accent: #071918;
+    --text-primary: #ECF1F6;
+    --foreground: #ECF1F6;
+    --card-foreground: #ECF1F6;
+    --popover-foreground: #ECF1F6;
+    --text-secondary: #B4C3D2;
+    --muted-foreground: #B4C3D2;
+    --text-muted: #8295A8;
+    --text-disabled: #546678;
+    --text-on-accent: #091520;
 
-    --primary: #2DD4BF;
-    --primary-hover: #5EEAD4;
-    --primary-pressed: #14B8A6;
-    --accent-secondary: #38BDF8;
-    --accent-tertiary: #115E59;
-    --accent-soft: #13383B;
-    --accent-border: #1D5A5D;
-    --ring: #2DD4BF;
+    --primary: #6BA6CE;
+    --primary-hover: #82B7DA;
+    --primary-pressed: #5693BD;
+    --accent-secondary: #DFB45F;
+    --accent-tertiary: #2C5C82;
+    --accent-soft: #173149;
+    --accent-border: #2B5275;
+    --ring: #6BA6CE;
 
-    --card-border: #1E293B;
-    --border: #1E293B;
-    --border-subtle: #182234;
-    --border-strong: #334155;
+    --card-border: #21344A;
+    --border: #21344A;
+    --border-subtle: #182738;
+    --border-strong: #37516E;
 
-    --sage-fill: #13383B;
-    --sage-text: #99F6E4;
-    --greeting-bg: linear-gradient(135deg, rgba(15, 118, 110, 0.34) 0%, rgba(19, 28, 46, 0.98) 55%, rgba(19, 56, 59, 0.6) 100%);
-    --status-improving-bg: linear-gradient(135deg, #13383B 0%, #131C2E 100%);
+    --sage-fill: #173149;
+    --sage-text: #C2DDF0;
+    --greeting-bg: linear-gradient(135deg, rgba(23, 63, 95, 0.28) 0%, rgba(18, 32, 48, 0.98) 55%, rgba(23, 49, 73, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #173149 0%, #122030 100%);
 
-    --chart-1: #2DD4BF;
-    --chart-2: #38BDF8;
-    --chart-3: #34D399;
-    --chart-4: #FBBF24;
-    --chart-5: #818CF8;
-    --chart-6: #FB7185;
-    --chart-grid: #1E293B;
-    --chart-axis: #CBD5E1;
-    --chart-tooltip-bg: #070A12;
-    --chart-tooltip-text: #F8FAFC;
+    --chart-1: #6BA6CE;
+    --chart-2: #DFB45F;
+    --chart-3: #6EB5B2;
+    --chart-4: #D48D7E;
+    --chart-5: #9AA3C7;
+    --chart-6: #B5A690;
+    --chart-grid: #21344A;
+    --chart-axis: #B4C3D2;
+    --chart-tooltip-bg: #080F18;
+    --chart-tooltip-text: #ECF1F6;
   }
 
-  /* 4. Warm Fig & Midnight Plum */
+  /* 4. Velvet Plum & Copper */
   html[data-accent="lavender"] {
-    --page-bg: #FAF7F5;
-    --background: #FAF7F5;
-    --card-bg: #FFFFFF;
-    --card: #FFFFFF;
-    --surface-secondary: #F3EEF5;
+    --page-bg: #F5F1F3;
+    --background: #F5F1F3;
+    --card-bg: #FCF9FA;
+    --card: #FCF9FA;
+    --surface-secondary: #EDE5EA;
     --surface-elevated: #FFFFFF;
-    --surface-hover: #ECE4F0;
-    --surface-selected: #F1E8F7;
-    --popover: #FFFFFF;
-    --input: #FDFBFE;
-    --muted: #F3EEF5;
+    --surface-hover: #E4DAE0;
+    --surface-selected: #EFE3EC;
+    --popover: #FCF9FA;
+    --input: #FCF9FA;
+    --muted: #EDE5EA;
 
-    --text-primary: #292524;
-    --foreground: #292524;
-    --card-foreground: #292524;
-    --popover-foreground: #292524;
-    --text-secondary: #57534E;
-    --muted-foreground: #57534E;
-    --text-muted: #78716C;
-    --text-disabled: #A8A29E;
-    --text-on-accent: #FFFFFF;
+    --text-primary: #231922;
+    --foreground: #231922;
+    --card-foreground: #231922;
+    --popover-foreground: #231922;
+    --text-secondary: #594A57;
+    --muted-foreground: #594A57;
+    --text-muted: #786876;
+    --text-disabled: #A899A6;
+    --text-on-accent: #FCF9FA;
 
-    --primary: #581C87;
-    --primary-hover: #4C1D95;
-    --primary-pressed: #3B0764;
-    --accent-secondary: #B45309;
-    --accent-tertiary: #C084FC;
-    --accent-soft: #F3E8FF;
-    --accent-border: #D8B4FE;
-    --ring: #581C87;
+    --primary: #593053;
+    --primary-hover: #482643;
+    --primary-pressed: #381C34;
+    --accent-secondary: #BA6E4E;
+    --accent-tertiary: #C294BD;
+    --accent-soft: #EFE3EC;
+    --accent-border: #D6BED0;
+    --ring: #593053;
 
-    --card-border: #E7E5E4;
-    --border: #E7E5E4;
-    --border-subtle: #F0ECEA;
-    --border-strong: #D6D3D1;
+    --card-border: #E4DCE0;
+    --border: #E4DCE0;
+    --border-subtle: #EEE7EB;
+    --border-strong: #C9BDC4;
 
-    --sage-fill: #F3E8FF;
-    --sage-text: #581C87;
-    --greeting-bg: linear-gradient(135deg, rgba(192, 132, 252, 0.18) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(243, 232, 255, 0.55) 100%);
-    --status-improving-bg: linear-gradient(135deg, #F3E8FF 0%, #FAF7F5 100%);
+    --sage-fill: #EFE3EC;
+    --sage-text: #482643;
+    --greeting-bg: linear-gradient(135deg, rgba(186, 110, 78, 0.14) 0%, rgba(252, 249, 250, 0.96) 55%, rgba(239, 227, 236, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #EFE3EC 0%, #F5F1F3 100%);
 
-    --chart-1: #581C87;
-    --chart-2: #9333EA;
-    --chart-3: #0F766E;
-    --chart-4: #B45309;
-    --chart-5: #BE185D;
-    --chart-6: #4F46E5;
-    --chart-grid: #E7E5E4;
-    --chart-axis: #57534E;
-    --chart-tooltip-bg: #292524;
-    --chart-tooltip-text: #FAF7F5;
+    --chart-1: #593053;
+    --chart-2: #BA6E4E;
+    --chart-3: #3D6E6B;
+    --chart-4: #B08A45;
+    --chart-5: #874D66;
+    --chart-6: #626F8C;
+    --chart-grid: #E4DCE0;
+    --chart-axis: #594A57;
+    --chart-tooltip-bg: #231922;
+    --chart-tooltip-text: #F5F1F3;
   }
 
   html[data-theme="dark"][data-accent="lavender"] {
-    --page-bg: #1C1917;
-    --background: #1C1917;
-    --card-bg: #292524;
-    --card: #292524;
-    --surface-secondary: #342F2D;
-    --surface-elevated: #3A3432;
-    --surface-hover: #403937;
-    --surface-selected: #382747;
-    --popover: #2E2928;
-    --input: #342F2D;
-    --muted: #342F2D;
+    --page-bg: #141016;
+    --background: #141016;
+    --card-bg: #1F1822;
+    --card: #1F1822;
+    --surface-secondary: #2A212E;
+    --surface-elevated: #312736;
+    --surface-hover: #392E3F;
+    --surface-selected: #342339;
+    --popover: #241C28;
+    --input: #2A212E;
+    --muted: #2A212E;
 
-    --text-primary: #FAFAF9;
-    --foreground: #FAFAF9;
-    --card-foreground: #FAFAF9;
-    --popover-foreground: #FAFAF9;
-    --text-secondary: #D6D3D1;
-    --muted-foreground: #D6D3D1;
-    --text-muted: #A8A29E;
-    --text-disabled: #78716C;
-    --text-on-accent: #1B0F26;
+    --text-primary: #F2ECF3;
+    --foreground: #F2ECF3;
+    --card-foreground: #F2ECF3;
+    --popover-foreground: #F2ECF3;
+    --text-secondary: #C5B9C7;
+    --muted-foreground: #C5B9C7;
+    --text-muted: #968999;
+    --text-disabled: #685C6B;
+    --text-on-accent: #181018;
 
-    --primary: #C084FC;
-    --primary-hover: #D8B4FE;
-    --primary-pressed: #A855F7;
-    --accent-secondary: #D97706;
-    --accent-tertiary: #6B21A8;
-    --accent-soft: #382747;
-    --accent-border: #6B21A8;
-    --ring: #C084FC;
+    --primary: #C294BD;
+    --primary-hover: #D0A7CB;
+    --primary-pressed: #AF7FA9;
+    --accent-secondary: #D99374;
+    --accent-tertiary: #734A6E;
+    --accent-soft: #342339;
+    --accent-border: #593D61;
+    --ring: #C294BD;
 
-    --card-border: #44403C;
-    --border: #44403C;
-    --border-subtle: #34302D;
-    --border-strong: #57534E;
+    --card-border: #332938;
+    --border: #332938;
+    --border-subtle: #28202C;
+    --border-strong: #4F4057;
 
-    --sage-fill: #382747;
-    --sage-text: #E9D5FF;
-    --greeting-bg: linear-gradient(135deg, rgba(88, 28, 135, 0.36) 0%, rgba(41, 37, 36, 0.98) 55%, rgba(56, 39, 71, 0.6) 100%);
-    --status-improving-bg: linear-gradient(135deg, #382747 0%, #292524 100%);
+    --sage-fill: #342339;
+    --sage-text: #E5CEE3;
+    --greeting-bg: linear-gradient(135deg, rgba(89, 48, 83, 0.24) 0%, rgba(31, 24, 34, 0.98) 55%, rgba(52, 35, 57, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #342339 0%, #1F1822 100%);
 
-    --chart-1: #C084FC;
-    --chart-2: #D8B4FE;
-    --chart-3: #2DD4BF;
-    --chart-4: #F59E0B;
-    --chart-5: #F472B6;
-    --chart-6: #818CF8;
-    --chart-grid: #44403C;
-    --chart-axis: #D6D3D1;
-    --chart-tooltip-bg: #141210;
-    --chart-tooltip-text: #FAFAF9;
+    --chart-1: #C294BD;
+    --chart-2: #D99374;
+    --chart-3: #76ADA9;
+    --chart-4: #D1AD6B;
+    --chart-5: #BD829B;
+    --chart-6: #98A6C4;
+    --chart-grid: #332938;
+    --chart-axis: #C5B9C7;
+    --chart-tooltip-bg: #0E0B10;
+    --chart-tooltip-text: #F2ECF3;
   }
 
-  /* 5. Cashmere & Warm Bronze */
+  /* 5. Kiln Sienna & Verdigris */
   html[data-accent="terracotta"] {
-    --page-bg: #F9F8F6;
-    --background: #F9F8F6;
-    --card-bg: #FFFFFF;
-    --card: #FFFFFF;
-    --surface-secondary: #F2EFEA;
+    --page-bg: #F7F2EB;
+    --background: #F7F2EB;
+    --card-bg: #FDFBF7;
+    --card: #FDFBF7;
+    --surface-secondary: #EFE7DD;
     --surface-elevated: #FFFFFF;
-    --surface-hover: #EAE5DE;
-    --surface-selected: #F3ECE4;
-    --popover: #FFFFFF;
-    --input: #FDFCFA;
-    --muted: #F2EFEA;
+    --surface-hover: #E7DDD1;
+    --surface-selected: #F4E3DC;
+    --popover: #FDFBF7;
+    --input: #FDFBF7;
+    --muted: #EFE7DD;
 
-    --text-primary: #1C1B1A;
-    --foreground: #1C1B1A;
-    --card-foreground: #1C1B1A;
-    --popover-foreground: #1C1B1A;
-    --text-secondary: #57534E;
-    --muted-foreground: #57534E;
-    --text-muted: #6B6762;
-    --text-disabled: #A8A29E;
-    --text-on-accent: #FFFFFF;
+    --text-primary: #261B14;
+    --foreground: #261B14;
+    --card-foreground: #261B14;
+    --popover-foreground: #261B14;
+    --text-secondary: #5E4E43;
+    --muted-foreground: #5E4E43;
+    --text-muted: #7D6D62;
+    --text-disabled: #AC9E93;
+    --text-on-accent: #FDFBF7;
 
-    --primary: #8C6D53;
-    --primary-hover: #70553F;
-    --primary-pressed: #594230;
-    --accent-secondary: #B08968;
-    --accent-tertiary: #D4A373;
-    --accent-soft: #F3ECE4;
-    --accent-border: #DFD0BE;
-    --ring: #8C6D53;
+    --primary: #9E4427;
+    --primary-hover: #85381F;
+    --primary-pressed: #6C2C17;
+    --accent-secondary: #2E6F65;
+    --accent-tertiary: #DE8364;
+    --accent-soft: #F4E3DC;
+    --accent-border: #E3C1B4;
+    --ring: #9E4427;
 
-    --card-border: #E6E2DC;
-    --border: #E6E2DC;
-    --border-subtle: #EFECE7;
-    --border-strong: #CCC5BC;
+    --card-border: #E6DDD3;
+    --border: #E6DDD3;
+    --border-subtle: #EFE8DF;
+    --border-strong: #CCC0B2;
 
-    --sage-fill: #F3ECE4;
-    --sage-text: #70553F;
-    --greeting-bg: linear-gradient(135deg, rgba(212, 163, 115, 0.2) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(243, 236, 228, 0.55) 100%);
-    --status-improving-bg: linear-gradient(135deg, #F3ECE4 0%, #F9F8F6 100%);
+    --sage-fill: #F4E3DC;
+    --sage-text: #85381F;
+    --greeting-bg: linear-gradient(135deg, rgba(46, 111, 101, 0.12) 0%, rgba(253, 251, 247, 0.96) 55%, rgba(244, 227, 220, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #F4E3DC 0%, #F7F2EB 100%);
 
-    --chart-1: #8C6D53;
-    --chart-2: #B08968;
-    --chart-3: #4F6D5A;
-    --chart-4: #C28A4B;
-    --chart-5: #5C6F7E;
-    --chart-6: #8B6877;
-    --chart-grid: #E6E2DC;
-    --chart-axis: #57534E;
-    --chart-tooltip-bg: #1C1B1A;
-    --chart-tooltip-text: #F9F8F6;
+    --chart-1: #9E4427;
+    --chart-2: #2E6F65;
+    --chart-3: #B88438;
+    --chart-4: #5E6B85;
+    --chart-5: #85525F;
+    --chart-6: #62734D;
+    --chart-grid: #E6DDD3;
+    --chart-axis: #5E4E43;
+    --chart-tooltip-bg: #261B14;
+    --chart-tooltip-text: #F7F2EB;
   }
 
   html[data-theme="dark"][data-accent="terracotta"] {
-    --page-bg: #121110;
-    --background: #121110;
-    --card-bg: #1C1A18;
-    --card: #1C1A18;
-    --surface-secondary: #262320;
-    --surface-elevated: #2B2825;
-    --surface-hover: #302D29;
-    --surface-selected: #382E24;
-    --popover: #221F1D;
-    --input: #262320;
-    --muted: #262320;
+    --page-bg: #16110E;
+    --background: #16110E;
+    --card-bg: #211A15;
+    --card: #211A15;
+    --surface-secondary: #2C231C;
+    --surface-elevated: #332820;
+    --surface-hover: #3B2F26;
+    --surface-selected: #38231A;
+    --popover: #261E18;
+    --input: #2C231C;
+    --muted: #2C231C;
 
-    --text-primary: #F3F1EE;
-    --foreground: #F3F1EE;
-    --card-foreground: #F3F1EE;
-    --popover-foreground: #F3F1EE;
-    --text-secondary: #C5BFB8;
-    --muted-foreground: #C5BFB8;
-    --text-muted: #A39E98;
-    --text-disabled: #706B65;
-    --text-on-accent: #18130E;
+    --text-primary: #F4EDE6;
+    --foreground: #F4EDE6;
+    --card-foreground: #F4EDE6;
+    --popover-foreground: #F4EDE6;
+    --text-secondary: #C8BCB2;
+    --muted-foreground: #C8BCB2;
+    --text-muted: #9A8D82;
+    --text-disabled: #6B6057;
+    --text-on-accent: #1C110B;
 
-    --primary: #D4A373;
-    --primary-hover: #E5B88C;
-    --primary-pressed: #C08E5D;
-    --accent-secondary: #E5B88C;
-    --accent-tertiary: #8C6D53;
-    --accent-soft: #382E24;
-    --accent-border: #63503C;
-    --ring: #D4A373;
+    --primary: #DE8364;
+    --primary-hover: #E8987D;
+    --primary-pressed: #CC6E4F;
+    --accent-secondary: #63B0A3;
+    --accent-tertiary: #7D442F;
+    --accent-soft: #38231A;
+    --accent-border: #613C2D;
+    --ring: #DE8364;
 
-    --card-border: #332F2B;
-    --border: #332F2B;
-    --border-subtle: #282521;
-    --border-strong: #4F4841;
+    --card-border: #362B23;
+    --border: #362B23;
+    --border-subtle: #2B221C;
+    --border-strong: #524236;
 
-    --sage-fill: #382E24;
-    --sage-text: #F0DEC8;
-    --greeting-bg: linear-gradient(135deg, rgba(140, 109, 83, 0.34) 0%, rgba(28, 26, 24, 0.98) 55%, rgba(56, 46, 36, 0.6) 100%);
-    --status-improving-bg: linear-gradient(135deg, #382E24 0%, #1C1A18 100%);
+    --sage-fill: #38231A;
+    --sage-text: #F0C9BA;
+    --greeting-bg: linear-gradient(135deg, rgba(158, 68, 39, 0.24) 0%, rgba(33, 26, 21, 0.98) 55%, rgba(56, 35, 26, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #38231A 0%, #211A15 100%);
 
-    --chart-1: #D4A373;
-    --chart-2: #E5B88C;
-    --chart-3: #8AB098;
-    --chart-4: #E2B86A;
-    --chart-5: #93AAB8;
-    --chart-6: #BA96A6;
-    --chart-grid: #332F2B;
-    --chart-axis: #C5BFB8;
-    --chart-tooltip-bg: #0B0A09;
-    --chart-tooltip-text: #F3F1EE;
+    --chart-1: #DE8364;
+    --chart-2: #63B0A3;
+    --chart-3: #D6A65C;
+    --chart-4: #93A1BD;
+    --chart-5: #B88390;
+    --chart-6: #96A87D;
+    --chart-grid: #362B23;
+    --chart-axis: #C8BCB2;
+    --chart-tooltip-bg: #100C09;
+    --chart-tooltip-text: #F4EDE6;
+  }
+
+  /* 6. Heritage Olive & Saffron Ochre */
+  html[data-accent="olive"] {
+    --page-bg: #F4F3EC;
+    --background: #F4F3EC;
+    --card-bg: #FCFBF7;
+    --card: #FCFBF7;
+    --surface-secondary: #EAE9DF;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #E1DFD3;
+    --surface-selected: #E9EDE0;
+    --popover: #FCFBF7;
+    --input: #FCFBF7;
+    --muted: #EAE9DF;
+
+    --text-primary: #1F231A;
+    --foreground: #1F231A;
+    --card-foreground: #1F231A;
+    --popover-foreground: #1F231A;
+    --text-secondary: #515748;
+    --muted-foreground: #515748;
+    --text-muted: #707766;
+    --text-disabled: #A0A697;
+    --text-on-accent: #FCFBF7;
+
+    --primary: #4A5732;
+    --primary-hover: #3C4728;
+    --primary-pressed: #2F381E;
+    --accent-secondary: #C4822B;
+    --accent-tertiary: #9FB376;
+    --accent-soft: #E9EDE0;
+    --accent-border: #C8D1B6;
+    --ring: #4A5732;
+
+    --card-border: #E2E0D5;
+    --border: #E2E0D5;
+    --border-subtle: #ECEBE2;
+    --border-strong: #C4C1B2;
+
+    --sage-fill: #E9EDE0;
+    --sage-text: #3C4728;
+    --greeting-bg: linear-gradient(135deg, rgba(196, 130, 43, 0.14) 0%, rgba(252, 251, 247, 0.96) 55%, rgba(233, 237, 224, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #E9EDE0 0%, #F4F3EC 100%);
+
+    --chart-1: #4A5732;
+    --chart-2: #C4822B;
+    --chart-3: #3D6E6B;
+    --chart-4: #A35847;
+    --chart-5: #675D7D;
+    --chart-6: #806A52;
+    --chart-grid: #E2E0D5;
+    --chart-axis: #515748;
+    --chart-tooltip-bg: #1F231A;
+    --chart-tooltip-text: #F4F3EC;
+  }
+
+  html[data-theme="dark"][data-accent="olive"] {
+    --page-bg: #12150F;
+    --background: #12150F;
+    --card-bg: #1B2016;
+    --card: #1B2016;
+    --surface-secondary: #242B1E;
+    --surface-elevated: #2B3324;
+    --surface-hover: #323C2A;
+    --surface-selected: #28331D;
+    --popover: #20261A;
+    --input: #242B1E;
+    --muted: #242B1E;
+
+    --text-primary: #EFF2E8;
+    --foreground: #EFF2E8;
+    --card-foreground: #EFF2E8;
+    --popover-foreground: #EFF2E8;
+    --text-secondary: #BCC2B2;
+    --muted-foreground: #BCC2B2;
+    --text-muted: #8E9584;
+    --text-disabled: #606657;
+    --text-on-accent: #13170D;
+
+    --primary: #9FB376;
+    --primary-hover: #B0C38A;
+    --primary-pressed: #8CA163;
+    --accent-secondary: #E0A854;
+    --accent-tertiary: #566639;
+    --accent-soft: #28331D;
+    --accent-border: #445732;
+    --ring: #9FB376;
+
+    --card-border: #2D3525;
+    --border: #2D3525;
+    --border-subtle: #232A1D;
+    --border-strong: #46523A;
+
+    --sage-fill: #28331D;
+    --sage-text: #D6E2BE;
+    --greeting-bg: linear-gradient(135deg, rgba(74, 87, 50, 0.24) 0%, rgba(27, 32, 22, 0.98) 55%, rgba(40, 51, 29, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #28331D 0%, #1B2016 100%);
+
+    --chart-1: #9FB376;
+    --chart-2: #E0A854;
+    --chart-3: #73ABA8;
+    --chart-4: #D18B7A;
+    --chart-5: #A196BA;
+    --chart-6: #B59E85;
+    --chart-grid: #2D3525;
+    --chart-axis: #BCC2B2;
+    --chart-tooltip-bg: #0C0E0A;
+    --chart-tooltip-text: #EFF2E8;
+  }
+
+  /* 7. Roasted Umber & Aegean Teal */
+  html[data-accent="espresso"] {
+    --page-bg: #F5F0EA;
+    --background: #F5F0EA;
+    --card-bg: #FDFBF8;
+    --card: #FDFBF8;
+    --surface-secondary: #EDE5DC;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #E5DBD0;
+    --surface-selected: #EFE5DE;
+    --popover: #FDFBF8;
+    --input: #FDFBF8;
+    --muted: #EDE5DC;
+
+    --text-primary: #261E18;
+    --foreground: #261E18;
+    --card-foreground: #261E18;
+    --popover-foreground: #261E18;
+    --text-secondary: #5D5047;
+    --muted-foreground: #5D5047;
+    --text-muted: #7C6E64;
+    --text-disabled: #AA9E95;
+    --text-on-accent: #FDFBF8;
+
+    --primary: #5C3D2E;
+    --primary-hover: #4A3024;
+    --primary-pressed: #3A251B;
+    --accent-secondary: #2D7278;
+    --accent-tertiary: #CFA288;
+    --accent-soft: #EFE5DE;
+    --accent-border: #D9C4B6;
+    --ring: #5C3D2E;
+
+    --card-border: #E5DDD4;
+    --border: #E5DDD4;
+    --border-subtle: #EEE7E0;
+    --border-strong: #C9BEB3;
+
+    --sage-fill: #EFE5DE;
+    --sage-text: #4A3024;
+    --greeting-bg: linear-gradient(135deg, rgba(45, 114, 120, 0.12) 0%, rgba(253, 251, 248, 0.96) 55%, rgba(239, 229, 222, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #EFE5DE 0%, #F5F0EA 100%);
+
+    --chart-1: #5C3D2E;
+    --chart-2: #2D7278;
+    --chart-3: #B88240;
+    --chart-4: #8C535E;
+    --chart-5: #576882;
+    --chart-6: #5F7356;
+    --chart-grid: #E5DDD4;
+    --chart-axis: #5D5047;
+    --chart-tooltip-bg: #261E18;
+    --chart-tooltip-text: #F5F0EA;
+  }
+
+  html[data-theme="dark"][data-accent="espresso"] {
+    --page-bg: #14110F;
+    --background: #14110F;
+    --card-bg: #1F1A16;
+    --card: #1F1A16;
+    --surface-secondary: #2A231E;
+    --surface-elevated: #312923;
+    --surface-hover: #393029;
+    --surface-selected: #33251D;
+    --popover: #241E1A;
+    --input: #2A231E;
+    --muted: #2A231E;
+
+    --text-primary: #F3EDE6;
+    --foreground: #F3EDE6;
+    --card-foreground: #F3EDE6;
+    --popover-foreground: #F3EDE6;
+    --text-secondary: #C6BCB2;
+    --muted-foreground: #C6BCB2;
+    --text-muted: #988D83;
+    --text-disabled: #696057;
+    --text-on-accent: #1A120E;
+
+    --primary: #CFA288;
+    --primary-hover: #DDB49C;
+    --primary-pressed: #BD8E74;
+    --accent-secondary: #6FB3B8;
+    --accent-tertiary: #6E4A38;
+    --accent-soft: #33251D;
+    --accent-border: #573F31;
+    --ring: #CFA288;
+
+    --card-border: #332B24;
+    --border: #332B24;
+    --border-subtle: #28211C;
+    --border-strong: #4F4238;
+
+    --sage-fill: #33251D;
+    --sage-text: #EAD4C6;
+    --greeting-bg: linear-gradient(135deg, rgba(92, 61, 46, 0.24) 0%, rgba(31, 26, 22, 0.98) 55%, rgba(51, 37, 29, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #33251D 0%, #1F1A16 100%);
+
+    --chart-1: #CFA288;
+    --chart-2: #6FB3B8;
+    --chart-3: #D9A768;
+    --chart-4: #C28591;
+    --chart-5: #8FA1BD;
+    --chart-6: #94AA8A;
+    --chart-grid: #332B24;
+    --chart-axis: #C6BCB2;
+    --chart-tooltip-bg: #0E0C0A;
+    --chart-tooltip-text: #F3EDE6;
+  }
+
+  /* 8. Midnight Indigo & Apricot Clay */
+  html[data-accent="indigo"] {
+    --page-bg: #F3F3F7;
+    --background: #F3F3F7;
+    --card-bg: #FCFCFE;
+    --card: #FCFCFE;
+    --surface-secondary: #E8E8F0;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #DFDFE9;
+    --surface-selected: #E4E6F3;
+    --popover: #FCFCFE;
+    --input: #FCFCFE;
+    --muted: #E8E8F0;
+
+    --text-primary: #181B2C;
+    --foreground: #181B2C;
+    --card-foreground: #181B2C;
+    --popover-foreground: #181B2C;
+    --text-secondary: #4B5066;
+    --muted-foreground: #4B5066;
+    --text-muted: #6C7187;
+    --text-disabled: #9DA1B3;
+    --text-on-accent: #FCFCFE;
+
+    --primary: #2E3A6E;
+    --primary-hover: #242E59;
+    --primary-pressed: #1B2345;
+    --accent-secondary: #CC6B49;
+    --accent-tertiary: #899BE0;
+    --accent-soft: #E4E6F3;
+    --accent-border: #C0C5E2;
+    --ring: #2E3A6E;
+
+    --card-border: #DFDFEA;
+    --border: #DFDFEA;
+    --border-subtle: #EAEAF2;
+    --border-strong: #C2C2D2;
+
+    --sage-fill: #E4E6F3;
+    --sage-text: #242E59;
+    --greeting-bg: linear-gradient(135deg, rgba(204, 107, 73, 0.14) 0%, rgba(252, 252, 254, 0.96) 55%, rgba(228, 230, 243, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #E4E6F3 0%, #F3F3F7 100%);
+
+    --chart-1: #2E3A6E;
+    --chart-2: #CC6B49;
+    --chart-3: #38706A;
+    --chart-4: #BA8A3D;
+    --chart-5: #755682;
+    --chart-6: #5C728A;
+    --chart-grid: #DFDFEA;
+    --chart-axis: #4B5066;
+    --chart-tooltip-bg: #181B2C;
+    --chart-tooltip-text: #F3F3F7;
+  }
+
+  html[data-theme="dark"][data-accent="indigo"] {
+    --page-bg: #0E101C;
+    --background: #0E101C;
+    --card-bg: #161A2B;
+    --card: #161A2B;
+    --surface-secondary: #1E243B;
+    --surface-elevated: #242B46;
+    --surface-hover: #2B3352;
+    --surface-selected: #202745;
+    --popover: #1A1F33;
+    --input: #1E243B;
+    --muted: #1E243B;
+
+    --text-primary: #ECEEF7;
+    --foreground: #ECEEF7;
+    --card-foreground: #ECEEF7;
+    --popover-foreground: #ECEEF7;
+    --text-secondary: #B7BCD1;
+    --muted-foreground: #B7BCD1;
+    --text-muted: #888EA6;
+    --text-disabled: #5B6178;
+    --text-on-accent: #0D1020;
+
+    --primary: #899BE0;
+    --primary-hover: #9EADEC;
+    --primary-pressed: #7487CF;
+    --accent-secondary: #E58E6F;
+    --accent-tertiary: #424E85;
+    --accent-soft: #202745;
+    --accent-border: #384373;
+    --ring: #899BE0;
+
+    --card-border: #262C47;
+    --border: #262C47;
+    --border-subtle: #1D2238;
+    --border-strong: #3E476E;
+
+    --sage-fill: #202745;
+    --sage-text: #CED6F5;
+    --greeting-bg: linear-gradient(135deg, rgba(46, 58, 110, 0.28) 0%, rgba(22, 26, 43, 0.98) 55%, rgba(32, 39, 69, 0.5) 100%);
+    --status-improving-bg: linear-gradient(135deg, #202745 0%, #161A2B 100%);
+
+    --chart-1: #899BE0;
+    --chart-2: #E58E6F;
+    --chart-3: #6EB0A8;
+    --chart-4: #D9AE62;
+    --chart-5: #AC8EBA;
+    --chart-6: #91A8C2;
+    --chart-grid: #262C47;
+    --chart-axis: #B7BCD1;
+    --chart-tooltip-bg: #090B14;
+    --chart-tooltip-text: #ECEEF7;
   }
 
   /* Controlled Typography & Layout Scaling */
