@@ -1,24 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import { CANONICAL_SYMPTOM_ALIASES, toCanonicalSymptomCode } from './canonicalSymptom';
+
+export { toCanonicalSymptomCode };
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
-  AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Calendar,
   Check,
-  CheckCircle2,
   ClipboardCheck,
   ClipboardList,
-  Eye,
   Flame,
   MessageSquare,
-  Moon,
-  Pill,
+  Minus,
   Search,
-  Stethoscope,
   TrendingDown,
   TrendingUp,
-  Minus,
-  Video,
 } from 'lucide-react';
 import {
   Area,
@@ -30,7 +26,27 @@ import {
   YAxis,
 } from 'recharts';
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../../types/patientOverview';
+import type { DiagnosticEligibility } from './PatientInsightsView';
 import { scoreToSeverity } from '../../theme/overviewTokens';
+import {
+  BotanicalWatermark,
+  CelestialGreetingBadge,
+  HatchedProgressBar,
+  MiniWeekStrip,
+  MonogramAvatar,
+  OpenCanvasHeader,
+  SegmentedControl,
+  StatusPill,
+  TextDecode,
+  MENO_TOOLTIP_CONTENT_STYLE,
+  MENO_TOOLTIP_LABEL_STYLE,
+  MENO_TOOLTIP_ITEM_STYLE,
+  MENO_GRID_PROPS,
+  MENO_AXIS_TICK,
+} from '../shared';
+import type { StatusTone } from '../shared';
+import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
+import { usePersonalQuirks } from '../../utils/personalQuirks';
 
 interface ExperimentalDashboardViewProps {
   greetingHeadline: string;
@@ -49,6 +65,12 @@ interface ExperimentalDashboardViewProps {
   messages: any[];
   doctorName?: string | null;
   medications: any[];
+  /** Symptom drilled down from another tab (e.g. Symptoms & Factors). Drives the Symptom Explorer highlight. */
+  selectedSymptomCode?: string | null;
+  /** 30-day clinical data-collection eligibility (overview.diagnostic_eligibility or differential.eligibility). */
+  eligibility?: DiagnosticEligibility | null;
+  /** @deprecated Prefer `eligibility`. Kept for backwards compatibility. */
+  diagnosticEligibility?: DiagnosticEligibility | null;
   onOpenCheckIn: () => void;
   onOpenMrs: () => void;
   onOpenTelehealth: () => void;
@@ -56,10 +78,18 @@ interface ExperimentalDashboardViewProps {
   onOpenReport: () => void;
   onOpenSymptomTrend: (code: string) => void;
   onOpenTab: (tab: string) => void;
+  onOpenInsights?: () => void;
+  onSelectSymptom?: (code: string | null) => void;
 }
 
 const PERIOD_OPTIONS: ReportingPeriodDays[] = [7, 30, 60, 90];
 
+const DEFAULT_REQUIRED_OBSERVATION_DAYS = 30;
+
+/**
+ * Legacy / adaptive-core codes -> canonical symptom codes used by `overview.symptom_ranking`
+ * (mirrors the backend CODE_ALIASES map) so cross-tab drill-downs resolve to the right trend.
+ */
 function intensityWord(avg: number): string {
   if (avg >= 3.0) return 'Severe';
   if (avg >= 2.0) return 'Strong';
@@ -67,6 +97,60 @@ function intensityWord(avg: number): string {
   if (avg > 0) return 'Mild';
   return 'None';
 }
+
+function severityToTone(label: string): StatusTone {
+  if (label === 'Higher') return 'urgent';
+  if (label === 'Moderate') return 'caution';
+  if (label === 'Mild') return 'positive';
+  return 'neutral';
+}
+
+function formatAppointmentDate(iso?: string | null): string {
+  if (!iso) return 'Scheduled Visit';
+  const cleaned = String(iso).slice(0, 10);
+  const parsed = new Date(`${cleaned}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return String(iso);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(parsed);
+}
+
+/** Tolerantly normalizes a backend eligibility payload; returns null when no real day count exists. */
+function normalizeEligibility(raw?: DiagnosticEligibility | null) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.valid_observation_days !== 'number' || !Number.isFinite(raw.valid_observation_days)) {
+    return null;
+  }
+  const validDays = Math.max(0, Math.floor(raw.valid_observation_days));
+  const requiredRaw = raw.required_observation_days;
+  const requiredDays =
+    typeof requiredRaw === 'number' && Number.isFinite(requiredRaw) && requiredRaw > 0
+      ? Math.floor(requiredRaw)
+      : DEFAULT_REQUIRED_OBSERVATION_DAYS;
+  const isEligible =
+    typeof raw.is_eligible === 'boolean' ? raw.is_eligible : validDays >= requiredDays;
+  const rawPct = raw.progress_pct;
+  const progressPct =
+    typeof rawPct === 'number' && Number.isFinite(rawPct) ? rawPct : (validDays / requiredDays) * 100;
+  const rawRemaining = raw.days_remaining;
+  const daysRemaining =
+    typeof rawRemaining === 'number' && Number.isFinite(rawRemaining)
+      ? Math.max(0, Math.floor(rawRemaining))
+      : Math.max(0, requiredDays - validDays);
+  return {
+    validDays,
+    requiredDays,
+    isEligible,
+    daysRemaining,
+    progressPct: Math.max(0, Math.min(100, progressPct)),
+  };
+}
+
+/** Comfortable tap area for inline text actions: generous on touch, compact from `sm` up. */
+const INLINE_ACTION_CLASS =
+  'inline-flex items-center gap-1.5 rounded-full min-h-[40px] sm:min-h-[32px] py-1.5 px-2.5 transition-colors cursor-pointer';
 
 export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps> = ({
   greetingHeadline,
@@ -85,6 +169,9 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
   messages,
   doctorName,
   medications,
+  selectedSymptomCode,
+  eligibility,
+  diagnosticEligibility,
   onOpenCheckIn,
   onOpenMrs,
   onOpenTelehealth,
@@ -92,19 +179,62 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
   onOpenReport,
   onOpenSymptomTrend,
   onOpenTab,
+  onOpenInsights,
+  onSelectSymptom,
 }) => {
+  const todayIso = getLocalTodayISO();
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllSymptoms, setShowAllSymptoms] = useState(false);
-
-  const avgBurden = overview.overall_summary.avg_daily_burden;
-  const severity = avgBurden !== null ? scoreToSeverity(avgBurden) : null;
-  const sleepStats = useMemo(
-    () =>
-      overview.symptom_ranking.find(
-        (s) => s.code === 'sleep_disturbance' || s.code === 'sleep'
-      ) || null,
-    [overview.symptom_ranking]
+  const [selectedTrendCode, setSelectedTrendCode] = useState<string | null>(() =>
+    toCanonicalSymptomCode(selectedSymptomCode)
   );
+  const [selectedWeekIso, setSelectedWeekIso] = useState<string>(todayIso);
+  const trendCardRef = useRef<HTMLDivElement | null>(null);
+
+  const eligibilitySummary = useMemo(
+    () => normalizeEligibility(eligibility ?? diagnosticEligibility ?? null),
+    [eligibility, diagnosticEligibility]
+  );
+
+  // Cross-tab drill-down: whenever the parent selection changes, mirror it into the
+  // Symptom Explorer so the requested symptom trend is actually highlighted.
+  useEffect(() => {
+    setSelectedTrendCode(toCanonicalSymptomCode(selectedSymptomCode));
+  }, [selectedSymptomCode]);
+
+  const canonicalScore = overview.canonical_symptom_score ?? null;
+  const avgBurden =
+    canonicalScore !== null
+      ? canonicalScore.score
+      : overview.overall_summary.avg_daily_burden;
+  const isInconsistentScore =
+    canonicalScore?.status === 'inconsistent_recent_data' ||
+    canonicalScore?.status === 'stale_data';
+  const isBuildingBaseline =
+    canonicalScore?.status === 'building_baseline' ||
+    canonicalScore?.status === 'no_data';
+  const severity = avgBurden !== null ? scoreToSeverity(avgBurden) : null;
+  const cyclePrediction = overview.cycle_prediction ?? null;
+
+  const formatShortIso = (iso?: string | null) => {
+    if (!iso) return '—';
+    const parts = iso.slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return iso;
+    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
+  const sleepStats = useMemo(() => {
+    const fromRanking = overview.symptom_ranking.find(
+      (s) => s.code === 'SL_SQ' || s.code === 'sleep_disturbance' || s.code === 'sleep'
+    );
+    if (fromRanking && fromRanking.assessed_days > 0) return fromRanking;
+    const fromDaily = overview?.daily_life?.sleep;
+    if (fromDaily && fromDaily.assessed_days > 0) return fromDaily;
+    return fromRanking || fromDaily || null;
+  }, [overview.symptom_ranking, overview?.daily_life?.sleep]);
 
   const activeMeds = useMemo(
     () => (medications || []).filter((m) => m.is_active !== false),
@@ -112,9 +242,11 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
   );
   const activeMedsCount = activeMeds.length;
   const takenTodayCount = overview.daily_life.medications.taken_today_count;
-  const medPct = activeMedsCount > 0 ? Math.min(100, Math.round((takenTodayCount / activeMedsCount) * 100)) : 0;
+  const medPct =
+    activeMedsCount > 0
+      ? Math.min(100, Math.round((takenTodayCount / activeMedsCount) * 100))
+      : 0;
 
-  const todayIso = new Date().toISOString().slice(0, 10);
   const upcomingAppointment = useMemo(
     () =>
       (appointments || []).find((a) => {
@@ -137,7 +269,43 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
     [messages]
   );
 
+  const loggedWeekDates = useMemo(
+    () =>
+      (overview.burden_series || [])
+        .filter(
+          (p) =>
+            p.date &&
+            (p.status === 'complete' ||
+              p.status === 'incomplete' ||
+              typeof p.burden === 'number')
+        )
+        .map((p) => p.date),
+    [overview.burden_series]
+  );
+
+  const selectedDayLog = useMemo(
+    () => (overview.burden_series || []).find((p) => p.date === selectedWeekIso) || null,
+    [overview.burden_series, selectedWeekIso]
+  );
+
+  const activeSymptomTrend = useMemo(
+    () =>
+      selectedTrendCode
+        ? overview.symptom_ranking.find((s) => s.code === selectedTrendCode) || null
+        : null,
+    [overview.symptom_ranking, selectedTrendCode]
+  );
+
   const chartSeries = useMemo(() => {
+    if (activeSymptomTrend) {
+      const pts = overview.time_series?.[activeSymptomTrend.code] || [];
+      return pts
+        .filter((p) => typeof p.intensity === 'number')
+        .map((p) => ({
+          date: p.date ? p.date.slice(5) : '',
+          score: Number(p.intensity),
+        }));
+    }
     const raw = overview.burden_series || [];
     return raw
       .filter((p) => typeof p.burden === 'number')
@@ -145,7 +313,7 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
         date: p.date ? p.date.slice(5) : '',
         score: Number(p.burden),
       }));
-  }, [overview.burden_series]);
+  }, [activeSymptomTrend, overview.time_series, overview.burden_series]);
 
   const filteredSymptoms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -158,490 +326,654 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
 
   const visibleSymptoms = useMemo(() => {
     if (searchQuery.trim() || showAllSymptoms) return filteredSymptoms;
-    return filteredSymptoms.slice(0, 6);
-  }, [filteredSymptoms, searchQuery, showAllSymptoms]);
+    const topSix = filteredSymptoms.slice(0, 6);
+    if (selectedTrendCode && !topSix.some((s) => s.code === selectedTrendCode)) {
+      const selectedItem = filteredSymptoms.find((s) => s.code === selectedTrendCode);
+      if (selectedItem) return [...topSix, selectedItem];
+    }
+    return topSix;
+  }, [filteredSymptoms, searchQuery, showAllSymptoms, selectedTrendCode]);
 
-  const checkInPct = Math.round((answeredTodayCount / totalQuestionsCount) * 100);
+  const scrollToTrendCard = () => {
+    // `scroll-mt` on the card keeps its title clear of the sticky mobile app bar
+    trendCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleViewSymptomTrend = (code: string) => {
+    const canonical = toCanonicalSymptomCode(code) ?? code;
+    onSelectSymptom?.(canonical);
+    onOpenSymptomTrend?.(canonical);
+    if (onOpenInsights) {
+      onOpenInsights();
+      return;
+    }
+    setSelectedTrendCode(canonical);
+    scrollToTrendCard();
+  };
+
+  const handleClearSymptomTrend = () => {
+    setSelectedTrendCode(null);
+    onSelectSymptom?.(null);
+  };
+
+  const activeChartMax = activeSymptomTrend ? 4 : 24;
+  const activeSymptomSeverity = activeSymptomTrend
+    ? scoreToSeverity(activeSymptomTrend.avg_intensity_across_assessed, 4)
+    : null;
+
+  const selectedDayStatusText = useMemo(() => {
+    if (selectedDayLog && typeof selectedDayLog.burden === 'number') {
+      return `Logged · ${selectedDayLog.burden} / 24`;
+    }
+    if (selectedDayLog?.status === 'complete') return 'Check-in logged';
+    if (selectedWeekIso === todayIso) {
+      return hasCompletedCheckInToday ? 'Check-in complete' : 'Check-in pending';
+    }
+    return 'No check-in recorded';
+  }, [selectedDayLog, selectedWeekIso, todayIso, hasCompletedCheckInToday]);
+
+  const [quirks, updateQuirks] = usePersonalQuirks();
+  const [editingIntention, setEditingIntention] = useState(false);
+  const [draftIntention, setDraftIntention] = useState('');
+
+  const bannerTintClass =
+    quirks.bannerMood === 'mist'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--accent-wash)] to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'sand'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--peach-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : quirks.bannerMood === 'twilight'
+      ? 'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[var(--lavender-fill)]/45 to-transparent border border-[var(--border-hairline)]'
+      : '';
+
+  const milestoneBadge =
+    overview.period.logged_days >= 30
+      ? '30+ days logged ✨'
+      : overview.period.logged_days >= 14
+      ? '14-day milestone ✨'
+      : overview.period.logged_days >= 7
+      ? '7-day milestone ✨'
+      : null;
 
   return (
-    <div className="space-y-6">
-      {/* Top Clinical Pulse Hero Strip */}
-      <section
-        aria-label="Daily Pulse"
-        className="rounded-3xl p-5 sm:p-6 bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5"
-      >
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                hasCompletedCheckInToday
-                  ? 'bg-[var(--accent-soft)] text-[var(--primary)] border-[var(--accent-border)]'
-                  : 'bg-[#FFF0EB] text-[#A94424] border-[#F3C5B6] dark:bg-[#2F1E18] dark:text-[#F4A184] dark:border-[#63382A]'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              {hasCompletedCheckInToday ? 'Check-in Complete' : 'Check-in Pending'}
+    <div className="space-y-4 sm:space-y-7">
+      {/* Open-Canvas Hero Header */}
+      <div className={bannerTintClass}>
+      <OpenCanvasHeader
+        className="gap-3 md:gap-4"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <TextDecode
+              text={
+                quirks.customGreetingName
+                  ? greetingHeadline.replace(/,\s*[^.!?]+/, `, ${quirks.customGreetingName}`)
+                  : greetingHeadline
+              }
+            />
+            <CelestialGreetingBadge />
+          </span>
+        }
+        subtitle={
+          <>
+            <StatusPill tone={hasCompletedCheckInToday ? 'positive' : 'caution'} dot>
+              {hasCompletedCheckInToday ? 'Check-in complete' : 'Check-in pending'}
+            </StatusPill>
+            <span className="text-[var(--border-strong)]" aria-hidden="true">
+              ·
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--card-border)]">
-              <Flame className="w-3.5 h-3.5 text-[var(--accent-secondary)]" aria-hidden="true" />
-              {streakDays}-day streak
+            <span className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)] tabular-nums">
+              <Flame
+                className="w-3.5 h-3.5 text-[var(--accent-secondary)]"
+                aria-hidden="true"
+              />
+              {streakDays > 0
+                ? `${streakDays}-day streak`
+                : overview.period.logged_days > 0
+                ? 'Welcome back · log when ready'
+                : 'Ready when you are'}
             </span>
-          </div>
-          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-            {greetingHeadline}
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div
-            className={`inline-flex rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] p-1 transition-opacity ${
-              isLoadingPeriod ? 'opacity-70' : ''
-            }`}
-            role="group"
-            aria-label="Reporting period"
-          >
-            {PERIOD_OPTIONS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => onSelectDays(d)}
-                aria-pressed={selectedDays === d}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors ${
-                  selectedDays === d
-                    ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenMrs}
-            className="min-h-[42px] px-4 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
-          >
-            <ClipboardList className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
-            <span>MRS Assessment</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCheckIn}
-            className="min-h-[42px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center gap-2 shadow-warm-sm transition-colors"
-          >
-            <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {hasCompletedCheckInToday
-                ? `Update (${answeredTodayCount}/${totalQuestionsCount})`
-                : `Daily Check-in (${answeredTodayCount}/${totalQuestionsCount})`}
+            <span className="text-[var(--border-strong)]" aria-hidden="true">
+              ·
             </span>
-          </button>
-        </div>
-      </section>
-
-      {/* Bento Row 1: 8-Col Symptom Trajectory + 4-Col Care Team Stack */}
-      <section aria-label="Health Trajectory and Care Team" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left 8 Cols: Hero Daily Score + Real Trend Chart */}
-        <div className="lg:col-span-8 rounded-3xl p-5 sm:p-6 bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                Symptom Score · Last {selectedDays} Days
-              </span>
-              <div className="flex items-baseline gap-3">
-                <span className="font-serif text-4xl sm:text-5xl font-bold text-[var(--text-primary)] tabular-nums">
-                  {avgBurden !== null ? avgBurden : '—'}
+            <span className="tabular-nums">
+              {overview.period.logged_days} of {selectedDays} days
+            </span>
+            {milestoneBadge && (
+              <>
+                <span className="text-[var(--border-strong)]" aria-hidden="true">
+                  ·
                 </span>
-                <span className="text-base text-[var(--text-secondary)] font-medium">/ 24</span>
-                {severity && (
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--accent-border)]">
-                    {severity.label}
-                  </span>
-                )}
-              </div>
+                <span className="text-[11.5px] font-semibold text-[var(--primary)]">
+                  {milestoneBadge}
+                </span>
+              </>
+            )}
+          </>
+        }
+        actions={
+          <div className="flex flex-col md:flex-row md:items-center gap-2 w-full md:w-auto">
+            {/* Row 1: reporting period + MRS stay aligned on a single row down to 360px */}
+            <div className="flex items-center gap-2 min-w-0">
+              <SegmentedControl<ReportingPeriodDays>
+                options={PERIOD_OPTIONS.map((d) => ({ value: d, label: `${d}d` }))}
+                value={selectedDays}
+                onChange={onSelectDays}
+                ariaLabel="Reporting period"
+                size="sm"
+                className={`shrink-0 ${isLoadingPeriod ? 'opacity-70 transition-opacity' : ''}`}
+              />
+
+              <button
+                type="button"
+                onClick={onOpenMrs}
+                className="mc-press min-h-[44px] md:min-h-0 md:h-10 flex-1 md:flex-none min-w-0 px-3 sm:px-4 rounded-full bg-[var(--card-bg)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-warm-xs cursor-pointer"
+                style={{ border: '1px solid var(--mc-studio-border)' }}
+              >
+                <ClipboardList
+                  className="w-3.5 h-3.5 text-[var(--primary)] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="sm:hidden">Assessment</span>
+                <span className="hidden sm:inline">MRS Assessment</span>
+              </button>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <span className="text-[11px] uppercase tracking-wider text-[var(--text-secondary)] block">
-                  Check-in Progress
-                </span>
-                <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                  {answeredTodayCount} of {totalQuestionsCount} ({checkInPct}%)
-                </span>
+            {/* Row 2 (phones): the primary check-in action gets its own full-width row */}
+            <button
+              type="button"
+              onClick={onOpenCheckIn}
+              className="lg:hidden mc-press min-h-[44px] md:min-h-0 md:h-10 w-full md:w-auto px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-warm-sm transition-colors cursor-pointer"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                {hasCompletedCheckInToday
+                  ? `Update Check-in (${answeredTodayCount}/${totalQuestionsCount})`
+                  : 'Daily Check-in'}
+              </span>
+            </button>
+          </div>
+        }
+      />
+      </div>
+
+      {/* Zeigarnik "Today's Care Loop" Micro-Checklist + Inline Intention */}
+      <div
+        aria-label="Today's Care Loop"
+        className="flex flex-wrap items-center gap-2 text-[12px]"
+      >
+        {!editingIntention ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDraftIntention(quirks.intentionOrMotto || '');
+              setEditingIntention(true);
+            }}
+            className="mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--accent-wash)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer order-last"
+            title="Personalize your daily intention"
+          >
+            <span>
+              {quirks.intentionOrMotto
+                ? `“${quirks.intentionOrMotto}”`
+                : '+ Set daily intention'}
+            </span>
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateQuirks({ intentionOrMotto: draftIntention.trim() });
+              setEditingIntention(false);
+            }}
+            className="inline-flex items-center gap-1.5 order-last"
+          >
+            <input
+              type="text"
+              value={draftIntention}
+              onChange={(e) => setDraftIntention(e.target.value)}
+              placeholder="e.g., Calm evenings & steady sleep"
+              autoFocus
+              maxLength={60}
+              className="h-7 px-3 rounded-full bg-[var(--card-bg)] border border-[var(--accent-border)] text-[12px] text-[var(--text-primary)] focus:outline-none w-56"
+            />
+            <button
+              type="submit"
+              className="h-7 px-2.5 rounded-full bg-[var(--primary)] text-[var(--text-on-accent)] text-[11px] font-semibold cursor-pointer"
+            >
+              Save
+            </button>
+          </form>
+        )}
+        <span className="font-semibold text-[var(--text-muted)] mr-1">Today’s Care Loop:</span>
+        <button
+          type="button"
+          onClick={onOpenCheckIn}
+          className={`mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-colors cursor-pointer ${
+            hasCompletedCheckInToday
+              ? 'bg-[var(--sage-fill)] border-[var(--accent-border)] text-[var(--sage-text)] font-semibold'
+              : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--primary)] font-medium'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              hasCompletedCheckInToday ? 'bg-[var(--primary)]' : 'bg-[var(--accent-secondary)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{hasCompletedCheckInToday ? 'Check-in logged ✓' : '1. Daily Check-in'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const activeCount = medications.filter((m) => m?.is_active !== false).length;
+            const takenCount = medications.filter((m) => m?.is_active !== false && m?.taken_today).length;
+            if (activeCount > 0 && takenCount < activeCount) {
+              onOpenTab('medications');
+            } else if (onOpenInsights) {
+              onOpenInsights();
+            } else {
+              onOpenTab('insights');
+            }
+          }}
+          className={`mc-press inline-flex items-center gap-1.5 px-3 py-1 rounded-full border transition-colors cursor-pointer ${
+            medications.filter((m) => m?.is_active !== false).length > 0 &&
+            medications.filter((m) => m?.is_active !== false && m?.taken_today).length >=
+              medications.filter((m) => m?.is_active !== false).length
+              ? 'bg-[var(--sage-fill)] border-[var(--accent-border)] text-[var(--sage-text)] font-semibold'
+              : 'bg-[var(--card-bg)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--primary)] font-medium'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              medications.filter((m) => m?.is_active !== false).length > 0 &&
+              medications.filter((m) => m?.is_active !== false && m?.taken_today).length >=
+                medications.filter((m) => m?.is_active !== false).length
+                ? 'bg-[var(--primary)]'
+                : 'bg-[var(--border-strong)]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>
+            {(() => {
+              const activeCount = medications.filter((m) => m?.is_active !== false).length;
+              const takenCount = medications.filter((m) => m?.is_active !== false && m?.taken_today).length;
+              if (activeCount > 0) {
+                return takenCount >= activeCount
+                  ? `Meds taken (${takenCount}/${activeCount}) ✓`
+                  : `2. Meds (${takenCount}/${activeCount})`;
+              }
+              return '2. Review Insights →';
+            })()}
+          </span>
+        </button>
+      </div>
+
+      {/* MindBridge-Grade 8/4 Asymmetric Bento */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start mc-stagger">
+        {/* LEFT 8 COLUMNS */}
+        <div className="lg:col-span-8 space-y-4 sm:space-y-6 mc-stagger">
+          {/* 1. Symptom Score Card */}
+          <section
+            ref={trendCardRef}
+            aria-label="Symptom Score"
+            className="mc-studio-card p-4 sm:p-6 space-y-3.5 sm:space-y-5 scroll-mt-20"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1.5 sm:space-y-2 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                    {activeSymptomTrend ? activeSymptomTrend.name : 'Symptom Score'}
+                  </h2>
+                  {activeSymptomTrend && (
+                    <button
+                      type="button"
+                      onClick={handleClearSymptomTrend}
+                      className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[32px] py-1.5 px-2.5 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[11.5px] font-semibold transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+                      <span>Overall</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className="font-sans text-[32px] sm:text-[36px] font-semibold tracking-[-0.025em] text-[var(--text-primary)] tabular-nums leading-none">
+                    {activeSymptomTrend
+                      ? activeSymptomTrend.avg_intensity_across_assessed.toFixed(1)
+                      : avgBurden !== null
+                      ? avgBurden
+                      : '—'}
+                  </span>
+                  <span className="text-[14px] text-[var(--text-muted)] font-medium tabular-nums">
+                    / {activeChartMax}
+                  </span>
+                  {activeSymptomTrend && activeSymptomSeverity ? (
+                    <StatusPill tone={severityToTone(activeSymptomSeverity.label)}>
+                      {activeSymptomSeverity.label}
+                    </StatusPill>
+                  ) : isInconsistentScore ? (
+                    <StatusPill tone="caution" dot>
+                      Inconsistent data
+                    </StatusPill>
+                  ) : isBuildingBaseline ? (
+                    <StatusPill tone="neutral" dot>
+                      Not enough data
+                    </StatusPill>
+                  ) : (
+                    severity && (
+                      <StatusPill tone={severityToTone(severity.label)}>
+                        {severity.label}
+                      </StatusPill>
+                    )
+                  )}
+                  <span className="text-[11.5px] text-[var(--text-muted)] tabular-nums">
+                    {activeSymptomTrend
+                      ? `${selectedDays}-day history`
+                      : `Graph: ${selectedDays}-day history`}
+                  </span>
+                </div>
+
+                {!activeSymptomTrend && (isInconsistentScore || isBuildingBaseline) && canonicalScore?.message && (
+                  <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed">
+                    {canonicalScore.message}
+                    {canonicalScore.last_known_score && (
+                      <span className="text-[var(--text-muted)]">
+                        {' '}
+                        (Last recorded: {canonicalScore.last_known_score.score}/24 on{' '}
+                        {formatShortIso(canonicalScore.last_known_score.as_of_date)})
+                      </span>
+                    )}
+                  </p>
+                )}
               </div>
+
               <button
                 type="button"
                 onClick={onOpenReport}
-                className="min-h-[38px] px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5"
+                className="mc-press shrink-0 min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 rounded-full bg-[var(--surface-tint)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <span>Report</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+                <ArrowRight
+                  className="w-3.5 h-3.5 text-[var(--primary)]"
+                  aria-hidden="true"
+                />
               </button>
             </div>
-          </div>
 
-          <div className="h-44 w-full pt-2">
-            {chartSeries.length > 1 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartSeries} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="expBurdenGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={24}
-                  />
-                  <YAxis
-                    domain={[0, 24]}
-                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--chart-tooltip-bg)',
-                      color: 'var(--chart-tooltip-text)',
-                      borderRadius: '12px',
-                      border: 'none',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="score"
-                    stroke="var(--primary)"
-                    strokeWidth={2.5}
-                    fill="url(#expBurdenGrad)"
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full rounded-2xl bg-[var(--surface-secondary)] border border-[var(--card-border)] flex items-center justify-center text-sm text-[var(--text-secondary)]">
-                Log at least 2 check-ins to display your trend curve.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right 4 Cols: Appointments + Messages Stack */}
-        <div className="lg:col-span-4 flex flex-col gap-5">
-          {/* Doctor Appointments */}
-          <div className="flex-1 rounded-3xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-3">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                  Next Visit
-                </span>
-                {upcomingAppointment && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-soft)] text-[var(--primary)] capitalize">
-                    {upcomingAppointment.status || 'Scheduled'}
-                  </span>
-                )}
-              </div>
-              {upcomingAppointment ? (
-                <p className="font-serif text-xl font-semibold text-[var(--text-primary)]">
-                  {upcomingAppointment.requested_date || 'Scheduled Visit'}
-                </p>
+            <div className="h-40 sm:h-48 w-full">
+              {chartSeries.length > 1 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={chartSeries}
+                    margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="expBurdenGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.24} />
+                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid {...MENO_GRID_PROPS} />
+                    <XAxis
+                      dataKey="date"
+                      tick={MENO_AXIS_TICK}
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={24}
+                    />
+                    <YAxis
+                      domain={[0, activeChartMax]}
+                      tick={MENO_AXIS_TICK}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={MENO_TOOLTIP_CONTENT_STYLE}
+                      labelStyle={MENO_TOOLTIP_LABEL_STYLE}
+                      itemStyle={MENO_TOOLTIP_ITEM_STYLE}
+                      formatter={(value: any) => [
+                        `${value} / ${activeChartMax}`,
+                        activeSymptomTrend ? activeSymptomTrend.name : 'Symptom score',
+                      ]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="score"
+                      stroke="var(--primary)"
+                      strokeWidth={2.5}
+                      fill="url(#expBurdenGrad)"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
               ) : (
-                <p className="text-sm font-medium text-[var(--text-secondary)]">
-                  No upcoming appointments
-                </p>
+                <div className="h-full rounded-2xl bg-[var(--surface-tint)] flex items-center justify-center text-[13px] text-[var(--text-muted)] px-6 text-center">
+                  {activeSymptomTrend
+                    ? `Log at least 2 check-ins for ${activeSymptomTrend.name} to see its trend.`
+                    : 'Log at least 2 check-ins to display your trend curve.'}
+                </div>
               )}
             </div>
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onOpenTelehealth}
-                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-xs font-semibold transition-colors"
-              >
-                Book Visit
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenTab('telehealth')}
-                className="min-h-[36px] px-3.5 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold transition-colors"
-              >
-                View All
-              </button>
-            </div>
-          </div>
+          </section>
 
-          {/* Care Team Messages */}
-          <div className="flex-1 rounded-3xl p-5 bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-sm flex flex-col justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider opacity-85 inline-flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                  Care Team Chat
-                </span>
-                {unreadFromDoctorCount > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--accent-secondary)] text-white">
-                    {unreadFromDoctorCount} new
+          {/* 2. Balanced 2-Col Row: Medications + Sleep & Cycle */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            {/* Medications Card */}
+            <section
+              aria-label="Medications"
+              className="mc-studio-card p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5"
+            >
+              <div className="space-y-3.5 sm:space-y-4">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                    Medications
+                  </h2>
+                  <span className="text-[12.5px] font-semibold text-[var(--primary)] tabular-nums">
+                    {takenTodayCount} / {activeMedsCount} today
                   </span>
+                </div>
+
+                <HatchedProgressBar
+                  valuePct={medPct}
+                  tone="primary"
+                  ariaLabel="Today's medication progress"
+                />
+
+                {activeMeds.length > 0 ? (
+                  <ul className="divide-y divide-[var(--border-hairline)]">
+                    {activeMeds.slice(0, 3).map((m) => (
+                      <li
+                        key={m.id}
+                        className="py-2.5 first:pt-1 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
+                      >
+                        <span className="font-medium text-[var(--text-primary)] truncate">
+                          {m.name}
+                        </span>
+                        <span
+                          className={`text-[12px] font-semibold shrink-0 inline-flex items-center gap-1 ${
+                            m.taken_today
+                              ? 'text-[var(--primary)]'
+                              : 'text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {m.taken_today && (
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          {m.taken_today ? 'Taken' : 'Due'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-[var(--text-muted)]">
+                    No active medications logged.
+                  </p>
                 )}
               </div>
-              <p className="font-serif text-xl font-semibold flex items-center gap-2">
-                <Stethoscope className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">{doctorName || 'Dr. Ananya Sharma'}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenChat}
-              className="min-h-[38px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors border border-white/20"
+
+              <button
+                type="button"
+                onClick={() => onOpenTab('medications')}
+                className={`self-start ${INLINE_ACTION_CLASS} -mx-2.5 text-[12.5px] font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:text-[var(--text-primary)]`}
+              >
+                <span>Manage medications</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </section>
+
+            {/* Sleep & Cycle Card */}
+            <section
+              aria-label="Sleep and Cycle"
+              className="mc-studio-card p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5"
             >
-              <span>Open Messages</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </section>
+              <div className="space-y-4 sm:space-y-5">
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                  Sleep &amp; Cycle
+                </h2>
 
-      {/* Bento Row 2: Medications Progress + Sleep & Cycle + Clinical Observations */}
-      <section aria-label="Daily Care Cards" className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {/* Medications Card */}
-        <div className="rounded-3xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                <Pill className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                Medications
-              </span>
-              <span className="text-xs font-bold text-[var(--primary)] tabular-nums">
-                {takenTodayCount} / {activeMedsCount} today
-              </span>
-            </div>
-
-            <div className="w-full h-2 rounded-full bg-[var(--surface-secondary)] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[var(--primary)] transition-all duration-300"
-                style={{ width: `${medPct}%` }}
-              />
-            </div>
-
-            {activeMeds.length > 0 ? (
-              <ul className="space-y-1.5">
-                {activeMeds.slice(0, 2).map((m) => (
-                  <li
-                    key={m.id}
-                    className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-[var(--surface-secondary)]"
-                  >
-                    <span className="font-semibold text-[var(--text-primary)] truncate">
-                      {m.name}
+                <div className="grid grid-cols-2 divide-x divide-[var(--border-hairline)]">
+                  <div className="pr-3 sm:pr-4 space-y-1">
+                    <span className="text-[12px] text-[var(--text-muted)] block">
+                      Sleep Logged
                     </span>
-                    <span className="text-[var(--text-secondary)] shrink-0 inline-flex items-center gap-1">
-                      {m.taken_today ? (
-                        <Check className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-                      ) : null}
-                      {m.taken_today ? 'Taken' : 'Due'}
+                    <span className="font-sans text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-tight block">
+                      {sleepStats && sleepStats.assessed_days > 0
+                        ? `${sleepStats.reported_days}/${sleepStats.assessed_days}`
+                        : '—'}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-[var(--text-secondary)]">No active medications</p>
-            )}
+                    <span className="text-[11.5px] text-[var(--text-muted)] block tabular-nums">
+                      Last {selectedDays} days
+                    </span>
+                  </div>
+
+                  <div className="pl-4 sm:pl-5 space-y-1">
+                    <span className="text-[12px] text-[var(--text-muted)] block">
+                      {cyclePrediction?.predicted_next_start
+                        ? 'Next Predicted Period'
+                        : 'Last Period'}
+                    </span>
+                    <span className="font-sans text-[24px] sm:text-[28px] font-semibold tracking-[-0.02em] text-[var(--text-primary)] tabular-nums leading-tight block">
+                      {cyclePrediction?.predicted_next_start
+                        ? formatShortIso(cyclePrediction.predicted_next_start)
+                        : cycleSnapshot
+                        ? `${cycleSnapshot.daysSince}d`
+                        : '—'}
+                    </span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] block tabular-nums">
+                      {cyclePrediction?.predicted_next_start
+                        ? cyclePrediction.status === 'overdue'
+                          ? `${cyclePrediction.days_overdue}d past estimate`
+                          : cyclePrediction.days_until_predicted_start != null &&
+                            cyclePrediction.days_until_predicted_start > 0
+                          ? `In ${cyclePrediction.days_until_predicted_start}d · ~${Math.round(
+                              cyclePrediction.estimated_cycle_length_days || 28
+                            )}d cycle`
+                          : 'Expected soon'
+                        : cyclePrediction && !cyclePrediction.is_applicable
+                        ? cyclePrediction.status === 'not_applicable_postmenopause'
+                          ? 'Postmenopause'
+                          : cyclePrediction.status === 'masked_by_hormonal_therapy'
+                          ? 'Hormonal therapy'
+                          : 'Not applicable'
+                        : cycleSnapshot
+                        ? 'Days ago'
+                        : 'Log ≥2 periods'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenTab('calendar')}
+                className={`self-start ${INLINE_ACTION_CLASS} -mx-2.5 text-[12.5px] font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:text-[var(--text-primary)]`}
+              >
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open Cycle Calendar</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </section>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenTab('medications')}
-            className="text-left text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+          {/* 3. Symptoms Explorer Card */}
+          <section
+            aria-label="Symptom Explorer"
+            className="mc-studio-card p-4 sm:p-6 space-y-3.5 sm:space-y-4"
           >
-            <span>Manage Medications</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Sleep & Cycle Card */}
-        <div className="rounded-3xl p-5 bg-[var(--card-bg)] border border-[var(--card-border)] shadow-warm-sm flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-              <Moon className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
-              Sleep &amp; Cycle
-            </span>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-2xl bg-[var(--surface-secondary)]">
-                <span className="text-[11px] text-[var(--text-secondary)] block">Sleep Logged</span>
-                <span className="font-serif text-xl font-bold text-[var(--text-primary)] tabular-nums">
-                  {sleepStats ? `${sleepStats.reported_days}/${sleepStats.assessed_days}` : '—'}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                  Symptoms
+                </h2>
+                <span className="text-[12px] font-medium text-[var(--text-muted)] tabular-nums">
+                  {filteredSymptoms.length} in {selectedDays}d
                 </span>
               </div>
-              <div className="p-3 rounded-2xl bg-[var(--surface-secondary)]">
-                <span className="text-[11px] text-[var(--text-secondary)] block">Last Period</span>
-                <span className="font-serif text-xl font-bold text-[var(--text-primary)] tabular-nums">
-                  {cycleSnapshot ? `${cycleSnapshot.daysSince}d ago` : '—'}
-                </span>
+
+              <div className="relative w-full sm:w-56">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Find a symptom…"
+                  aria-label="Search symptoms"
+                  className="w-full h-10 sm:h-9 pl-9 pr-3.5 rounded-full bg-[var(--surface-tint)] text-[13px] text-[var(--text-primary)] border border-transparent focus:border-[var(--accent-border)] focus:bg-[var(--card-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] transition-colors"
+                />
               </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenTab('calendar')}
-            className="text-left text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1"
-          >
-            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Open Cycle Calendar</span>
-          </button>
-        </div>
-
-        {/* Clinical Observations Card */}
-        <div
-          className="rounded-3xl p-5 border shadow-warm-sm flex flex-col justify-between gap-4"
-          style={
-            alerts.length > 0
-              ? {
-                  backgroundColor: 'var(--blush-fill, #FFF5F2)',
-                  borderColor: 'var(--blush-accent, #F2C3B5)',
-                }
-              : {
-                  backgroundColor: 'var(--card-bg)',
-                  borderColor: 'var(--card-border)',
-                }
-          }
-        >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span
-                className={`text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${
-                  alerts.length > 0
-                    ? 'text-[var(--status-error)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                Observations
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${
-                  alerts.length > 0
-                    ? 'bg-[var(--status-error)] text-white'
-                    : 'bg-[var(--accent-soft)] text-[var(--primary)]'
-                }`}
-              >
-                {alerts.length > 0 ? alerts.length : nextActions.length}
-              </span>
-            </div>
-
-            {alerts.length > 0 ? (
-              <p className="font-serif text-xl font-semibold text-[var(--status-error)]">
-                Clinical pattern found
-              </p>
+            {visibleSymptoms.length === 0 ? (
+              <div className="py-8 text-center text-[13px] text-[var(--text-muted)]">
+                No symptoms logged in this period yet.
+              </div>
             ) : (
-              <p className="font-serif text-xl font-semibold text-[var(--text-primary)]">
-                Logs look steady
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenTab('insights')}
-            className={`text-left text-xs font-semibold hover:underline inline-flex items-center gap-1 ${
-              alerts.length > 0
-                ? 'text-[var(--status-error)]'
-                : 'text-[var(--primary)]'
-            }`}
-          >
-            <span>View Insights</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
-
-      {/* Bento Row 3: Symptom Explorer Table */}
-      <section
-        aria-label="Symptom Explorer"
-        className="bg-[var(--card-bg)] rounded-3xl border border-[var(--card-border)] shadow-warm-sm overflow-hidden"
-      >
-        <div className="p-5 border-b border-[var(--card-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="font-serif text-lg font-semibold text-[var(--text-primary)]">
-            Symptoms · Last {selectedDays} Days
-          </h2>
-
-          <div className="relative w-full sm:w-64">
-            <Search
-              className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find a symptom…"
-              aria-label="Search symptoms"
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--card-border)] text-sm text-[var(--text-primary)]"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[var(--surface-secondary)] border-b border-[var(--card-border)] text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              <tr>
-                <th className="py-3 px-5">#</th>
-                <th className="py-3 px-5">Symptom</th>
-                <th className="py-3 px-5">Intensity</th>
-                <th className="py-3 px-5">Frequency</th>
-                <th className="py-3 px-5">Trend</th>
-                <th className="py-3 px-5 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--card-border)]">
-              {visibleSymptoms.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 px-5 text-center text-sm text-[var(--text-secondary)]">
-                    No symptoms logged in this period yet.
-                  </td>
-                </tr>
-              ) : (
-                visibleSymptoms.map((s, idx) => {
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {visibleSymptoms.map((s) => {
                   const avg = s.avg_intensity_across_assessed;
                   const pct = Math.min(100, Math.round((avg / 4) * 100));
+                  const isViewingTrend = activeSymptomTrend?.code === s.code;
+                  const trendTone: StatusTone =
+                    s.direction === 'improving'
+                      ? 'positive'
+                      : s.direction === 'worsening'
+                      ? 'urgent'
+                      : s.direction === 'stable'
+                      ? 'neutral'
+                      : 'info';
                   return (
-                    <tr key={s.code} className="hover:bg-[var(--surface-hover)] transition-colors">
-                      <td className="py-3.5 px-5 text-xs font-semibold text-[var(--text-muted)] tabular-nums">
-                        {idx + 1}
-                      </td>
-                      <td className="py-3.5 px-5 font-semibold text-[var(--text-primary)]">
-                        {s.name}
-                      </td>
-                      <td className="py-3.5 px-5 whitespace-nowrap">
+                    <div
+                      key={s.code}
+                      className={`py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 transition-colors ${
+                        isViewingTrend
+                          ? 'bg-[var(--accent-wash)] -mx-2.5 px-2.5 rounded-xl'
+                          : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="font-semibold text-[13.5px] text-[var(--text-primary)] truncate">
+                          {s.name}
+                        </div>
+                        <div className="text-[12px] text-[var(--text-muted)] tabular-nums">
+                          {s.reported_days} of {s.assessed_days} days · {intensityWord(avg)}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-4 shrink-0">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-16 h-1.5 rounded-full bg-[var(--surface-secondary)] overflow-hidden hidden sm:block">
+                          <div className="w-16 h-1.5 rounded-full bg-[var(--surface-secondary)] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-[var(--primary)]"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-[var(--text-primary)] font-semibold tabular-nums">
-                            {avg.toFixed(1)} / 4
-                          </span>
-                          <span className="text-xs text-[var(--text-secondary)]">
-                            {intensityWord(avg)}
+                          <span className="text-[13px] font-semibold text-[var(--text-primary)] tabular-nums w-12 text-right">
+                            {avg.toFixed(1)}/4
                           </span>
                         </div>
-                      </td>
-                      <td className="py-3.5 px-5 text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
-                        {s.reported_days} / {s.assessed_days} days
-                      </td>
-                      <td className="py-3.5 px-5 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--primary)]">
+
+                        <StatusPill tone={trendTone}>
                           {s.direction === 'improving' ? (
                             <TrendingDown className="w-3 h-3" aria-hidden="true" />
                           ) : s.direction === 'worsening' ? (
@@ -650,47 +982,243 @@ export const ExperimentalDashboardView: React.FC<ExperimentalDashboardViewProps>
                             <Minus className="w-3 h-3" aria-hidden="true" />
                           )}
                           {s.direction === 'improving'
-                            ? 'Getting Better'
+                            ? 'Improving'
                             : s.direction === 'worsening'
-                            ? 'Getting Worse'
+                            ? 'Higher'
                             : s.direction === 'stable'
                             ? 'Steady'
                             : 'New'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-5 text-right">
+                        </StatusPill>
+
                         <button
                           type="button"
-                          onClick={() => onOpenSymptomTrend(s.code)}
-                          className="min-h-[34px] px-3 rounded-xl bg-[var(--surface-secondary)] hover:bg-[var(--primary)] hover:text-[var(--text-on-accent)] text-[var(--text-primary)] border border-[var(--card-border)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          onClick={() => handleViewSymptomTrend(s.code)}
+                          aria-pressed={isViewingTrend}
+                          className={`${INLINE_ACTION_CLASS} flex-1 sm:flex-none justify-center text-[12px] font-semibold ${
+                            isViewingTrend
+                              ? 'bg-[var(--primary)] text-[var(--text-on-accent)] shadow-warm-sm'
+                              : 'bg-[var(--surface-tint)] text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:text-[var(--text-primary)]'
+                          }`}
                         >
-                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>View Trend</span>
+                          <span>{isViewingTrend ? 'Viewing' : 'View trend'}</span>
+                          <ArrowRight className="w-3 h-3" aria-hidden="true" />
                         </button>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   );
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </div>
+            )}
+
+            {!searchQuery.trim() && filteredSymptoms.length > 6 && (
+              <div className="pt-2 sm:pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-[12px]">
+                <span className="text-[var(--text-muted)] tabular-nums">
+                  Showing {visibleSymptoms.length} of {filteredSymptoms.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllSymptoms((v) => !v)}
+                  className={`${INLINE_ACTION_CLASS} font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:text-[var(--text-primary)]`}
+                >
+                  {showAllSymptoms ? 'Show top 6' : `Show all (${filteredSymptoms.length})`}
+                </button>
+              </div>
+            )}
+          </section>
         </div>
 
-        {!searchQuery.trim() && filteredSymptoms.length > 6 && (
-          <div className="px-5 py-3.5 border-t border-[var(--card-border)] bg-[var(--surface-secondary)] flex items-center justify-between">
-            <span className="text-xs text-[var(--text-secondary)]">
-              Showing {visibleSymptoms.length} of {filteredSymptoms.length}
-            </span>
+        {/* RIGHT 4 COLUMNS */}
+        <div className="lg:col-span-4 space-y-4 sm:space-y-6 mc-stagger">
+          {/* 1. This Week & Next Visit Card */}
+          <section
+            aria-label="This Week and Next Visit"
+            className="mc-studio-card p-4 sm:p-6 space-y-4 sm:space-y-5"
+          >
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                  This Week
+                </h2>
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)] tabular-nums text-right">
+                  {selectedDayStatusText}
+                </span>
+              </div>
+
+              <MiniWeekStrip
+                selectedIso={selectedWeekIso}
+                onSelectIso={setSelectedWeekIso}
+                eventDates={loggedWeekDates}
+              />
+            </div>
+
+            <div className="pt-4 border-t border-[var(--border-hairline)] space-y-4">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-[var(--text-muted)]">
+                    Next Visit
+                  </span>
+                  {upcomingAppointment && (
+                    <StatusPill tone="accent" className="capitalize">
+                      {upcomingAppointment.status || 'Scheduled'}
+                    </StatusPill>
+                  )}
+                </div>
+                {upcomingAppointment ? (
+                  <p className="font-sans text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
+                    {formatAppointmentDate(upcomingAppointment.requested_date)}
+                  </p>
+                ) : (
+                  <p className="text-[13.5px] text-[var(--text-secondary)]">
+                    No upcoming visit scheduled
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenTelehealth}
+                  className="mc-press min-h-[44px] sm:min-h-0 sm:h-9 px-4 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12.5px] font-semibold transition-colors cursor-pointer"
+                >
+                  Book visit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenTab('telehealth')}
+                  className={`${INLINE_ACTION_CLASS} -mx-2.5 sm:mx-0 text-[12.5px] font-semibold text-[var(--text-secondary)] hover:text-[var(--primary)] hover:bg-[var(--accent-wash)]`}
+                >
+                  <span>All visits</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Single Focal Deep Eucalyptus Gradient Card: Care Team Chat */}
+          <section
+            aria-label="Care Team Chat"
+            className="relative overflow-hidden rounded-[24px] p-5 sm:p-6 text-[var(--text-on-accent)] space-y-4 sm:space-y-5"
+            style={{
+              background:
+                'linear-gradient(145deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 78%, #0E2B25) 100%)',
+              boxShadow: 'var(--mc-studio-shadow)',
+            }}
+          >
+            <BotanicalWatermark className="absolute -bottom-4 -right-4 w-44 h-36 text-current opacity-85" />
+
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] opacity-90 inline-flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  Care Team Chat
+                </h2>
+                {unreadFromDoctorCount > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--butter-fill)] text-[var(--butter-text)] tabular-nums">
+                    {unreadFromDoctorCount} new
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <MonogramAvatar
+                  name={doctorName || 'Care Team'}
+                  size="md"
+                  className="ring-2 ring-[var(--ring-soft)]"
+                />
+                <div className="min-w-0">
+                  <p className="font-sans text-[17px] font-semibold leading-snug truncate">
+                    {doctorName || 'Your Care Team'}
+                  </p>
+                  <p className="text-[12px] opacity-80">Direct clinical messaging</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenChat}
+                className="mc-press w-full min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-full text-[12.5px] font-semibold inline-flex items-center justify-center gap-2 backdrop-blur-md transition-opacity hover:opacity-95 cursor-pointer"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--text-on-accent) 16%, transparent)',
+                  border:
+                    '1px solid color-mix(in srgb, var(--text-on-accent) 26%, transparent)',
+                  color: 'var(--text-on-accent)',
+                }}
+              >
+                <span>Open Messages</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </section>
+
+          {/* 3. Observations Card */}
+          <section
+            aria-label="Clinical Observations"
+            className="mc-studio-card p-4 sm:p-6 space-y-3.5 sm:space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                Observations
+              </h2>
+              <StatusPill
+                tone={alerts.length > 0 ? 'urgent' : 'positive'}
+                dot
+                className="tabular-nums"
+              >
+                {alerts.length > 0 ? `${alerts.length} flagged` : 'Steady'}
+              </StatusPill>
+            </div>
+
+            <div className="space-y-1">
+              <p className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                {alerts.length > 0 ? 'Pattern to review' : 'Logs look steady'}
+              </p>
+              <p className="text-[12.5px] text-[var(--text-secondary)]">
+                {alerts.length > 0
+                  ? `${alerts.length} clinical ${alerts.length === 1 ? 'observation' : 'observations'} surfaced from recent logs.`
+                  : nextActions.length > 0
+                  ? `${nextActions.length} gentle ${nextActions.length === 1 ? 'suggestion' : 'suggestions'} available.`
+                  : 'No clinical patterns flagged in this window.'}
+              </p>
+            </div>
+
+            {eligibilitySummary && !eligibilitySummary.isEligible && (
+              <div
+                aria-label={`${eligibilitySummary.requiredDays}-day baseline progress`}
+                className="pt-3 border-t border-[var(--border-hairline)] space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    {eligibilitySummary.requiredDays}-day baseline
+                  </span>
+                  <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                    {eligibilitySummary.validDays} / {eligibilitySummary.requiredDays} valid days
+                  </span>
+                </div>
+                <HatchedProgressBar
+                  valuePct={eligibilitySummary.progressPct}
+                  tone="primary"
+                  heightClassName="h-1.5"
+                  ariaLabel={`${eligibilitySummary.validDays} of ${eligibilitySummary.requiredDays} valid observation days`}
+                />
+                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                  {eligibilitySummary.daysRemaining} more complete{' '}
+                  {eligibilitySummary.daysRemaining === 1 ? 'day' : 'days'} with all 6 core symptoms unlocks full pattern screening.
+                </p>
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={() => setShowAllSymptoms((v) => !v)}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
+              onClick={() => (onOpenInsights ? onOpenInsights() : onOpenTab('insights'))}
+              className={`${INLINE_ACTION_CLASS} -mx-2.5 text-[12.5px] font-semibold text-[var(--primary)] hover:bg-[var(--accent-wash)] hover:text-[var(--text-primary)]`}
             >
-              {showAllSymptoms ? 'Show top 6' : `Show all (${filteredSymptoms.length})`}
+              <span>View Insights</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
-          </div>
-        )}
-      </section>
+          </section>
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,0 +1,292 @@
+/* ---------------------------------------------------------------------------------------------
+   Care: warm sand for the part of the app that is about people, visits and what can be done
+   from here. Scoped to .mc-mob-care-*; the kit supplies the tiles, chips, buttons and rows.
+   --------------------------------------------------------------------------------------------- */
+
+/* The hero: who looks after you, the next visit, and the two things to do about it. */
+.mc-mob-care-hero {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--mc-kit-sand-fill);
+  color: var(--mc-kit-sand-ink);
+}
+
+.mc-mob-care-hero__name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mc-mob-care-hero__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--mc-kit-sand-ink);
+}
+
+.mc-mob-care-hero__line svg {
+  flex: none;
+}
+
+/* A round glyph in the area's tint: an icon that is not a symptom keeps to sand. */
+.mc-mob-care-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--mc-kit-sand-fill);
+  color: var(--mc-kit-sand-deep);
+}
+
+/* The visit, as a page of a calendar. */
+.mc-mob-care-visit {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+}
+
+.mc-mob-care-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 58px;
+  min-height: 66px;
+  padding: 6px 2px;
+  border-radius: 14px;
+  background: var(--mc-kit-sand-fill);
+  color: var(--mc-kit-sand-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-mob-care-date__month,
+.mc-mob-care-date__weekday {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.mc-mob-care-date__day {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* A small date for the rows of earlier visits. */
+.mc-mob-care-date--sm {
+  width: 46px;
+  padding: 4px 2px;
+  border-radius: 12px;
+}
+
+.mc-mob-care-date--sm .mc-mob-care-date__day {
+  font-size: 22px;
+}
+
+.mc-mob-care-date--sm .mc-mob-care-date__month,
+.mc-mob-care-date--sm .mc-mob-care-date__weekday {
+  font-size: 14px;
+}
+
+/* No date yet: a dashed outline, never a made-up date. */
+.mc-mob-care-glyph--empty,
+.mc-mob-care-date--empty {
+  border: 1.5px dashed var(--mc-kit-missing);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.mc-mob-care-visit__title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.mc-mob-care-visit__reason {
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.mc-mob-care-visit__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-on-accent, #fff);
+  background: var(--primary, #1e4d44);
+  text-decoration: none;
+}
+
+/* The row that says a clinician has to be linked before a visit can be asked for. */
+.mc-mob-care-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  min-height: 52px;
+  border-radius: 16px;
+  background: var(--card-bg);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.mc-mob-care-link > span:first-of-type {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Lab results: a white tile so the sand stays with visits and the teal with medications. */
+.mc-mob-care-labtile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 128px;
+  padding: 14px;
+  border-radius: 20px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  transition: transform 150ms cubic-bezier(0.32, 0.72, 0, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-mob-care-labtile:active {
+  transform: scale(0.98);
+}
+
+.mc-mob-care-labtile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.mc-mob-care-note {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+.mc-mob-care-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Medications as pill dots: one per active medication, filled once today's dose is taken. */
+.mc-mob-care-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.mc-mob-care-pills i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--mc-kit-teal-deep);
+}
+
+.mc-mob-care-pills i[data-taken='false'] {
+  background: transparent;
+  border: 1.5px dashed var(--mc-kit-teal-ink);
+}
+
+.mc-mob-care-pills span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The four things to do from here. */
+.mc-mob-care-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mc-mob-care-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 108px;
+  padding: 14px;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.mc-mob-care-tool__label {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Rows of earlier visits sit inside one card. */
+.mc-mob-care-rows {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+}
+
+.mc-mob-care-rows > * + * {
+  border-top: 1px solid var(--border-hairline, rgba(27, 36, 34, 0.08));
+}
+
+.mc-mob-care-rows .mc-mob-row {
+  padding: 10px 14px;
+}
+
+.mc-mob-care-turn {
+  transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mc-mob-care-turn[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+/* On a phone the tool tiles are two by two; wide screens get the same tiles in one row. */
+@media (min-width: 768px) {
+  .mc-mob-care-tools {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-mob-care-labtile,
+  .mc-mob-care-turn {
+    transition: none;
+  }
+}
