@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.analytics.adaptive_inquiry import plan_questions
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.patient_bundle import PatientObservationBundle, load_patient_bundle
+from backend.app.core.database import ensure_pool_fresh
 from backend.app.analytics.unified_engine import EngineOptions, UnifiedClinicalEngine
 from backend.app.services import engine_switches
 from backend.app.analytics.eligibility import POSTMENOPAUSAL_STAGES, normalize_straw_stage
@@ -148,6 +149,7 @@ async def refresh_snapshot_isolated(
     bundle: Optional[PatientObservationBundle] = None,
 ) -> Optional[ClinicalStateSnapshot]:
     """Refreshes the snapshot in its own session so a failure cannot touch the caller's work."""
+    await ensure_pool_fresh()
     if triage_mode() == "off":
         return None
     try:

@@ -1,5 +1,6 @@
 """Deterministic time-series charts and differential screening endpoints."""
 
+import asyncio
 from datetime import datetime, date, timedelta, timezone
 from typing import Dict, List, Optional, Any, Literal
 from zoneinfo import ZoneInfo
@@ -7,9 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
-    User, PatientProfile, DoctorProfile, Assessment, Response, BleedingRecord,
+    User, PatientProfile, Assessment, Response, BleedingRecord,
     LabReport, LabAnalyte, PatientDoctorAccess, PatientMedication, MedicationLog,
     AnomalyAlert, AppointmentRequest,
 )
@@ -17,7 +18,12 @@ from backend.app.analytics.engine import DeterministicAnalyticsEngine
 from backend.app.analytics.differential import DifferentialScreeningEngine
 from backend.app.analytics.canonical_score import evaluate_eligibility_snapshot
 from backend.app.analytics.cycle_predictor import predict_next_period
-from backend.app.analytics.patient_bundle import build_patient_bundle, load_patient_bundle, resolve_as_of
+from backend.app.analytics.patient_bundle import (
+    build_patient_bundle,
+    load_longitudinal_records,
+    load_patient_bundle,
+    resolve_as_of,
+)
 from backend.app.analytics.unified_engine import EngineOptions, UnifiedClinicalEngine
 from backend.app.services import engine_switches
 from backend.app.analytics.forecasting import forecast_patient
@@ -31,7 +37,7 @@ from backend.app.analytics.overview_summary import (
     CORE_CANONICAL_CODES,
 )
 from backend.app.analytics.eligibility import evaluate_observation_eligibility
-from backend.app.api.deps import get_current_user
+from backend.app.api.deps import get_current_user, patient_profile_of, doctor_profile_of
 
 router = APIRouter()
 
@@ -40,9 +46,10 @@ async def _resolve_patient_target(
     patient_id: Optional[str], current_user: User, db: AsyncSession
 ) -> PatientProfile:
     """Validates authorization and returns target patient profile."""
+    # A patient's own profile was read together with the user by get_current_user, and a doctor's
+    # profile likewise, so neither costs another round trip before this endpoint's own reads.
     if current_user.role == "patient":
-        res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = res.scalars().first()
+        patient = await patient_profile_of(db, current_user)
         if not patient:
             raise HTTPException(status_code=404, detail="Patient profile not found.")
         return patient
@@ -50,8 +57,7 @@ async def _resolve_patient_target(
     elif current_user.role == "doctor":
         if not patient_id:
             raise HTTPException(status_code=400, detail="Doctor must provide patient_id query parameter.")
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
 
@@ -107,104 +113,72 @@ async def get_patient_overview(
 
     prev_start = local_today - timedelta(days=(2 * days) - 1)
 
-    # Optimized batch queries (1 per table, scoped strictly to patient_id)
-    assess_res = await db.execute(
-        select(Assessment)
-        .where(
-            Assessment.patient_id == patient.id,
-            Assessment.assessment_date >= prev_start,
-            Assessment.assessment_date <= local_today,
-        )
-        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
-        .options(selectinload(Assessment.responses))
-    )
-    assessments = assess_res.scalars().all()
-
-    meds_res = await db.execute(
-        select(PatientMedication).where(
-            PatientMedication.patient_id == patient.id,
-            PatientMedication.is_active == True,
-        )
-    )
-    medications = meds_res.scalars().all()
-    active_med_ids = [m.id for m in medications]
-
+    # One read per table, all asked at the same time. With a remote database each query costs
+    # about 200 ms, so nine queries one after the other took two seconds; together they take one
+    # round trip. Check-ins and bleeding come from the fetch every endpoint shares.
     curr_start = local_today - timedelta(days=days - 1)
-    if active_med_ids:
-        med_logs_res = await db.execute(
+    active_medication_ids = select(PatientMedication.id).where(
+        PatientMedication.patient_id == patient.id,
+        PatientMedication.is_active == True,  # noqa: E712
+    )
+
+    async def read_assessments(session: AsyncSession):
+        return (await session.execute(
+            select(Assessment)
+            .where(
+                Assessment.patient_id == patient.id,
+                Assessment.assessment_date >= prev_start,
+                Assessment.assessment_date <= local_today,
+            )
+            .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
+            .options(selectinload(Assessment.responses))
+        )).scalars().all()
+
+    async def read_medications(session: AsyncSession):
+        return (await session.execute(
+            select(PatientMedication).where(
+                PatientMedication.patient_id == patient.id,
+                PatientMedication.is_active == True,  # noqa: E712
+            )
+        )).scalars().all()
+
+    async def read_med_logs(session: AsyncSession):
+        return (await session.execute(
             select(MedicationLog)
             .where(
                 MedicationLog.patient_id == patient.id,
-                MedicationLog.medication_id.in_(active_med_ids),
+                MedicationLog.medication_id.in_(active_medication_ids),
                 MedicationLog.log_date >= curr_start,
                 MedicationLog.log_date <= local_today,
             )
             .order_by(MedicationLog.logged_at.asc())
-        )
-        med_logs = med_logs_res.scalars().all()
-    else:
-        med_logs = []
+        )).scalars().all()
 
-    labs_res = await db.execute(
-        select(LabReport).where(LabReport.patient_id == patient.id)
-    )
-    lab_reports = labs_res.scalars().all()
+    async def read_labs(session: AsyncSession):
+        return (await session.execute(
+            select(LabReport).where(LabReport.patient_id == patient.id)
+        )).scalars().all()
 
-    alerts_res = await db.execute(
-        select(AnomalyAlert).where(AnomalyAlert.patient_id == patient.id)
-    )
-    alerts = alerts_res.scalars().all()
+    async def read_alerts(session: AsyncSession):
+        return (await session.execute(
+            select(AnomalyAlert).where(AnomalyAlert.patient_id == patient.id)
+        )).scalars().all()
 
-    appts_res = await db.execute(
-        select(AppointmentRequest)
-        .where(AppointmentRequest.patient_id == patient.id)
-        .order_by(AppointmentRequest.created_at.desc())
-    )
-    appointments = appts_res.scalars().all()
+    async def read_appointments(session: AsyncSession):
+        return (await session.execute(
+            select(AppointmentRequest)
+            .where(AppointmentRequest.patient_id == patient.id)
+            .order_by(AppointmentRequest.created_at.desc())
+        )).scalars().all()
 
-    # Fetch bleeding records for Next Predicted Period engine
-    bleeding_res = await db.execute(
-        select(BleedingRecord)
-        .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
+    records_fetch = asyncio.ensure_future(load_longitudinal_records(patient.id))
+    assessments, medications, med_logs, lab_reports, alerts, appointments = await gather_sessions(
+        read_assessments, read_medications, read_med_logs, read_labs, read_alerts, read_appointments
     )
-    bleeding_dicts = [
-        {
-            "status": b.status,
-            "duration_days": b.duration_days,
-            "has_clots": b.has_clots,
-            "basal_body_temp": b.basal_body_temp,
-            "pelvic_pain_intensity": b.pelvic_pain_intensity,
-            "record_date": str(b.record_date),
-        }
-        for b in bleeding_res.scalars().all()
-    ]
-
-    # Compute lifetime 30-day diagnostic observation eligibility + continuity + canonical score across all-time assessments
-    all_resp_res = await db.execute(
-        select(
-            Response.question_code,
-            Response.intensity,
-            Response.notes,
-            Assessment.assessment_date,
-            Assessment.id,
-            Assessment.completed_at,
-        )
-        .join(Assessment, Response.assessment_id == Assessment.id)
-        .where(Assessment.patient_id == patient.id)
-        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
-    )
-    all_time_daily_records = [
-        {
-            "question_code": q_code,
-            "intensity": intensity,
-            "notes": notes,
-            "date": str(a_date),
-            "assessment_id": a_id,
-            "completed_at": comp_at,
-        }
-        for q_code, intensity, notes, a_date, a_id, comp_at in all_resp_res.all()
-    ]
+    active_med_ids = [m.id for m in medications]
+    records = await records_fetch
+    bleeding_dicts = records["bleeding_records"]
+    all_time_daily_records = records["daily_records"]
     eligibility = evaluate_eligibility_snapshot(all_time_daily_records, today=local_today)
 
     merged_meds_for_cycle: List[Any] = list(medications) + list(patient.current_medications or [])
@@ -416,70 +390,14 @@ async def get_differential_screenings(
     """Evaluates longitudinal data against the 15-condition differential screening matrix."""
     patient = await _resolve_patient_target(patient_id, current_user, db)
 
-    # Fetch daily symptoms ordered chronologically (including assessment_id & completed_at for backfill guard)
-    resp_res = await db.execute(
-        select(Response, Assessment.assessment_date, Assessment.id, Assessment.completed_at)
-        .join(Assessment, Response.assessment_id == Assessment.id)
-        .where(Assessment.patient_id == patient.id)
-        .order_by(Assessment.assessment_date.asc(), Assessment.completed_at.asc())
-    )
-    daily_records_dict = [
-        {
-            "question_code": r.Response.question_code,
-            "intensity": r.Response.intensity,
-            "notes": r.Response.notes,
-            "date": str(r.assessment_date),
-            "assessment_id": r.id,
-            "completed_at": r.completed_at,
-        }
-        for r in resp_res.all()
-    ]
-
-    # Fetch bleeding records ordered chronologically
-    bleeding_res = await db.execute(
-        select(BleedingRecord)
-        .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.asc(), BleedingRecord.created_at.asc())
-    )
-    bleeding_dicts = [
-        {
-            "status": b.status,
-            "duration_days": b.duration_days,
-            "has_clots": b.has_clots,
-            "basal_body_temp": b.basal_body_temp,
-            "pelvic_pain_intensity": b.pelvic_pain_intensity,
-            "record_date": str(b.record_date),
-        }
-        for b in bleeding_res.scalars().all()
-    ]
-
-    # Fetch verified lab markers ordered chronologically WITH report_date & unit for SI conversion & TTL
-    labs_res = await db.execute(
-        select(LabAnalyte, LabReport.report_date, LabReport.created_at)
-        .join(LabReport, LabAnalyte.lab_report_id == LabReport.id)
-        .where(LabReport.patient_id == patient.id, LabAnalyte.is_verified_by_user == True)
-        .order_by(LabReport.report_date.asc().nulls_first(), LabReport.created_at.asc())
-    )
-    lab_rows = labs_res.all()
-    verified_labs = {analyte.analyte_name: analyte.numeric_value for analyte, _, _ in lab_rows}
-    lab_observations = [
-        {
-            "analyte_name": analyte.analyte_name,
-            "numeric_value": analyte.numeric_value,
-            "unit": analyte.unit,
-            "report_date": r_date,
-            "created_at": c_at,
-        }
-        for analyte, r_date, c_at in lab_rows
-    ]
-
-    meds_res = await db.execute(
-        select(PatientMedication).where(
-            PatientMedication.patient_id == patient.id,
-            PatientMedication.is_active == True,
-        )
-    )
-    merged_meds: List[Any] = list(meds_res.scalars().all()) + list(patient.current_medications or [])
+    # Check-ins, bleeding, labs and medications are the same records every analytics endpoint
+    # needs. They are fetched once and shared with the other requests this page is making.
+    records = await load_longitudinal_records(patient.id)
+    daily_records_dict = records["daily_records"]
+    bleeding_dicts = records["bleeding_records"]
+    verified_labs = records["verified_labs"]
+    lab_observations = records["lab_observations"]
+    merged_meds: List[Any] = list(records["medications"]) + list(patient.current_medications or [])
 
     eligibility = evaluate_eligibility_snapshot(daily_records_dict)
     surg = patient.surgical_history if isinstance(patient.surgical_history, dict) else {}
@@ -569,12 +487,18 @@ async def get_unified_clinical_state(
     """
     patient = await _resolve_patient_target(patient_id, current_user, db)
     as_of, as_of_source = resolve_as_of(client_date, tz)
-    bundle = await load_patient_bundle(db, patient, as_of, clock_source=as_of_source)
-
-    open_alerts = (await db.execute(open_alerts_statement(patient.id))).scalars().all()
-
     options = _require_engine()
-    feedback = await load_feedback_summary(db, patient_ids=[patient.id]) if options.feedback_summary else {}
+
+    async def read_alerts(session: AsyncSession):
+        return (await session.execute(open_alerts_statement(patient.id))).scalars().all()
+
+    async def read_feedback(session: AsyncSession):
+        return await load_feedback_summary(session, patient_ids=[patient.id]) if options.feedback_summary else {}
+
+    records_fetch = asyncio.ensure_future(load_longitudinal_records(patient.id))
+    open_alerts, feedback = await gather_sessions(read_alerts, read_feedback)
+    await records_fetch
+    bundle = await load_patient_bundle(db, patient, as_of, clock_source=as_of_source)
     state = UnifiedClinicalEngine.evaluate_patient(bundle, open_alerts=open_alerts, feedback=feedback, options=options)
     return {
         "as_of": as_of.isoformat(),

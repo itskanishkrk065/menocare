@@ -1,0 +1,1212 @@
+/* ---------------------------------------------------------------------------------------------
+   The doctor's phone screens. Everything is scoped to .mc-dr-*; the few rules that reach into the
+   frame's classes do so only inside a .mc-dr-* parent, so no other screen is affected.
+   Colours come from the theme variables so the four editorial palettes and dark mode carry over.
+   --------------------------------------------------------------------------------------------- */
+
+/* ------------------------------------------------------------------------------ Section head */
+/* An eyebrow title with a full-height link on the right: the link's 44pt hit area reaches up
+   into the gap above the section instead of pushing the content down. */
+.mc-dr-sechead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: -8px 0 2px;
+  padding: 0 4px;
+}
+
+.mc-dr-sechead__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mc-dr-sechead__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-dr-sechead__count[data-tone='urgent'] {
+  background: var(--blush-fill);
+  color: var(--blush-text);
+}
+
+.mc-dr-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px;
+  margin-right: -4px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 140ms ease;
+}
+
+.mc-dr-link:active {
+  opacity: 0.55;
+}
+
+.mc-dr-link svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* --------------------------------------------------------------------------------- Stat tiles */
+.mc-dr-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mc-dr-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 80px;
+  padding: 12px 10px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms ease, background-color 160ms ease;
+}
+
+.mc-dr-stat:active {
+  transform: scale(0.97);
+  background: color-mix(in srgb, var(--card-bg) 96%, var(--primary));
+}
+
+.mc-dr-stat__value {
+  max-width: 100%;
+  font-size: 27px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-dr-stat__label {
+  font-size: 11.5px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* A card that holds one kind of row. Swipe rows stack into it without rounding off inside. */
+.mc-dr-list {
+  border-radius: 18px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  box-shadow: var(--mc-shadow-card);
+  overflow: hidden;
+}
+
+.mc-dr-list > .mc-mob-swipe {
+  border-radius: 0;
+}
+
+.mc-dr-list > * + .mc-dr-row,
+.mc-dr-list > .mc-mob-swipe + .mc-mob-swipe > .mc-dr-row {
+  border-top: 1px solid var(--border-hairline, rgba(27, 36, 34, 0.08));
+}
+
+/* A row: an optional coloured band on the left, then the content. */
+.mc-dr-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  background: var(--card-bg);
+}
+
+.mc-dr-band {
+  flex: none;
+  width: 5px;
+  background: var(--mc-dr-band, transparent);
+}
+
+/* The part of a row that opens something. Spans only: a button holds phrasing content. */
+.mc-dr-row__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 11px 4px 11px 12px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.mc-dr-row__main:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mc-dr-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-dr-row__meta {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-dr-row__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+/* ------------------------------------------------------------------------ Queue: tier group */
+.mc-dr-tier {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.mc-dr-tier:not(:disabled):active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-tier:disabled {
+  cursor: default;
+}
+
+.mc-dr-tier__band {
+  flex: none;
+  width: 6px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--mc-dr-band, var(--border-strong));
+}
+
+.mc-dr-tier__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.mc-dr-tier__hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mc-dr-tier__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-dr-tier[data-tone='urgent'] .mc-dr-tier__count {
+  color: #fff;
+  background: var(--mc-dr-band);
+}
+
+.mc-dr-tier[data-empty='true'] {
+  opacity: 0.6;
+}
+
+.mc-dr-tier[data-empty='true'] .mc-dr-tier__label {
+  font-weight: 600;
+}
+
+.mc-dr-tier__chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.mc-dr-tier[data-open='true'] .mc-dr-tier__chev {
+  transform: rotate(180deg);
+}
+
+/* ---------------------------------------------------------------------------- Queue: a row */
+.mc-dr-qrow {
+  display: flex;
+  align-items: stretch;
+}
+
+.mc-dr-qrow__main {
+  gap: 4px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.mc-dr-qrow[data-resolved='true'] .mc-dr-qrow__main {
+  opacity: 0.55;
+}
+
+.mc-dr-qrow__name {
+  font-size: 15.5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mc-dr-qrow__score {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Why now": the engine's first reason, whole. */
+.mc-dr-qrow__why {
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* One more reason on one line, with the status at its end. */
+.mc-dr-qrow__more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.mc-dr-qrow__more-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-dr-qrow__pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.mc-dr-qrow__engine {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A resolved or dimmed row keeps its actions usable. */
+.mc-dr-row .mc-mob-iconbtn {
+  align-self: center;
+  color: var(--text-secondary);
+}
+
+/* ------------------------------------------------------------------------------ Patients */
+/* The review-status control keeps its three labels on one line, down to the narrowest phones. */
+.mc-dr-sticky .mc-mob-seg__item {
+  padding: 0 4px;
+}
+
+.mc-dr-sticky .mc-mob-seg__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 350px) {
+  .mc-dr-sticky .mc-mob-seg__label {
+    font-size: 13px;
+  }
+}
+
+.mc-dr-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 -16px;
+  padding: 6px 16px 10px;
+  background: var(--page-bg);
+}
+
+.mc-dr-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 5px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mc-dr-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.mc-dr-search > svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--text-muted);
+}
+
+.mc-dr-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 16px;
+  outline: none;
+}
+
+.mc-dr-search__input::placeholder {
+  color: var(--text-muted);
+}
+
+.mc-dr-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+
+.mc-dr-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.mc-dr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.mc-dr-chip:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-chip__value {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.mc-dr-chip svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.mc-dr-chip[data-active='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--primary);
+}
+
+.mc-dr-chip[data-active='true'] .mc-dr-chip__value {
+  color: var(--primary);
+}
+
+.mc-dr-prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 70px;
+  padding: 10px 4px 10px 12px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.mc-dr-prow:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-prow__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mc-dr-prow__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.mc-dr-prow__meta {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "6 of 9 patients", with a Clear link at its end when the list is narrowed. */
+.mc-dr-countrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin: -6px 0 2px;
+  padding: 0 4px;
+}
+
+.mc-dr-count {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------------------ Today */
+.mc-dr-alert {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 14px;
+}
+
+.mc-dr-alert__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-dr-alert__name {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Severity and time: short facts, on one line. */
+.mc-dr-alert__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mc-dr-alert__when {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-dr-alert__condition {
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.mc-dr-ack {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 78px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--accent-soft, #e4f0ec);
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.mc-dr-ack:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.mc-dr-ack:disabled {
+  opacity: 0.6;
+}
+
+.mc-dr-ack svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* "N more": the last row of a list that continues on another screen. */
+.mc-dr-alert__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  border-top: 1px solid var(--border-hairline, rgba(27, 36, 34, 0.08));
+  background: transparent;
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.mc-dr-alert__more:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-alert__more svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mc-dr-door {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 116px;
+  padding: 14px;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.mc-dr-door__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mc-dr-door__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mc-dr-door__sub {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------------------ Sheets */
+.mc-dr-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.mc-dr-sheet__subject {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mc-dr-sheet__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mc-dr-sheet__name {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-dr-sheet__meta {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.mc-dr-sheet__copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.mc-dr-sheet__label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mc-dr-sheet > .mc-dr-sheet__label {
+  margin-bottom: -8px;
+}
+
+/* The label of the note, with a key that closes the phone's keyboard once it is open. */
+.mc-dr-sheet__noterow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.mc-dr-sheet__done {
+  min-width: 60px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--accent-soft, #e4f0ec);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-dr-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--surface-secondary, #eff2f0);
+}
+
+.mc-dr-reasons li {
+  display: flex;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.mc-dr-reasons li + li {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline, rgba(27, 36, 34, 0.08));
+}
+
+.mc-dr-reasons__n {
+  flex: none;
+  min-width: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-dr-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mc-dr-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.mc-dr-choice:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-choice[data-selected='true'] {
+  border-color: var(--primary);
+  background: var(--accent-soft, #e4f0ec);
+}
+
+/* A choice without a colour band, such as a stage or a sort order. */
+.mc-dr-choice--plain {
+  padding-left: 16px;
+}
+
+.mc-dr-choice[data-selected='true'] .mc-dr-choice__check {
+  color: var(--primary);
+}
+
+.mc-dr-choice__band {
+  flex: none;
+  width: 6px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--mc-dr-band, var(--border-strong));
+}
+
+.mc-dr-choice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mc-dr-choice__hint {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* A second line under a choice's label. */
+.mc-dr-choice__sub {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.mc-dr-choice__check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--primary);
+}
+
+.mc-dr-note {
+  display: block;
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mc-dr-note:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.mc-dr-note::placeholder {
+  color: var(--text-muted);
+}
+
+.mc-dr-fielderror {
+  margin: -8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--blush-text);
+}
+
+.mc-dr-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.mc-dr-actions[data-stacked='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mc-dr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.mc-dr-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.mc-dr-btn:disabled {
+  opacity: 0.45;
+}
+
+.mc-dr-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mc-dr-btn[data-variant='primary'] {
+  background: var(--primary);
+  color: var(--text-on-accent);
+}
+
+.mc-dr-btn[data-variant='quiet'] {
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+}
+
+.mc-dr-btn[data-variant='confirm'] {
+  background: var(--status-success, #1F6F54);
+  color: #fff;
+}
+
+/* An action listed in a sheet: a full-width row with its icon and a line of explanation. */
+.mc-dr-act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px 8px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--mc-studio-border, rgba(27, 36, 34, 0.08));
+  background: var(--card-bg);
+  color: var(--text-primary);
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-dr-act:active {
+  background: var(--surface-hover, #e6ece9);
+}
+
+.mc-dr-act__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--accent-soft, #e4f0ec);
+  color: var(--primary);
+}
+
+.mc-dr-act__icon > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mc-dr-act__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mc-dr-act__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mc-dr-act__sub {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.mc-dr-act svg.mc-dr-act__chev {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------------------------ Notes */
+.mc-dr-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft, #e4f0ec);
+  color: var(--sage-text);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.mc-dr-bar > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.mc-dr-bar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mc-dr-bar[data-tone='caution'] {
+  border-color: var(--caution-border, rgba(201, 150, 53, 0.45));
+  background: var(--butter-fill);
+  color: var(--butter-text);
+}
+
+.mc-dr-bar[data-tone='error'] {
+  border-color: var(--urgent-border, rgba(201, 106, 85, 0.4));
+  background: var(--blush-fill);
+  color: var(--blush-text);
+}
+
+.mc-dr-bar__link {
+  flex: none;
+  min-height: 32px;
+  align-self: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-dr-hint {
+  margin: 0;
+  padding: 0 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* A quiet line inside a card: what is free when nothing is due. */
+.mc-dr-free {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+}
+
+.mc-dr-free__title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.mc-dr-free__sub {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* A round button at the end of a row: at least 44pt, drawn small. */
+.mc-dr-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.mc-dr-round:active {
+  background: var(--surface-hover, #e6ece9);
+  transform: scale(0.94);
+}
+
+.mc-dr-round svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mc-dr-round[data-emphasis='true'] {
+  background: var(--accent-soft, #e4f0ec);
+  color: var(--primary);
+}
+
+/* The same button when it sits inside an already tappable field. */
+.mc-dr-round--inset {
+  width: 40px;
+  height: 40px;
+}
+
+/* ------------------------------------------------------------------------------ Motion */
+@media (prefers-reduced-motion: reduce) {
+  .mc-dr-stat,
+  .mc-dr-link,
+  .mc-dr-row__main,
+  .mc-dr-prow,
+  .mc-dr-ack,
+  .mc-dr-tier,
+  .mc-dr-tier__chev,
+  .mc-dr-chip,
+  .mc-dr-choice,
+  .mc-dr-btn,
+  .mc-dr-round,
+  .mc-dr-search {
+    transition: none;
+  }
+}

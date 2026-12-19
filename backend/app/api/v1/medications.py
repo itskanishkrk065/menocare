@@ -8,10 +8,10 @@ from sqlalchemy import select, and_, delete
 from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 
-from backend.app.core.database import get_db
-from backend.app.models import User, PatientProfile, DoctorProfile, PatientDoctorAccess, PatientMedication, MedicationLog
+from backend.app.core.database import gather_sessions, get_db
+from backend.app.models import User, PatientProfile, PatientDoctorAccess, PatientMedication, MedicationLog
 from backend.app.analytics.patient_bundle import invalidate_patient_records
-from backend.app.api.deps import get_current_user, get_current_patient
+from backend.app.api.deps import get_current_user, get_current_patient, patient_profile_of, doctor_profile_of
 
 router = APIRouter()
 
@@ -34,16 +34,15 @@ async def list_medications(
     target_patient_id: Optional[str] = None
 
     if current_user.role == "patient":
-        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        p = p_res.scalars().first()
+        # The profile was read together with the user; the reads below need its id and are asked together.
+        p = await patient_profile_of(db, current_user)
         if not p:
             raise HTTPException(status_code=404, detail="Patient profile not found.")
         target_patient_id = p.id
     elif current_user.role == "doctor":
         if not patient_id:
             raise HTTPException(status_code=400, detail="patient_id is required for clinician lookup.")
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
         access_res = await db.execute(
@@ -61,25 +60,28 @@ async def list_medications(
 
     today = date.today()
 
-    # Query active medications
-    meds_res = await db.execute(
-        select(PatientMedication)
-        .where(
-            PatientMedication.patient_id == target_patient_id,
-            PatientMedication.is_active == True,
-        )
-        .order_by(PatientMedication.created_at.asc())
-    )
-    medications = meds_res.scalars().all()
+    # Query active medications and today's logs. They do not depend on each other, so they are
+    # asked at the same time instead of one after the other.
+    async def read_medications(session: AsyncSession):
+        return (await session.execute(
+            select(PatientMedication)
+            .where(
+                PatientMedication.patient_id == target_patient_id,
+                PatientMedication.is_active == True,
+            )
+            .order_by(PatientMedication.created_at.asc())
+        )).scalars().all()
 
-    # Query today's logs
-    logs_res = await db.execute(
-        select(MedicationLog).where(
-            MedicationLog.patient_id == target_patient_id,
-            MedicationLog.log_date == today,
-        )
-    )
-    taken_med_ids = {log.medication_id for log in logs_res.scalars().all() if log.taken}
+    async def read_todays_logs(session: AsyncSession):
+        return (await session.execute(
+            select(MedicationLog).where(
+                MedicationLog.patient_id == target_patient_id,
+                MedicationLog.log_date == today,
+            )
+        )).scalars().all()
+
+    medications, todays_logs = await gather_sessions(read_medications, read_todays_logs)
+    taken_med_ids = {log.medication_id for log in todays_logs if log.taken}
 
     results = []
     for m in medications:
@@ -229,14 +231,13 @@ async def get_adherence_stats(
     """Computes real 30-day compliance rate percentage and consecutive daily streak."""
     target_patient_id: Optional[str] = None
     if current_user.role == "patient":
-        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        p = p_res.scalars().first()
+        # The profile was read together with the user; the reads below need its id and are asked together.
+        p = await patient_profile_of(db, current_user)
         target_patient_id = p.id if p else None
     elif current_user.role == "doctor":
         if not patient_id:
             raise HTTPException(status_code=400, detail="patient_id is required for clinician lookup.")
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
         access_res = await db.execute(
@@ -266,31 +267,41 @@ async def get_adherence_stats(
     if not target_patient_id:
         return empty_payload
 
-    meds_res = await db.execute(
-        select(PatientMedication).where(
-            PatientMedication.patient_id == target_patient_id,
-            PatientMedication.is_active == True,
-        )
+    active_medication_ids = select(PatientMedication.id).where(
+        PatientMedication.patient_id == target_patient_id,
+        PatientMedication.is_active == True,
     )
-    active_meds = meds_res.scalars().all()
+    today = date.today()
+
+    # Query active medications and the taken logs against them. The logs select the same active
+    # medications through a subquery, so they do not wait for the medications and the two are
+    # asked at the same time. With no active medication the logs are empty and the empty payload
+    # is still returned below, as before.
+    async def read_active_medications(session: AsyncSession):
+        return (await session.execute(
+            select(PatientMedication).where(
+                PatientMedication.patient_id == target_patient_id,
+                PatientMedication.is_active == True,
+            )
+        )).scalars().all()
+
+    async def read_taken_logs(session: AsyncSession):
+        return (await session.execute(
+            select(MedicationLog).where(
+                MedicationLog.patient_id == target_patient_id,
+                MedicationLog.medication_id.in_(active_medication_ids),
+                MedicationLog.taken == True,
+                MedicationLog.log_date <= today,
+            )
+        )).scalars().all()
+
+    active_meds, taken_logs = await gather_sessions(read_active_medications, read_taken_logs)
     active_count = len(active_meds)
 
     if active_count == 0:
         return empty_payload
 
-    active_med_ids = [m.id for m in active_meds]
-    today = date.today()
     window_start = today - timedelta(days=29)
-
-    logs_res = await db.execute(
-        select(MedicationLog).where(
-            MedicationLog.patient_id == target_patient_id,
-            MedicationLog.medication_id.in_(active_med_ids),
-            MedicationLog.taken == True,
-            MedicationLog.log_date <= today,
-        )
-    )
-    taken_logs = logs_res.scalars().all()
 
     logs_30d_pairs = {
         (log.medication_id, log.log_date)

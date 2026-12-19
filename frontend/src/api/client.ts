@@ -99,7 +99,22 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(
+// Requests already on their way, by endpoint. Several parts of a page often ask for the same
+// thing at the same moment (two panels that both need the clinical state, a card and its chart);
+// one trip serves all of them instead of the server doing the same work twice.
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+export function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const isGet = (options.method || 'GET').toUpperCase() === 'GET';
+  if (!isGet || options.signal) return performRequest<T>(endpoint, options);
+  const pending = inFlightGets.get(endpoint) as Promise<T> | undefined;
+  if (pending) return pending;
+  const request = performRequest<T>(endpoint, options).finally(() => inFlightGets.delete(endpoint));
+  inFlightGets.set(endpoint, request);
+  return request;
+}
+
+async function performRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {

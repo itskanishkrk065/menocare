@@ -14,7 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { api } from '../../api/client';
-import { SymptomTrendsChart } from '../patient/SymptomTrendsChart';
+import { SymptomTrendsChart } from '../shared/charts/lazy';
 
 interface PatientDeepDiveProps {
   patientId: string;

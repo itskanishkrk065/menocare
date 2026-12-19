@@ -2,17 +2,18 @@
 
 from datetime import date
 from typing import Optional
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
-    User, DoctorProfile, DoctorPrioritisationTask, PatientProfile, AlertFeedback, AnomalyAlert,
+    User, DoctorProfile, DoctorPrioritisationTask, AlertFeedback, AnomalyAlert,
     ClinicalStateSnapshot, PatientDoctorAccess,
 )
 from backend.app.api.deps import get_current_user, get_current_doctor
+from backend.app.api.v1.panel_reads import linked_patients_with_users
 from backend.app.services.feedback_service import evidence_for, load_feedback_summary, record_feedback
 from backend.app.services.prioritisation_service import PatientPrioritisationService
 
@@ -36,19 +37,15 @@ async def get_triage_queue(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves ranked doctor triage queue with linked patient info, transparent scores, and evidence."""
+    # The queue is built from this doctor's active patients. Their profiles (each with its user,
+    # in one SELECT) are only needed to build the response, so they are read while the queue
+    # refreshes, beside its first query, instead of one after the other on the request's session.
+    # The profiles are looked up by id below, so the order of the rows does not matter.
+    profiles_fetch = asyncio.ensure_future(
+        gather_sessions(lambda session: linked_patients_with_users(session, doctor.id))
+    )
     tasks = await PatientPrioritisationService.refresh_doctor_triage_queue(db, doctor.id)
-
-    # Fetch patient profiles for returned tasks
-    patient_ids = [t.patient_id for t in tasks]
-    patients_map = {}
-    if patient_ids:
-        p_res = await db.execute(
-            select(PatientProfile)
-            .where(PatientProfile.id.in_(patient_ids))
-            .options(selectinload(PatientProfile.user))
-        )
-        for p in p_res.scalars().all():
-            patients_map[p.id] = p
+    patients_map = (await profiles_fetch)[0]
 
     results = []
     for t in tasks:

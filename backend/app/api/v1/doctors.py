@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
     User, DoctorProfile, DoctorPracticeCode, PatientDoctorAccess, PatientProfile,
     AnomalyAlert, AuditLog, AppointmentRequest, DoctorClinicalNote, LabReport,
@@ -20,6 +20,12 @@ from backend.app.clinical.instruments import calculate_mrs_score
 from backend.app.analytics.overview_summary import CODE_ALIASES, NON_SYMPTOM_CORE_CODES
 from backend.app.schemas import DoctorProfileResponse, PracticeCodeResponse
 from backend.app.api.deps import get_current_user, get_current_doctor
+from backend.app.api.v1.panel_reads import (
+    active_links,
+    alerts_of,
+    linked_patients_with_users,
+    patient_name_of,
+)
 
 router = APIRouter()
 
@@ -222,27 +228,56 @@ async def list_authorized_patients(
     db: AsyncSession = Depends(get_db),
 ):
     """Lists all active patients linked to this doctor with comprehensive clinical findings."""
-    links_res = await db.execute(
-        select(PatientDoctorAccess)
-        .where(PatientDoctorAccess.doctor_id == doctor.id, PatientDoctorAccess.status == "active")
-        .options(
-            selectinload(PatientDoctorAccess.patient).selectinload(PatientProfile.user),
-            selectinload(PatientDoctorAccess.patient).selectinload(PatientProfile.alerts),
-        )
+    # The links and the patients behind them (each with its user, in one SELECT) do not depend
+    # on each other, so they are asked at the same time.
+    links, patients = await gather_sessions(
+        lambda session: active_links(session, doctor.id),
+        lambda session: linked_patients_with_users(session, doctor.id),
     )
-    links = links_res.scalars().all()
-    active_patient_ids = [link.patient.id for link in links if link.patient and link.patient.user]
+    active_patient_ids = [
+        link.patient_id for link in links
+        if link.patient_id in patients and patients[link.patient_id].user is not None
+    ]
 
     mrs_by_patient: Dict[str, tuple[Optional[date], int]] = {}
     active_meds_by_patient: Dict[str, List[PatientMedication]] = {pid: [] for pid in active_patient_ids}
     inactive_meds_by_patient: Dict[str, set[str]] = {pid: set() for pid in active_patient_ids}
+    alerts_by_patient: Dict[str, List[AnomalyAlert]] = {}
     if active_patient_ids:
-        meds_res = await db.execute(
-            select(PatientMedication)
-            .where(PatientMedication.patient_id.in_(active_patient_ids))
-            .order_by(PatientMedication.created_at.asc())
+        # The alerts are selected by the links' patient ids, the medications and the MRS answers
+        # by the patients that have a user, so all three follow the links. They do not depend on
+        # each other and are asked at the same time.
+        async def read_alerts(session: AsyncSession):
+            return await alerts_of(session, list(dict.fromkeys(link.patient_id for link in links)))
+
+        async def read_medications(session: AsyncSession):
+            return (await session.execute(
+                select(PatientMedication)
+                .where(PatientMedication.patient_id.in_(active_patient_ids))
+                .order_by(PatientMedication.created_at.asc())
+            )).scalars().all()
+
+        async def read_mrs_answers(session: AsyncSession):
+            return (await session.execute(
+                select(
+                    Assessment.patient_id,
+                    Assessment.id,
+                    Assessment.assessment_date,
+                    Response.question_code,
+                    Response.intensity,
+                )
+                .join(Response, Response.assessment_id == Assessment.id)
+                .where(
+                    Assessment.patient_id.in_(active_patient_ids),
+                    Response.question_code.like("MRS_%"),
+                )
+                .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
+            )).all()
+
+        alerts_by_patient, medication_rows, mrs_rows = await gather_sessions(
+            read_alerts, read_medications, read_mrs_answers
         )
-        for m in meds_res.scalars().all():
+        for m in medication_rows:
             if m.is_active:
                 active_meds_by_patient.setdefault(m.patient_id, []).append(m)
             else:
@@ -253,25 +288,10 @@ async def list_authorized_patients(
                     if m_dosage:
                         inactive_meds_by_patient[m.patient_id].add(f"{m_name} ({m_dosage})".lower())
 
-        mrs_res = await db.execute(
-            select(
-                Assessment.patient_id,
-                Assessment.id,
-                Assessment.assessment_date,
-                Response.question_code,
-                Response.intensity,
-            )
-            .join(Response, Response.assessment_id == Assessment.id)
-            .where(
-                Assessment.patient_id.in_(active_patient_ids),
-                Response.question_code.like("MRS_%"),
-            )
-            .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
-        )
         latest_aid_by_patient: Dict[str, str] = {}
         latest_date_by_patient: Dict[str, Optional[date]] = {}
         mrs_responses_by_patient: Dict[str, Dict[str, int]] = {}
-        for p_id, a_id, a_date, q_code, intensity in mrs_res.all():
+        for p_id, a_id, a_date, q_code, intensity in mrs_rows:
             if p_id not in latest_aid_by_patient:
                 latest_aid_by_patient[p_id] = a_id
                 latest_date_by_patient[p_id] = a_date
@@ -288,11 +308,12 @@ async def list_authorized_patients(
 
     patient_list = []
     for link in links:
-        patient = link.patient
-        if not patient or not patient.user:
+        patient = patients.get(link.patient_id)
+        if patient is None or patient.user is None:
             continue
 
-        unack_alerts = [a for a in patient.alerts if not a.is_acknowledged_by_doctor]
+        patient_alerts = alerts_by_patient.get(patient.id, [])
+        unack_alerts = [a for a in patient_alerts if not a.is_acknowledged_by_doctor]
         has_red_flags = any(a.severity_level in ["urgent", "emergency"] for a in unack_alerts)
 
         alerts_summary = [
@@ -306,7 +327,7 @@ async def list_authorized_patients(
                 "is_acknowledged_by_doctor": a.is_acknowledged_by_doctor,
                 "created_at": a.created_at.strftime("%Y-%m-%d") if a.created_at else None,
             }
-            for a in patient.alerts
+            for a in patient_alerts
         ]
 
         hist_date, hist_mrs = _extract_history_mrs(patient.surgical_history)
@@ -376,57 +397,71 @@ async def get_doctor_overview(
     db: AsyncSession = Depends(get_db),
 ):
     """Clinical Command Center KPI metrics: patient counts, alerts, appointments."""
-    # 1. Total linked patients
-    p_count_res = await db.execute(
-        select(func.count(PatientDoctorAccess.id)).where(
-            PatientDoctorAccess.doctor_id == doctor.id,
-            PatientDoctorAccess.status == "active",
-        )
-    )
-    total_patients = p_count_res.scalar() or 0
-
-    # 2. Alerts breakdown
-    alerts_res = await db.execute(
-        select(AnomalyAlert)
-        .join(PatientDoctorAccess, PatientDoctorAccess.patient_id == AnomalyAlert.patient_id)
-        .where(
-            PatientDoctorAccess.doctor_id == doctor.id,
-            PatientDoctorAccess.status == "active",
-            AnomalyAlert.is_acknowledged_by_doctor == False,
-        )
-    )
-    alerts = alerts_res.scalars().all()
-    critical_alerts = [a for a in alerts if a.severity_level in ["urgent", "emergency"]]
-
-    # 3. Scheduled appointments for today & upcoming (active linked patients only)
+    # 1-5. Five reads that do not depend on each other, asked at the same time instead of one
+    # after the other: with a remote database each round trip costs about 100 ms, so one by one
+    # they took several times as long. The patients named by today's appointments are read with
+    # their users in one SELECT (panel_reads.linked_patients_with_users).
     today = date.today()
     active_patients_subq = select(PatientDoctorAccess.patient_id).where(
         PatientDoctorAccess.doctor_id == doctor.id,
         PatientDoctorAccess.status == "active",
     )
-    appts_res = await db.execute(
-        select(AppointmentRequest)
-        .where(
-            AppointmentRequest.doctor_id == doctor.id,
-            AppointmentRequest.patient_id.in_(active_patients_subq),
-        )
-        .order_by(AppointmentRequest.requested_date.asc())
-        .options(selectinload(AppointmentRequest.patient).selectinload(PatientProfile.user))
+
+    async def read_patient_count(session: AsyncSession):
+        return (await session.execute(
+            select(func.count(PatientDoctorAccess.id)).where(
+                PatientDoctorAccess.doctor_id == doctor.id,
+                PatientDoctorAccess.status == "active",
+            )
+        )).scalar() or 0
+
+    async def read_alerts(session: AsyncSession):
+        return (await session.execute(
+            select(AnomalyAlert)
+            .join(PatientDoctorAccess, PatientDoctorAccess.patient_id == AnomalyAlert.patient_id)
+            .where(
+                PatientDoctorAccess.doctor_id == doctor.id,
+                PatientDoctorAccess.status == "active",
+                AnomalyAlert.is_acknowledged_by_doctor == False,
+            )
+        )).scalars().all()
+
+    async def read_appointments(session: AsyncSession):
+        return (await session.execute(
+            select(AppointmentRequest)
+            .where(
+                AppointmentRequest.doctor_id == doctor.id,
+                AppointmentRequest.patient_id.in_(active_patients_subq),
+            )
+            .order_by(AppointmentRequest.requested_date.asc())
+        )).scalars().all()
+
+    async def read_stage_counts(session: AsyncSession):
+        return (await session.execute(
+            select(PatientProfile.straw_stage, func.count(PatientProfile.id))
+            .join(PatientDoctorAccess, PatientDoctorAccess.patient_id == PatientProfile.id)
+            .where(
+                PatientDoctorAccess.doctor_id == doctor.id,
+                PatientDoctorAccess.status == "active",
+            )
+            .group_by(PatientProfile.straw_stage)
+        )).all()
+
+    # 1. Total linked patients
+    total_patients, alerts, all_appts, patients, stage_rows = await gather_sessions(
+        read_patient_count, read_alerts, read_appointments,
+        lambda session: linked_patients_with_users(session, doctor.id),
+        read_stage_counts,
     )
-    all_appts = appts_res.scalars().all()
+
+    # 2. Alerts breakdown
+    critical_alerts = [a for a in alerts if a.severity_level in ["urgent", "emergency"]]
+
+    # 3. Scheduled appointments for today & upcoming (active linked patients only)
     today_appts = [a for a in all_appts if a.requested_date == today and a.status != "cancelled"]
 
     # 4. STRAW stage breakdown (active linked patients only)
-    stage_res = await db.execute(
-        select(PatientProfile.straw_stage, func.count(PatientProfile.id))
-        .join(PatientDoctorAccess, PatientDoctorAccess.patient_id == PatientProfile.id)
-        .where(
-            PatientDoctorAccess.doctor_id == doctor.id,
-            PatientDoctorAccess.status == "active",
-        )
-        .group_by(PatientProfile.straw_stage)
-    )
-    stages = {(row[0] or "unclassified").replace("_", " ").title(): row[1] for row in stage_res.all()}
+    stages = {(row[0] or "unclassified").replace("_", " ").title(): row[1] for row in stage_rows}
 
     return {
         "doctor_name": current_user.full_name,
@@ -440,7 +475,7 @@ async def get_doctor_overview(
             {
                 "id": a.id,
                 "patient_id": a.patient_id,
-                "patient_name": a.patient.user.full_name if a.patient and a.patient.user else "Patient",
+                "patient_name": patient_name_of(patients, a.patient_id),
                 "requested_date": str(a.requested_date),
                 "reason": a.reason,
                 "status": a.status,
