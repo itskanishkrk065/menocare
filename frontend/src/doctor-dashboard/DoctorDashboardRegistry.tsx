@@ -12,7 +12,8 @@ import {
   type DoctorWidgetGroup,
 } from './doctorWidgetRegistry';
 import { columnIndexToXPct } from '../dashboard/resizeConfig';
-import { DoctorWidgetRenderer, type DoctorDrillDown } from './DoctorWidgets';
+import type { DoctorDrillDown } from './DoctorWidgets';
+import { DoctorWidgetRenderer } from './lazy';
 import {
   DoctorWidgetSurface,
   DoctorWidgetHeader,

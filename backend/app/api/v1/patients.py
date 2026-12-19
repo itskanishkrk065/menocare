@@ -6,8 +6,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from sqlalchemy.orm import selectinload, joinedload
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.core.json_types import decode_json_if_serialized
 from backend.app.models import (
     User,
@@ -53,31 +53,63 @@ async def get_patient_profile(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves patient profile with linked doctor information, logging streak, and latest MRS score."""
-    # Find active doctor link if any
-    link_res = await db.execute(
-        select(PatientDoctorAccess)
-        .where(PatientDoctorAccess.patient_id == patient.id, PatientDoctorAccess.status == "active")
-        .options(selectinload(PatientDoctorAccess.doctor).selectinload(DoctorProfile.user))
+    today = date.today()
+
+    # The active doctor link, the check-in dates and the MRS answers do not depend on each
+    # other, so they are asked at the same time instead of one after the other. The link's
+    # doctor, and that doctor's user, follow the link in one SELECT (a lookup by primary key).
+    async def read_active_link(session: AsyncSession):
+        link = (await session.execute(
+            select(PatientDoctorAccess)
+            .where(PatientDoctorAccess.patient_id == patient.id, PatientDoctorAccess.status == "active")
+        )).scalars().first()
+        if link is None:
+            return None, None
+        doctor = (await session.execute(
+            select(DoctorProfile)
+            .where(DoctorProfile.id == link.doctor_id)
+            .options(joinedload(DoctorProfile.user, innerjoin=False))
+        )).scalars().first()
+        return link, doctor
+
+    async def read_checkin_dates(session: AsyncSession):
+        return (await session.execute(
+            select(Assessment.assessment_date)
+            .where(
+                Assessment.patient_id == patient.id,
+                Assessment.assessment_date <= today,
+            )
+            .distinct()
+        )).scalars().all()
+
+    async def read_mrs_answers(session: AsyncSession):
+        return (await session.execute(
+            select(
+                Assessment.id,
+                Assessment.assessment_date,
+                Response.question_code,
+                Response.intensity,
+            )
+            .join(Response, Response.assessment_id == Assessment.id)
+            .where(
+                Assessment.patient_id == patient.id,
+                Response.question_code.like("MRS_%"),
+            )
+            .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
+        )).all()
+
+    (active_link, active_link_doctor), checkin_date_rows, mrs_rows = await gather_sessions(
+        read_active_link, read_checkin_dates, read_mrs_answers
     )
-    active_link = link_res.scalars().first()
 
     doctor_name = None
     doctor_id = None
-    if active_link and active_link.doctor and active_link.doctor.user:
-        doctor_name = active_link.doctor.user.full_name
+    if active_link and active_link_doctor and active_link_doctor.user:
+        doctor_name = active_link_doctor.user.full_name
         doctor_id = active_link.doctor_id
 
     # Compute consecutive daily check-in streak ending today or yesterday
-    today = date.today()
-    dates_res = await db.execute(
-        select(Assessment.assessment_date)
-        .where(
-            Assessment.patient_id == patient.id,
-            Assessment.assessment_date <= today,
-        )
-        .distinct()
-    )
-    logged_dates = {d for d in dates_res.scalars().all() if d is not None}
+    logged_dates = {d for d in checkin_date_rows if d is not None}
 
     if today in logged_dates:
         cursor: Optional[date] = today
@@ -92,21 +124,6 @@ async def get_patient_profile(
         cursor -= timedelta(days=1)
 
     # Compute latest MRS score from latest MRS Assessment or surgical_history
-    mrs_assess_res = await db.execute(
-        select(
-            Assessment.id,
-            Assessment.assessment_date,
-            Response.question_code,
-            Response.intensity,
-        )
-        .join(Response, Response.assessment_id == Assessment.id)
-        .where(
-            Assessment.patient_id == patient.id,
-            Response.question_code.like("MRS_%"),
-        )
-        .order_by(Assessment.assessment_date.desc(), Assessment.completed_at.desc())
-    )
-    mrs_rows = mrs_assess_res.all()
     assess_mrs_score: Optional[int] = None
     assess_mrs_date: Optional[date] = None
     if mrs_rows:

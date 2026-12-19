@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -14,12 +14,13 @@ import type { DoctorDrillDown } from '../doctor-dashboard/DoctorWidgets';
 import { PatientDirectoryView } from '../components/doctor/PatientDirectoryView';
 import { ConsultationsHub } from '../components/doctor/ConsultationsHub';
 import { DiagnosticsHub } from '../components/doctor/DiagnosticsHub';
-import { PatientProfileView } from '../components/doctor/PatientProfileView';
 import { ScheduleMeetingModal } from '../components/doctor/ScheduleMeetingModal';
 import { DoctorChatHub } from '../components/doctor/DoctorChatHub';
 import { DoctorSettingsView } from '../components/doctor/DoctorSettingsView';
 import { DoctorCommandPalette } from '../components/doctor/DoctorCommandPalette';
 import { DoctorBottomNav } from '../components/navigation/DoctorBottomNav';
+import { useIsMobile } from '../mobile/useIsMobile';
+import { DoctorMobileShell, HomeScreen, PatientsScreen, QueueScreen } from '../mobile/doctor/lazyDoctor';
 import {
   PortalNavigationShell,
   type PortalNavLayout,
@@ -28,6 +29,16 @@ import {
 import { AnimatedOverlay, PageTransitionContainer, useToast } from '../components/shared';
 import { useDoctorPreferences } from '../utils/doctorPreferences';
 import { runCircularRevealTransition, type ThemeTransitionOrigin } from '../utils/themeManager';
+
+// A patient's record is large and brings the charting library; it loads when a patient is opened.
+const PatientRecord = lazy(() =>
+  import('../components/doctor/PatientProfileView').then((module) => ({ default: module.PatientProfileView }))
+);
+const LazyPatientRecord: React.FC<React.ComponentProps<typeof PatientRecord>> = (props) => (
+  <Suspense fallback={<div aria-hidden="true" className="rounded-2xl bg-[var(--surface-secondary, #eff2f0)] animate-pulse min-h-[320px]" />}>
+    <PatientRecord {...props} />
+  </Suspense>
+);
 
 interface DoctorDashboardProps {
   user: any;
@@ -70,6 +81,9 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
   const [messageThreads, setMessageThreads] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dataVersion, setDataVersion] = useState(0);
+  const isMobile = useIsMobile();
+  // Phones only: whether the queue (the raised middle button) is showing.
+  const [mobileQueueOpen, setMobileQueueOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [lastPatientContext, setLastPatientContext] = useState<{ id: string; name: string } | null>(() => {
@@ -93,6 +107,16 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
   const [directoryDrill, setDirectoryDrill] = useState<DoctorDrillDown | null>(null);
   const [consultDrillFilter, setConsultDrillFilter] = useState<string | undefined>(undefined);
 
+  // Phones slide between tabs and pages in their own frame, so there the switch is applied at
+  // once; the desktop keeps its circular reveal.
+  const reveal = useCallback(
+    (apply: () => void, origin?: ThemeTransitionOrigin) => {
+      if (isMobile) apply();
+      else runCircularRevealTransition(apply, origin);
+    },
+    [isMobile]
+  );
+
   const syncUrlHash = useCallback((tab: DoctorTabId, patientId: string | null) => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams();
@@ -103,7 +127,8 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
     }
     const nextHash = params.toString() ? `#${params.toString()}` : '';
     if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, '', nextHash || window.location.pathname + window.location.search);
+      // Keeps what history already holds for this entry (the phone frame notes open pages there).
+      window.history.replaceState(window.history.state, '', nextHash || window.location.pathname + window.location.search);
     }
   }, []);
 
@@ -140,12 +165,12 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
       };
 
       if (isPageChange) {
-        runCircularRevealTransition(applySwitch);
+        reveal(applySwitch);
       } else {
         applySwitch();
       }
     },
-    [syncUrlHash]
+    [syncUrlHash, reveal]
   );
 
   const setSelectedPatientId = useCallback(
@@ -397,20 +422,26 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
           // ignore
         }
       }
-      runCircularRevealTransition(() => {
-        setSelectedPatientId(pid);
-      }, origin);
+      reveal(
+        () => {
+          setSelectedPatientId(pid);
+        },
+        origin
+      );
     },
-    [setSelectedPatientId, patients]
+    [setSelectedPatientId, patients, reveal]
   );
 
   const closePatientProfile = useCallback(
     (origin?: ThemeTransitionOrigin) => {
-      runCircularRevealTransition(() => {
-        setSelectedPatientId(null);
-      }, origin);
+      reveal(
+        () => {
+          setSelectedPatientId(null);
+        },
+        origin
+      );
     },
-    [setSelectedPatientId]
+    [setSelectedPatientId, reveal]
   );
 
   const openScheduleModal = (patientId?: string) => {
@@ -446,9 +477,70 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  // Phones get their own frame (tab bar, pages that slide in); everything else keeps this shell.
+  const Shell = (isMobile ? DoctorMobileShell : PortalNavigationShell) as unknown as React.FC<any>;
+  const openPatient = patients.find((p) => String(p.id || p.patient_id) === String(selectedPatientId));
+  const mobileOnly = isMobile
+    ? {
+        activeTab,
+        queueOpen: mobileQueueOpen,
+        onQueueOpenChange: setMobileQueueOpen,
+        activePatientId: selectedPatientId,
+        activePatientName: String(openPatient?.full_name || 'Patient'),
+        onClosePatient: () => closePatientProfile(),
+        refreshKey: dataVersion,
+        patients,
+        badges: {
+          patients: patients.length,
+          schedule: overviewData?.today_appointments_count || null,
+          messages: unreadMessagesCount > 0 ? unreadMessagesCount : null,
+          queue: criticalCount,
+        },
+        mobileViews: {
+          overview: (
+            <HomeScreen
+              doctorName={doctorProfile?.full_name || user?.full_name || overviewData?.doctor_name}
+              clinicName={doctorProfile?.clinic_name || overviewData?.clinic_name}
+              overviewData={overviewData}
+              alerts={alerts}
+              patients={patients}
+              appointments={appointments}
+              isLoading={isLoading}
+              onSelectPatient={(pid) => openPatientProfile(pid)}
+              onAcknowledgeAlert={handleAcknowledgeAlert}
+              onNavigate={(tab) => setActiveTab(tab as DoctorTabId)}
+              onOpenQueue={() => setMobileQueueOpen(true)}
+              onOpenScheduleModal={(pid) => openScheduleModal(pid)}
+              onRefresh={() => loadAllData(true)}
+            />
+          ),
+          queue: (
+            <QueueScreen
+              refreshKey={dataVersion}
+              patients={patients}
+              onNavigate={(tab) => setActiveTab(tab as DoctorTabId)}
+              onSelectPatient={(pid) => openPatientProfile(pid)}
+            />
+          ),
+          patients: (
+            <PatientsScreen
+              patients={patients}
+              alerts={alerts}
+              appointments={appointments}
+              isLoading={isLoading}
+              onSelectPatient={(pid) => openPatientProfile(pid)}
+              onOpenScheduleModal={(pid) => openScheduleModal(pid)}
+              onRefresh={() => loadAllData(true)}
+            />
+          ),
+        },
+      }
+    : {};
+
   return (
     <div className="w-full min-h-screen text-[var(--text-primary)] pb-24 lg:pb-8">
-      <PortalNavigationShell
+      <Shell
+        {...mobileOnly}
         navItems={navItems}
         activeId={selectedPatientId ? 'patients' : activeTab}
         onSelect={(id) => setActiveTab(id as DoctorTabId)}
@@ -471,7 +563,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
           pageKey={selectedPatientId ? `patient:${selectedPatientId}` : activeTab}
         >
         {selectedPatientId ? (
-          <PatientProfileView
+          <LazyPatientRecord
             patientId={selectedPatientId}
             patientsList={patients}
             refreshKey={dataVersion}
@@ -597,7 +689,7 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
           </>
         )}
         </PageTransitionContainer>
-      </PortalNavigationShell>
+      </Shell>
 
       {/* Quick Jump Command Palette (Cmd+K) */}
       <DoctorCommandPalette
@@ -671,16 +763,18 @@ export const DoctorDashboard: React.FC<DoctorDashboardProps> = ({ user, onLogout
         }}
       />
 
-      {/* Unified 5-Slot Mobile Bottom Navigation + More Drawer */}
-      <DoctorBottomNav
-        activeTab={selectedPatientId ? 'patients' : activeTab}
-        isViewingPatient={Boolean(selectedPatientId)}
-        onSelectTab={(tab) => setActiveTab(tab)}
-        onOpenSchedule={() => openScheduleModal()}
-        criticalAlertsCount={criticalCount}
-        patientsCount={patients.length}
-        appointmentsCount={overviewData?.today_appointments_count || 0}
-      />
+      {/* Interim phone navigation for the desktop layout, which only shows below the lg breakpoint. */}
+      {!isMobile && (
+        <DoctorBottomNav
+          activeTab={selectedPatientId ? 'patients' : activeTab}
+          isViewingPatient={Boolean(selectedPatientId)}
+          onSelectTab={(tab) => setActiveTab(tab)}
+          onOpenSchedule={() => openScheduleModal()}
+          criticalAlertsCount={criticalCount}
+          patientsCount={patients.length}
+          appointmentsCount={overviewData?.today_appointments_count || 0}
+        />
+      )}
     </div>
   );
 };

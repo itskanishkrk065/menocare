@@ -1,13 +1,15 @@
 """Database engine and async session configuration."""
 
 import logging
+import time
 import os
 import socket
-from typing import AsyncGenerator
+import asyncio
+from typing import AsyncGenerator, Optional
 from urllib.parse import urlparse, urlunparse, parse_qs
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy import event, text
 from backend.app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -112,12 +114,16 @@ engine = create_async_engine(
     normalized_url,
     echo=False,
     connect_args=engine_connect_args,
-    pool_pre_ping=True,
     # With a remote database a new connection costs hundreds of milliseconds, so the pool is
-    # larger than the default and connections are recycled before a pooler drops them.
+    # larger than the default and the tasks below keep the connections alive and checked.
+    #
+    # The pool's own connection check is off on purpose. It runs before every single use and
+    # costs three round trips (about 140 ms) on a remote database, which every request paid.
+    # Connections are instead checked when they have been sitting idle (``ensure_pool_fresh``),
+    # which is the only time one can have been dropped.
+    pool_pre_ping=False,
     pool_size=10,
     max_overflow=20,
-    pool_recycle=1800,
 )
 
 async_session_maker = async_sessionmaker(
@@ -130,43 +136,116 @@ async_session_maker = async_sessionmaker(
 async def gather_sessions(*queries):
     """Runs independent read queries at the same time, each on its own connection.
 
-    With a remote database one round trip costs about 200 ms, so five queries run one after the
-    other take a second. Run together they take one round trip. Each argument is an async
+    With a remote database one round trip costs about 50 ms, so six queries run one after the
+    other take over 700 ms. Run together they take about 55 ms. Each argument is an async
     function that takes a session and returns a result; results come back in the same order.
-    Write nothing through these sessions: callers keep their own session for writes.
+
+    These sessions only read. Each runs on a connection that does not open a transaction, which
+    saves the two round trips a transaction costs. Write nothing through them: callers keep
+    their own session for writes.
     """
     import asyncio
 
     async def run_one(query):
-        async with async_session_maker() as session:
-            return await query(session)
+        async with engine.connect() as connection:
+            await connection.execution_options(isolation_level="AUTOCOMMIT")
+            async with AsyncSession(bind=connection) as session:
+                return await query(session)
 
     if not queries:
         return []
+    await ensure_pool_fresh()
     return list(await asyncio.gather(*(run_one(query) for query in queries)))
 
 
-async def keep_pool_warm(interval_seconds: float = 25.0, connections: int = 4) -> None:
-    """Keeps a few connections open to the database so no request pays for a cold one.
+# -------------------------------------------------------------------------------------------
+# Connection health: checked after idle, not before every use
+# -------------------------------------------------------------------------------------------
 
-    The first query on a cold connection to a remote database can take about two seconds
-    (TLS, pooler, authentication). This runs forever; start it as a background task.
+POOL_IDLE_CHECK_SECONDS = 30.0
+
+# The wall clock, not the monotonic one: on some systems the monotonic clock stands still
+# while the machine sleeps, and a sleep is exactly when connections get dropped.
+_last_activity = time.time()
+_pool_checked_at = time.time()
+_pool_check_task: Optional["asyncio.Task[None]"] = None
+
+
+def mark_activity() -> None:
+    """Called whenever a request needs the database; the warm-up only runs while the app is in use."""
+    global _last_activity
+    _last_activity = time.time()
+
+
+def _note_disconnect(context) -> None:
+    """A connection found dead while in use: make the next request check all the others."""
+    if getattr(context, "is_disconnect", False):
+        global _pool_checked_at
+        _pool_checked_at = 0.0
+
+
+event.listen(engine.sync_engine, "handle_error", _note_disconnect)
+
+
+async def _check_one_pooled_connection() -> None:
+    """Borrows one idle connection and asks it something.
+
+    A connection that was dropped while idle fails here, where nobody is waiting on it, and is
+    thrown away. The next request that needs a connection gets a fresh one instead of that one.
+    """
+    connection = await engine.connect()
+    try:
+        await connection.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001 - any failure means the connection is not usable
+        await connection.invalidate()
+        logging.getLogger("menocare.database").debug("Dropped an unusable database connection", exc_info=True)
+    finally:
+        await connection.close()
+
+
+async def _touch_pool() -> None:
+    pool = engine.pool
+    idle = max(0, pool.size() - pool.checkedout())
+    if idle:
+        await asyncio.gather(*(_check_one_pooled_connection() for _ in range(idle)), return_exceptions=True)
+
+
+async def ensure_pool_fresh(*, force: bool = False) -> None:
+    """Checks the pooled connections if they have been idle for a while.
+
+    The first request after a quiet period, and the keep-warm task while the app is in use,
+    make every idle connection prove it is alive. Requests that arrive during normal activity
+    pay nothing: a connection can only have been dropped while nobody was using it.
+    """
+    global _pool_checked_at, _pool_check_task
+    if engine.dialect.name != "postgresql":
+        return  # a local SQLite file has no connections to drop
+    now = time.time()
+    if not force and now - _pool_checked_at < POOL_IDLE_CHECK_SECONDS:
+        return
+    if _pool_check_task is None or _pool_check_task.done():
+        _pool_check_task = asyncio.get_running_loop().create_task(_touch_pool())
+    await asyncio.shield(_pool_check_task)
+    _pool_checked_at = time.time()
+
+
+async def keep_pool_warm(interval_seconds: float = 25.0) -> None:
+    """Keeps connections open to the database while the app is in use, so no request pays for a cold one.
+
+    The first query on a cold connection to a remote database can take about two seconds (TLS,
+    pooler, authentication). This runs forever; start it as a background task. It stops touching
+    the database after ten minutes without a request, so a database that sleeps when idle can.
     """
     import asyncio
 
     while True:
+        await asyncio.sleep(interval_seconds)
+        if time.time() - _last_activity > ACTIVE_WINDOW_SECONDS:
+            continue
         try:
-            await asyncio.gather(*(
-                (lambda: _touch())() for _ in range(connections)
-            ))
+            await ensure_pool_fresh(force=True)
         except Exception:  # noqa: BLE001 - a failed warm-up is logged and tried again later
             logging.getLogger("menocare.database").debug("Pool warm-up failed", exc_info=True)
-        await asyncio.sleep(interval_seconds)
-
-
-async def _touch() -> None:
-    async with async_session_maker() as session:
-        await session.execute(text("SELECT 1"))
 
 
 async def ensure_schema_migrations(conn) -> None:
@@ -203,6 +282,8 @@ async def ensure_schema_migrations(conn) -> None:
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Dependency that yields an async database session."""
+    mark_activity()
+    await ensure_pool_fresh()
     async with async_session_maker() as session:
         try:
             yield session

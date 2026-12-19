@@ -15,6 +15,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { useIsMobile } from '../../mobile/useIsMobile';
+import { PhoneMoreButton } from './PhoneMoreButton';
 import {
   OpenCanvasHeader,
   MonogramAvatar,
@@ -143,6 +145,35 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
   onOpenScheduleModal,
 }) => {
   const toast = useToast();
+  // The phone frame has no bottom bar with a "+ Schedule" button of its own.
+  const isMobile = useIsMobile();
+  // The frame gives a scroll area only to pages it opens itself. Shown as a tab, this section
+  // scrolls inside the space the frame leaves it; the space is measured, not assumed, because
+  // what the frame puts above the section (padding, a banner) can change.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!isMobile || !el) return;
+    const fit = () => {
+      const view = el.closest('.mc-mob-view');
+      if (!view) return;
+      let above = 0;
+      for (let node: HTMLElement | null = el; node && node !== view; node = node.offsetParent as HTMLElement | null) {
+        above += node.offsetTop;
+      }
+      el.style.height = `${Math.max(240, view.clientHeight - above)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    // The frame's wrapper changes height when something is added above the section.
+    const watched = el.parentElement?.parentElement ?? null;
+    const observer = watched && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    if (watched) observer?.observe(watched);
+    return () => {
+      window.removeEventListener('resize', fit);
+      observer?.disconnect();
+    };
+  }, [isMobile]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -375,7 +406,11 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
   );
 
   return (
-    <div className="space-y-5 w-full">
+    <div
+      ref={rootRef}
+      // On a phone: a scroll area of its own (sized above), with room for the floating tab bar.
+      className={`space-y-5 w-full ${isMobile ? 'overflow-y-auto overscroll-contain pb-28' : ''}`}
+    >
       {/* Open-Canvas Header with KPI Chips & Schedule CTA */}
       <OpenCanvasHeader
         title="Consultations"
@@ -392,15 +427,23 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
           </div>
         }
         actions={
-          // Mobile relies on the DoctorBottomNav centered "+ Schedule" FAB — show this only on lg+
-          <button
-            type="button"
-            onClick={() => onOpenScheduleModal()}
-            className="hidden lg:inline-flex h-10 items-center gap-1.5 px-5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[13px] font-semibold transition-colors mc-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Schedule</span>
-          </button>
+          <>
+            {/* Below lg the desktop layout relies on the DoctorBottomNav "+ Schedule" button. The phone
+                frame has none, so there this header button is the one way to schedule a visit. */}
+            <button
+              type="button"
+              onClick={() => onOpenScheduleModal()}
+              className={`${isMobile ? 'inline-flex' : 'hidden lg:inline-flex'} h-10 items-center gap-1.5 px-5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[13px] font-semibold transition-colors mc-press cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]`}
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Schedule</span>
+            </button>
+            {/* The frame shows this section without a bar, so the "More" menu lives in this header,
+                at the right end as on every other screen. */}
+            <span className="ml-auto inline-flex">
+              <PhoneMoreButton />
+            </span>
+          </>
         }
       />
 
@@ -603,7 +646,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
                             </StatusPill>
                           </div>
                           <p className="text-[12.5px] text-[var(--text-secondary)] flex items-center gap-1.5">
-                            <span className="tabular-nums text-[var(--text-muted)]">
+                            <span className="tabular-nums text-[var(--text-muted)] shrink-0 whitespace-nowrap">
                               {dateStr || 'Date pending'}
                             </span>
                             <span className="text-[var(--card-border)]">·</span>
@@ -791,7 +834,7 @@ export const ConsultationsHub: React.FC<ConsultationsHubProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenScheduleModal()}
-                      className="font-semibold text-[var(--primary)] hover:underline cursor-pointer"
+                      className="font-semibold text-[var(--primary)] hover:underline cursor-pointer shrink-0 whitespace-nowrap text-right"
                     >
                       + Schedule
                     </button>

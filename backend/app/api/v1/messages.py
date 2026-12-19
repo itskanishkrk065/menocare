@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 
 from backend.app.core.config import settings
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
     User,
     PatientProfile,
@@ -23,7 +23,12 @@ from backend.app.models import (
     MessageAttachment,
     DoctorConversationState,
 )
-from backend.app.api.deps import get_current_user
+from backend.app.api.deps import get_current_user, patient_profile_of, doctor_profile_of
+from backend.app.api.v1.panel_reads import (
+    active_links,
+    alerts_of,
+    linked_patients_with_users,
+)
 
 router = APIRouter()
 
@@ -99,8 +104,8 @@ async def get_messages(
     target_doctor_id: Optional[str] = None
 
     if current_user.role == "patient":
-        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalar_one_or_none()
+        # The profile was read together with the user; the thread's doctor link and messages follow on the same session.
+        patient = await patient_profile_of(db, current_user)
         if not patient:
             raise HTTPException(status_code=404, detail="Patient profile not found.")
         target_patient_id = patient.id
@@ -117,8 +122,8 @@ async def get_messages(
         target_doctor_id = link.doctor_id
 
     elif current_user.role == "doctor":
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        # The profile was read together with the user; the link check and messages follow on the same session.
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             raise HTTPException(status_code=404, detail="Doctor profile not found.")
         if not patient_id:
@@ -221,36 +226,40 @@ async def list_doctor_threads(
     if current_user.role != "doctor":
         raise HTTPException(status_code=403, detail="Only physicians can list clinical inbox threads.")
 
-    d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-    doctor = d_res.scalar_one_or_none()
+    # The profile was read together with the user; the links, messages and states follow on the same session.
+    doctor = await doctor_profile_of(db, current_user)
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor profile not found.")
 
-    links_res = await db.execute(
-        select(PatientDoctorAccess)
-        .where(
-            PatientDoctorAccess.doctor_id == doctor.id,
-            PatientDoctorAccess.status == "active",
-        )
-        .options(
-            selectinload(PatientDoctorAccess.patient).selectinload(PatientProfile.user),
-            selectinload(PatientDoctorAccess.patient).selectinload(PatientProfile.alerts),
-        )
-    )
-    links = links_res.scalars().all()
+    # The links (followed by the alerts of their patients on the same connection), the patients
+    # behind them (each with its user, in one SELECT), the doctor's messages (with their
+    # attachments) and the conversation states do not depend on each other, so they are asked at
+    # the same time instead of one after the other. The alerts are selected by the links'
+    # patient ids, which is the statement the alerts relationship was loaded with.
+    async def read_links_and_alerts(session: AsyncSession):
+        links = await active_links(session, doctor.id)
+        return links, await alerts_of(session, list(dict.fromkeys(link.patient_id for link in links)))
 
-    msgs_res = await db.execute(
-        select(PatientDoctorMessage)
-        .where(PatientDoctorMessage.doctor_id == doctor.id)
-        .options(selectinload(PatientDoctorMessage.attachments))
-        .order_by(PatientDoctorMessage.created_at.desc())
-    )
-    all_msgs = msgs_res.scalars().all()
+    async def read_messages(session: AsyncSession):
+        return (await session.execute(
+            select(PatientDoctorMessage)
+            .where(PatientDoctorMessage.doctor_id == doctor.id)
+            .options(selectinload(PatientDoctorMessage.attachments))
+            .order_by(PatientDoctorMessage.created_at.desc())
+        )).scalars().all()
 
-    states_res = await db.execute(
-        select(DoctorConversationState).where(DoctorConversationState.doctor_id == doctor.id)
+    async def read_states(session: AsyncSession):
+        return (await session.execute(
+            select(DoctorConversationState).where(DoctorConversationState.doctor_id == doctor.id)
+        )).scalars().all()
+
+    (links, alerts_by_patient), patients, all_msgs, states = await gather_sessions(
+        read_links_and_alerts,
+        lambda session: linked_patients_with_users(session, doctor.id),
+        read_messages,
+        read_states,
     )
-    state_map = {s.patient_id: s for s in states_res.scalars().all()}
+    state_map = {s.patient_id: s for s in states}
 
     last_msg_by_patient = {}
     unread_by_patient = {}
@@ -262,13 +271,13 @@ async def list_doctor_threads(
 
     threads = []
     for link in links:
-        p = link.patient
-        if not p or not p.user:
+        patient = patients.get(link.patient_id)
+        if patient is None or patient.user is None:
             continue
-        pid = p.id
+        pid = patient.id
         last_m = last_msg_by_patient.get(pid)
         st = state_map.get(pid)
-        unack_alerts = [a for a in (p.alerts or []) if not a.is_acknowledged_by_doctor]
+        unack_alerts = [a for a in alerts_by_patient.get(pid, []) if not a.is_acknowledged_by_doctor]
         has_priority = any(
             str(a.severity_level or "").lower() in ("urgent", "emergency", "high")
             for a in unack_alerts
@@ -278,9 +287,9 @@ async def list_doctor_threads(
 
         threads.append({
             "patient_id": pid,
-            "full_name": p.user.full_name,
-            "age": (date.today().year - p.birth_year) if p.birth_year else None,
-            "straw_stage": p.straw_stage.replace("_", " ").title() if p.straw_stage else "Unspecified",
+            "full_name": patient.user.full_name,
+            "age": (date.today().year - patient.birth_year) if patient.birth_year else None,
+            "straw_stage": patient.straw_stage.replace("_", " ").title() if patient.straw_stage else "Unspecified",
             "has_priority": has_priority,
             "unacknowledged_alerts_count": len(unack_alerts),
             "unread_count": unread_count,

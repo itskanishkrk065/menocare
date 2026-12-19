@@ -9,6 +9,8 @@ import {
   Calendar,
   Pencil,
   RefreshCw,
+  ArrowLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
@@ -23,6 +25,17 @@ import {
   TOGGLE_SPRING,
   useMotionReduced,
 } from '../shared';
+import { useIsMobile } from '../../mobile/useIsMobile';
+import { CheckInPhoneSteps } from '../../mobile/patient/CheckInSteps';
+import { buildCheckInSteps, forwardLabel, useCheckInStepper, type CheckInStep } from '../../mobile/patient/CheckInStepper';
+import {
+  nextBleedingAnswer,
+  nextChoiceAnswer,
+  nextLikertAnswer,
+  nextTextAnswer,
+  steppedFrequencyAnswer,
+} from '../../mobile/patient/checkInAnswers';
+import { PrimaryButton, SecondaryButton } from '../../mobile/patient/ui';
 
 const LIKERT_SEVERITY_STYLES: Record<
   number,
@@ -71,7 +84,8 @@ interface InteractiveCheckInModalProps {
   onSuccess: (newAlerts?: any[]) => void;
 }
 
-interface AdaptiveQuestion {
+/** One question of the adaptive session, as the session API sends it (also read by the phone steps). */
+export interface AdaptiveQuestion {
   code: string;
   category: 'core' | 'rotating' | 'adaptive';
   domain?: string;
@@ -107,6 +121,9 @@ const BLEEDING_OPTIONS: { value: 'none' | 'spotting' | 'light' | 'normal' | 'hea
  */
 const SESSION_NOTES_KEY = '_additional_notes';
 
+/** The step list while the questions are not shown as steps (desktop, or nothing loaded yet). */
+const NO_STEPS: CheckInStep[] = [{ kind: 'review' }];
+
 export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = ({
   isOpen,
   onClose,
@@ -129,6 +146,8 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const [draftStatus, setDraftStatus] = useState<string | null>(null);
   const [additionalNotes, setAdditionalNotes] = useState<string>('');
   const reduced = useMotionReduced();
+  // On a phone the form becomes steps, one question at a time (see mobile/patient/CheckInSteps).
+  const isPhone = useIsMobile();
 
   const openedAtRef = useRef<number>(Date.now());
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -335,6 +354,17 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
   const totalBaseCount = baseQuestions.length || 13;
   const allBaseAnswered = baseQuestions.length === 13 && answeredBaseCount === 13;
 
+  const phoneSteps = useMemo<CheckInStep[]>(
+    () => (isPhone ? buildCheckInSteps(baseQuestions, adaptiveQuestions) : NO_STEPS),
+    [isPhone, baseQuestions, adaptiveQuestions]
+  );
+  const stepper = useCheckInStepper(
+    phoneSteps,
+    isPhone && isOpen && questions.length > 0 && !isLoading && !isReadOnly,
+    isQuestionAnswered
+  );
+  const phoneAtReview = stepper.atReview || isReadOnly;
+
   const updateAnswer = (code: string, value: any, syncDraft: boolean = true) => {
     if (!isEditable) return;
     const nextAnswers = { ...answersRef.current, [code]: value };
@@ -358,7 +388,33 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
     setError(null);
     setDraftStatus(null);
     openedAtRef.current = Date.now();
+    stepper.restart();
     bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /** Confirmed symptoms from the voice/text describer are appended to the note, once. */
+  const handleSymptomsConfirmed = (confirmed: any[]) => {
+    if (isReadOnly) return;
+    if (!Array.isArray(confirmed) || confirmed.length === 0) return;
+    const labels = Array.from(
+      new Set(
+        confirmed
+          .map((item: any) =>
+            typeof item === 'string'
+              ? item.trim()
+              : String(item?.category_name || item?.name || item?.label || item?.category_code || '').trim()
+          )
+          .filter(Boolean)
+      )
+    );
+    if (labels.length === 0) return;
+    const summaryLine = `Confirmed symptoms: ${labels.join(', ')}`;
+    updateNotes((() => {
+      const trimmed = notesRef.current.trim();
+      if (!trimmed) return summaryLine;
+      if (trimmed.includes(summaryLine)) return notesRef.current;
+      return `${trimmed}\n${summaryLine}`;
+    })());
   };
 
   const handleDiscardEditing = () => {
@@ -394,6 +450,13 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
       setError(
         `Please answer all 13 base questions before submitting (${answeredBaseCount} of ${totalBaseCount} completed).`
       );
+      // On a phone the review is a long list: go straight to the first question without an answer.
+      if (isPhone) {
+        const firstOpen = phoneSteps.findIndex(
+          (step) => step.kind === 'question' && !step.followUp && !isQuestionAnswered(step.question)
+        );
+        if (firstOpen >= 0) stepper.editFromReview(firstOpen);
+      }
       return;
     }
 
@@ -485,16 +548,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     aria-pressed={selected}
                     whileTap={!isEditable || reduced ? undefined : { scale: 0.94 }}
                     onClick={() => {
-                      updateAnswer(q.code, {
-                        ...(typeof ans === 'object' && ans !== null ? ans : {}),
-                        intensity: opt.level,
-                        frequency_count:
-                          typeof ans === 'object' && ans !== null && ans.frequency_count !== undefined
-                            ? ans.frequency_count
-                            : opt.level > 0
-                            ? 1
-                            : 0,
-                      });
+                      updateAnswer(q.code, nextLikertAnswer(ans, opt.level));
                     }}
                     className={`relative px-1 py-2.5 min-h-[48px] rounded-xl border text-center flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                       selected
@@ -542,10 +596,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     whileTap={!isEditable || reduced ? undefined : { scale: 0.9 }}
                     aria-label={`Decrease ${q.frequency_label || 'episodes'}`}
                     onClick={() =>
-                      updateAnswer(q.code, {
-                        ...ans,
-                        frequency_count: Math.max(0, (ans?.frequency_count || 0) - 1),
-                      })
+                      updateAnswer(q.code, steppedFrequencyAnswer(ans, -1))
                     }
                     className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
                   >
@@ -560,10 +611,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     whileTap={!isEditable || reduced ? undefined : { scale: 0.9 }}
                     aria-label={`Increase ${q.frequency_label || 'episodes'}`}
                     onClick={() =>
-                      updateAnswer(q.code, {
-                        ...ans,
-                        frequency_count: (ans?.frequency_count || 0) + 1,
-                      })
+                      updateAnswer(q.code, steppedFrequencyAnswer(ans, 1))
                     }
                     className="min-w-[36px] min-h-[36px] sm:min-w-[30px] sm:min-h-[30px] rounded-lg bg-[var(--card-bg)] border border-[var(--border-subtle)] font-bold text-[var(--text-primary)] cursor-pointer disabled:cursor-default"
                   >
@@ -589,10 +637,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   aria-pressed={selected}
                   whileTap={!isEditable || reduced ? undefined : { scale: 0.94 }}
                   onClick={() => {
-                    updateAnswer(q.code, {
-                      bleeding_status: opt.value,
-                      intensity: 0,
-                    });
+                    updateAnswer(q.code, nextBleedingAnswer(opt.value));
                   }}
                   className={`relative px-1 py-2.5 min-h-[48px] rounded-xl border text-[10.5px] sm:text-xs leading-tight font-medium transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default ${
                     selected
@@ -632,7 +677,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   aria-pressed={selected}
                   whileTap={!isEditable || reduced ? undefined : { scale: 0.95 }}
                   onClick={() =>
-                    updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
+                    updateAnswer(q.code, nextChoiceAnswer(opt), false)
                   }
                   className={`relative min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
@@ -671,7 +716,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   aria-pressed={selected}
                   whileTap={!isEditable || reduced ? undefined : { scale: 0.95 }}
                   onClick={() =>
-                    updateAnswer(q.code, { text_response: opt, intensity: 0 }, false)
+                    updateAnswer(q.code, nextChoiceAnswer(opt), false)
                   }
                   className={`relative min-h-[40px] px-5 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
                     selected
@@ -701,7 +746,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
             disabled={!isEditable}
             value={typeof ans === 'object' && ans !== null ? ans?.text_response || '' : ans || ''}
             onChange={(e) =>
-              updateAnswer(q.code, { text_response: e.target.value, intensity: 0 }, false)
+              updateAnswer(q.code, nextTextAnswer(e.target.value), false)
             }
             placeholder={isReadOnly ? 'Not provided' : 'Describe briefly...'}
             className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[var(--card-bg)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default"
@@ -837,7 +882,8 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                 </span>
               )}
             </div>
-            {!isLoading && (
+            {/* On a phone each step shows its own progress line */}
+            {!isLoading && !isPhone && (
               <div className="space-y-1.5 pt-0.5">
                 <p className="text-xs font-semibold text-[var(--primary)] tabular-nums inline-flex items-center gap-1.5 flex-wrap">
                   {answeredBaseCount === totalBaseCount && totalBaseCount > 0 && (
@@ -940,8 +986,9 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   </div>
                 )}
 
-                {/* Completed-session notice: read-only summary or explicit update mode */}
-                {isCompletedSession && (
+                {/* Completed-session notice: read-only summary or explicit update mode.
+                    On a phone it sits on the review step only, so a question keeps the whole screen. */}
+                {isCompletedSession && (!isPhone || phoneAtReview) && (
                   <div
                     role="status"
                     className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -981,6 +1028,31 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   </div>
                 )}
 
+                {isPhone ? (
+                  <CheckInPhoneSteps
+                    /* A saved check-in opens on its summary; the steps start once the patient chooses to edit. */
+                    step={isReadOnly ? NO_STEPS[0] : stepper.step}
+                    index={stepper.index}
+                    steps={phoneSteps}
+                    baseCount={baseQuestions.length}
+                    followUpCount={adaptiveQuestions.length}
+                    answeredBaseCount={answeredBaseCount}
+                    totalBaseCount={totalBaseCount}
+                    answers={answers}
+                    isEditable={isEditable}
+                    isReadOnly={isReadOnly}
+                    returnToReview={stepper.returnToReview}
+                    onScheduleAdvance={stepper.scheduleAdvance}
+                    onEditFromReview={stepper.editFromReview}
+                    onAnswer={updateAnswer}
+                    isQuestionAnswered={isQuestionAnswered}
+                    additionalNotes={additionalNotes}
+                    onNotesChange={updateNotes}
+                    onSymptomsConfirmed={handleSymptomsConfirmed}
+                    options={{ likert: LIKERT_OPTIONS, bleeding: BLEEDING_OPTIONS, severity: LIKERT_SEVERITY_STYLES }}
+                  />
+                ) : (
+                <>
                 {/* Section 1: 7 Fixed Core Questions */}
                 <section className="space-y-3" aria-label="Daily Core Questions">
                   <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2">
@@ -1048,35 +1120,7 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                   {!isReadOnly && (
                     <SymptomVoiceTextInput
                       disabled={isReadOnly}
-                      onConfirmed={(confirmed) => {
-                        if (isReadOnly) return;
-                        if (!Array.isArray(confirmed) || confirmed.length === 0) return;
-                        const labels = Array.from(
-                          new Set(
-                            confirmed
-                              .map((item: any) =>
-                                typeof item === 'string'
-                                  ? item.trim()
-                                  : String(
-                                      item?.category_name ||
-                                        item?.name ||
-                                        item?.label ||
-                                        item?.category_code ||
-                                        ''
-                                    ).trim()
-                              )
-                              .filter(Boolean)
-                          )
-                        );
-                        if (labels.length === 0) return;
-                        const summaryLine = `Confirmed symptoms: ${labels.join(', ')}`;
-                        updateNotes((() => {
-                          const trimmed = notesRef.current.trim();
-                          if (!trimmed) return summaryLine;
-                          if (trimmed.includes(summaryLine)) return notesRef.current;
-                          return `${trimmed}\n${summaryLine}`;
-                        })());
-                      }}
+                      onConfirmed={handleSymptomsConfirmed}
                     />
                   )}
                   <textarea
@@ -1092,6 +1136,8 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
                     className="w-full px-3 py-2 rounded-xl bg-[var(--surface-tint)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)] disabled:cursor-default"
                   />
                 </section>
+                </>
+                )}
               </>
             )}
           </div>
@@ -1102,8 +1148,34 @@ export const InteractiveCheckInModal: React.FC<InteractiveCheckInModalProps> = (
               className="px-4 sm:px-6 pt-2.5 sm:pt-3.5 bg-[var(--surface-tint)] border-t border-[var(--border-hairline)] flex flex-row items-center justify-between gap-2 shrink-0"
               style={{ paddingBottom: 'calc(0.625rem + env(safe-area-inset-bottom, 0px))' }}
             >
-              {footerSecondaryButton}
-              {footerPrimaryButton}
+              {isPhone && !phoneAtReview ? (
+                /* One question at a time: Back (or Save & Exit on the first) and Next, or Skip while empty. */
+                <>
+                  {stepper.index === 0 ? (
+                    footerSecondaryButton
+                  ) : (
+                    <SecondaryButton onClick={stepper.back} aria-label={stepper.returnToReview ? 'Back to the review' : 'Back to the previous question'}>
+                      <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                      Back
+                    </SecondaryButton>
+                  )}
+                  {forwardLabel(stepper.step, isQuestionAnswered) === 'Skip' ? (
+                    <SecondaryButton className="flex-1" onClick={stepper.advance}>
+                      Skip
+                    </SecondaryButton>
+                  ) : (
+                    <PrimaryButton className="flex-1" onClick={stepper.advance}>
+                      Next
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </PrimaryButton>
+                  )}
+                </>
+              ) : (
+                <>
+                  {footerSecondaryButton}
+                  {footerPrimaryButton}
+                </>
+              )}
             </div>
           )}
         </form>

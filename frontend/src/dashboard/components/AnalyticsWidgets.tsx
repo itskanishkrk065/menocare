@@ -9,9 +9,11 @@ import {
   getMoodEnergyMetrics,
   getCycleMetrics,
 } from '../dashboardMetrics';
-import { OverviewBurdenChart } from '../../components/patient/OverviewBurdenChart';
-import { SymptomTrendsChart } from '../../components/patient/SymptomTrendsChart';
-import { SymptomDistributionDonut } from '../../components/patient/SymptomDistributionDonut';
+import {
+  OverviewBurdenChart,
+  SymptomDistributionDonut,
+  SymptomTrendsChart,
+} from '../../components/shared/charts/lazy';
 import { RankedSymptomBreakdown } from '../../components/patient/RankedSymptomBreakdown';
 import { DirectionChip } from './OverviewWidgets';
 import { OVERVIEW_COLORS } from '../../theme/overviewTokens';

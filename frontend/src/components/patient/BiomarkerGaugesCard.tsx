@@ -611,6 +611,68 @@ function resolvePatientBiomarker(
   };
 }
 
+function newestFirst(reports: NormalizedReport[]): NormalizedReport[] {
+  return [...reports].sort((a, b) =>
+    String(b.report_date || b.created_at || '').localeCompare(String(a.report_date || a.created_at || ''))
+  );
+}
+
+/** The latest reading of each marker: verified reports first, then pending ones for the rest. */
+function latestReadings(sortedReports: NormalizedReport[]): ResolvedPatientBiomarker[] {
+  const byKey = new Map<string, ResolvedPatientBiomarker>();
+
+  // First pass: verified reports (newest first)
+  for (const report of sortedReports) {
+    if (report.status !== 'verified') continue;
+    for (const analyte of report.analytes || []) {
+      const resolved = resolvePatientBiomarker(analyte, report);
+      if (!Number.isFinite(resolved.value)) continue;
+      if (!byKey.has(resolved.key)) {
+        byKey.set(resolved.key, resolved);
+      }
+    }
+  }
+
+  // Second pass: pending reports for analytes not yet covered by a verified report
+  for (const report of sortedReports) {
+    if (report.status === 'verified') continue;
+    for (const analyte of report.analytes || []) {
+      const resolved = resolvePatientBiomarker(analyte, report);
+      if (!Number.isFinite(resolved.value)) continue;
+      if (!byKey.has(resolved.key)) {
+        byKey.set(resolved.key, resolved);
+      }
+    }
+  }
+
+  return Array.from(byKey.values());
+}
+
+/**
+ * Counts for a glance somewhere else (the Care tab): the same panels and the same markers this
+ * card lists, so the two can never disagree. It counts; it judges nothing.
+ */
+export function summarizeLabReports(input: any[]): {
+  panels: number;
+  verifiedPanels: number;
+  pendingPanels: number;
+  markers: number;
+  verifiedMarkers: number;
+  flaggedMarkers: number;
+} {
+  const reports = normalizeLabDataInput(input || []);
+  const readings = latestReadings(newestFirst(reports));
+  const verifiedPanels = reports.filter((report) => report.status === 'verified').length;
+  return {
+    panels: reports.length,
+    verifiedPanels,
+    pendingPanels: reports.length - verifiedPanels,
+    markers: readings.length,
+    verifiedMarkers: readings.filter((marker) => marker.isVerified).length,
+    flaggedMarkers: readings.filter((marker) => marker.isAbnormal).length,
+  };
+}
+
 export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({
   labData,
   onUploadLab,
@@ -689,38 +751,14 @@ export const BiomarkerGaugesCard: React.FC<BiomarkerGaugesCardProps> = ({
   }, [reports]);
 
   // Extract latest reading per biomarker, preferring verified readings first
-  const latestBiomarkers = useMemo<ResolvedPatientBiomarker[]>(() => {
-    const byKey = new Map<string, ResolvedPatientBiomarker>();
-
-    // First pass: verified reports (newest first)
-    for (const report of sortedReports) {
-      if (report.status !== 'verified') continue;
-      for (const analyte of report.analytes || []) {
-        const resolved = resolvePatientBiomarker(analyte, report);
-        if (!Number.isFinite(resolved.value)) continue;
-        if (!byKey.has(resolved.key)) {
-          byKey.set(resolved.key, resolved);
-        }
-      }
-    }
-
-    // Second pass: pending reports for analytes not yet covered by a verified report
-    for (const report of sortedReports) {
-      if (report.status === 'verified') continue;
-      for (const analyte of report.analytes || []) {
-        const resolved = resolvePatientBiomarker(analyte, report);
-        if (!Number.isFinite(resolved.value)) continue;
-        if (!byKey.has(resolved.key)) {
-          byKey.set(resolved.key, resolved);
-        }
-      }
-    }
-
-    return Array.from(byKey.values()).sort((a, b) => {
-      if (a.isAbnormal !== b.isAbnormal) return a.isAbnormal ? -1 : 1;
-      return a.canonicalName.localeCompare(b.canonicalName);
-    });
-  }, [sortedReports]);
+  const latestBiomarkers = useMemo<ResolvedPatientBiomarker[]>(
+    () =>
+      latestReadings(sortedReports).sort((a, b) => {
+        if (a.isAbnormal !== b.isAbnormal) return a.isAbnormal ? -1 : 1;
+        return a.canonicalName.localeCompare(b.canonicalName);
+      }),
+    [sortedReports]
+  );
 
   const verifiedBiomarkerCount = useMemo(
     () => latestBiomarkers.filter((m) => m.isVerified).length,

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Video, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../../api/client';
+import { useIsMobile } from '../../mobile/useIsMobile';
 import { ModalShell, useToast } from '../shared';
 import { getLocalTodayISO } from '../shared/calendar/MenoCalendarGrid';
 import { buildTelehealthRoomUrl } from '../../utils/doctorPreferences';
@@ -26,6 +27,9 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
   onScheduled,
 }) => {
   const toast = useToast();
+  // iOS zooms the page into any field under 16px. The frame sizes its own fields; this modal sits outside it.
+  const isMobile = useIsMobile();
+  const fieldText = isMobile ? 'text-[16px]' : 'text-[13px]';
   const [patientId, setPatientId] = useState<string>(
     defaultPatientId || (patients.length > 0 ? patients[0].patient_id || patients[0].id : '')
   );
@@ -135,7 +139,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               id="doc-appt-patient"
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
-              className="w-full h-11 bg-[var(--input)] border border-[var(--card-border)] rounded-xl px-3.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none"
+              className={`w-full h-11 bg-[var(--input)] border border-[var(--card-border)] rounded-xl px-3.5 ${fieldText} text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none`}
             >
               {patients.map((p) => {
                 const pid = p.patient_id || p.id;
@@ -160,7 +164,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
                 required
                 value={dateStr}
                 onChange={(e) => setDateStr(e.target.value)}
-                className="w-full h-11 pl-10 pr-3.5 bg-[var(--input)] border border-[var(--card-border)] rounded-xl text-[13px] text-[var(--text-primary)] tabular-nums focus:border-[var(--primary)] focus:outline-none"
+                className={`w-full h-11 pl-10 pr-3.5 bg-[var(--input)] border border-[var(--card-border)] rounded-xl ${fieldText} text-[var(--text-primary)] tabular-nums focus:border-[var(--primary)] focus:outline-none`}
               />
             </div>
           </div>
@@ -175,7 +179,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full p-3.5 bg-[var(--input)] border border-[var(--card-border)] rounded-xl text-[13px] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none"
+              className={`w-full p-3.5 bg-[var(--input)] border border-[var(--card-border)] rounded-xl ${fieldText} text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none`}
             />
           </div>
 
@@ -190,7 +194,7 @@ export const ScheduleMeetingModal: React.FC<ScheduleMeetingModalProps> = ({
               required
               value={meetingLink}
               onChange={(e) => setMeetingLink(e.target.value)}
-              className="w-full h-11 px-3.5 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-xl text-[12.5px] text-[var(--text-primary)] font-mono focus:border-[var(--primary)] focus:outline-none"
+              className={`w-full h-11 px-3.5 bg-[var(--surface-secondary)] border border-[var(--card-border)] rounded-xl ${isMobile ? 'text-[16px]' : 'text-[12.5px]'} text-[var(--text-primary)] font-mono focus:border-[var(--primary)] focus:outline-none`}
             />
             <p className="mt-1.5 text-[11.5px] text-[var(--text-muted)] leading-relaxed">
               Pre-filled from your telehealth URL template (Settings → Clinical Defaults) for the selected patient.

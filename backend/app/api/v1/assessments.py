@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
     User, PatientProfile, Assessment, Response, BleedingRecord, AnomalyAlert,
     PatientDoctorAccess, DoctorProfile, LabReport, LabAnalyte, AuditLog, PatientMedication,
@@ -267,20 +267,27 @@ async def get_check_in_history(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves patient's longitudinal symptom history for calendar and logs."""
-    assessments_res = await db.execute(
-        select(Assessment)
-        .where(Assessment.patient_id == patient.id)
-        .order_by(Assessment.assessment_date.desc())
-        .options(selectinload(Assessment.responses))
-    )
-    assessments = assessments_res.scalars().all()
+    # Check-ins and bleeding records do not depend on each other, so they are asked at the same
+    # time instead of one after the other; each round trip to a remote database costs about
+    # 100 ms. The answers of each check-in are selected by the check-ins' ids, so they follow the
+    # check-ins on the same connection.
+    async def read_assessments(session: AsyncSession):
+        return (await session.execute(
+            select(Assessment)
+            .where(Assessment.patient_id == patient.id)
+            .order_by(Assessment.assessment_date.desc())
+            .options(selectinload(Assessment.responses))
+        )).scalars().all()
 
-    bleeding_res = await db.execute(
-        select(BleedingRecord)
-        .where(BleedingRecord.patient_id == patient.id)
-        .order_by(BleedingRecord.record_date.desc())
-    )
-    bleeding_map = {b.record_date: b for b in bleeding_res.scalars().all()}
+    async def read_bleeding(session: AsyncSession):
+        return (await session.execute(
+            select(BleedingRecord)
+            .where(BleedingRecord.patient_id == patient.id)
+            .order_by(BleedingRecord.record_date.desc())
+        )).scalars().all()
+
+    assessments, bleeding_records = await gather_sessions(read_assessments, read_bleeding)
+    bleeding_map = {b.record_date: b for b in bleeding_records}
 
     history = []
     for a in assessments:

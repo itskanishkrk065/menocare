@@ -18,6 +18,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { api } from '../../api/client';
+import { useIsMobile } from '../../mobile/useIsMobile';
+import { PhoneMoreButton } from './PhoneMoreButton';
 import { ModalShell, MonogramAvatar, SegmentedControl, useToast } from '../shared';
 import {
   MessageThread,
@@ -116,6 +118,8 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
   compactEmbedded = false,
 }) => {
   const toast = useToast();
+  // The composer is one line tall: on a phone its placeholder is kept short (the header names the patient).
+  const isMobile = useIsMobile();
   const [doctorPrefs] = useDoctorPreferences();
   const chatTemplates = doctorPrefs.chatTemplates;
 
@@ -815,7 +819,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
           quickTemplates={chatTemplates}
           quickTemplatesTitle="Clinical Templates"
           enableEmoji
-          placeholder={`Message ${activeThread?.full_name || 'patient'}…`}
+          placeholder={isMobile ? 'Message…' : `Message ${activeThread?.full_name || 'patient'}…`}
         />
       </div>
     );
@@ -848,17 +852,22 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setNewMsgSearch('');
-                setShowNewMessageModal(true);
-              }}
-              className="min-h-[40px] px-3.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>New</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMsgSearch('');
+                  setShowNewMessageModal(true);
+                }}
+                className="min-h-[40px] px-3.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--text-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--ring-soft)]"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>New</span>
+              </button>
+              {/* The frame shows this inbox without a bar, so the "More" menu lives in this header,
+                  at the right end as on every other screen. */}
+              <PhoneMoreButton />
+            </div>
           </div>
 
           {/* Search Input */}
@@ -995,11 +1004,17 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
 
-                <MonogramAvatar name={activeThread.full_name} size="md" />
+                {/* On a phone the avatar gives its room to the name, which needs it more. */}
+                {!isMobile && <MonogramAvatar name={activeThread.full_name} size="md" />}
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-[15.5px] font-semibold text-[var(--text-primary)] truncate">
+                    {/* Who the conversation is with: on a phone the name wraps rather than being cut off. */}
+                    <h3
+                      className={`text-[15.5px] font-semibold text-[var(--text-primary)] ${
+                        isMobile ? 'line-clamp-2 break-words leading-snug' : 'truncate'
+                      }`}
+                    >
                       {activeThread.full_name}
                     </h3>
                     {activeThread.is_pinned && (
@@ -1228,7 +1243,7 @@ export const DoctorChatHub: React.FC<DoctorChatHubProps> = ({
               quickTemplates={chatTemplates}
               quickTemplatesTitle="Clinical Templates"
               enableEmoji
-              placeholder={`Message ${activeThread.full_name}…`}
+              placeholder={isMobile ? 'Message…' : `Message ${activeThread.full_name}…`}
             />
           </>
         ) : (

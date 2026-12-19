@@ -5,6 +5,7 @@ evidence-linked rules, deduplicates tasks, tracks review states, and supports
 clinician tier overrides with full audit traceability.
 """
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any, Tuple
@@ -505,9 +506,36 @@ class PatientPrioritisationService:
         mode = triage_mode()
         today = date.today()
         patient_ids = [link.patient_id for link in links]
-        # Six reads for the whole panel, at the same time, instead of six per patient.
-        evidence = await cls._load_evidence(db, patient_ids, doctor_id, today)
-        evidence_map = await load_triage_evidence(db, patient_ids, today)
+        # Six reads for the whole panel, at the same time, instead of six per patient. The stored
+        # triage evidence is one more read of the same kind, so it is asked next to them on its
+        # own connection and shares their round trip. The existing tasks are asked at the same
+        # time too, but on the request's own session: they are updated and committed below, and a
+        # row from another session would not be.
+        async def read_stored_evidence():
+            return (await gather_sessions(
+                lambda session: load_triage_evidence(session, patient_ids, today)
+            ))[0]
+
+        async def read_existing_tasks():
+            # One query for every task of this doctor instead of one per patient. When a patient
+            # has legacy duplicate tasks, the first row per patient in descending updated_at order
+            # is kept, which is the row the per-patient lookup returned.
+            task_rows = (await db.execute(
+                select(DoctorPrioritisationTask)
+                .where(
+                    DoctorPrioritisationTask.doctor_id == doctor_id,
+                    DoctorPrioritisationTask.patient_id.in_(patient_ids),
+                )
+                .order_by(DoctorPrioritisationTask.updated_at.desc())
+            )).scalars().all()
+            task_by_patient: Dict[str, DoctorPrioritisationTask] = {}
+            for task_row in task_rows:
+                task_by_patient.setdefault(task_row.patient_id, task_row)
+            return task_by_patient
+
+        evidence, evidence_map, task_by_patient = await asyncio.gather(
+            cls._load_evidence(db, patient_ids, doctor_id, today), read_stored_evidence(), read_existing_tasks()
+        )
         missing_snapshot: List[str] = []
 
         for link in links:
@@ -537,15 +565,7 @@ class PatientPrioritisationService:
                 eval_result = unified_evaluation
 
             # Check if task already exists (ordered deterministically so legacy duplicates never crash)
-            existing_task_res = await db.execute(
-                select(DoctorPrioritisationTask)
-                .where(
-                    DoctorPrioritisationTask.doctor_id == doctor_id,
-                    DoctorPrioritisationTask.patient_id == patient_id,
-                )
-                .order_by(DoctorPrioritisationTask.updated_at.desc())
-            )
-            task = existing_task_res.scalars().first()
+            task = task_by_patient.get(patient_id)
 
             effective_tier = eval_result["tier"]
             has_emergency_rf = bool(eval_result.get("has_emergency_or_red_flag_alert"))

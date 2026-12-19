@@ -36,6 +36,7 @@ import {
   Line,
 } from 'recharts';
 import { api } from '../../api/client';
+import { useIsMobile } from '../../mobile/useIsMobile';
 import type { PatientOverviewResponse, ReportingPeriodDays } from '../../types/patientOverview';
 import {
   convertBiomarkerReading,
@@ -43,7 +44,7 @@ import {
   type DoctorSoapTemplate,
   type LabUnitSystem,
 } from '../../utils/doctorPreferences';
-import { SymptomTrendsChart } from '../patient/SymptomTrendsChart';
+import { SymptomTrendsChart } from '../shared/charts/lazy';
 import { HrtProtocolAdvisor } from './HrtProtocolAdvisor';
 import { TelehealthConsultationRoom } from './TelehealthConsultationRoom';
 import { ClinicalStatePanel } from '../shared/clinical/ClinicalStatePanel';
@@ -320,6 +321,8 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
   const [carePlanSubTab, setCarePlanSubTab] = useState<CarePlanSubTab>('soap');
 
   const [isTelehealthLiveOpen, setIsTelehealthLiveOpen] = useState(false);
+  // On a phone the record's name wraps (up to three lines) rather than being cut off.
+  const isMobile = useIsMobile();
   const [isDetailsDrawerOpen, setIsDetailsDrawerOpen] = useState(false);
   const [mobileActionsMenuOpen, setMobileActionsMenuOpen] = useState(false);
 
@@ -1386,7 +1389,11 @@ export const PatientProfileView: React.FC<PatientProfileViewProps> = ({
             <div className="flex items-center gap-3 min-w-0">
               <MonogramAvatar name={patientName} size="md" />
               <div className="min-w-0">
-                <h1 className="font-serif text-[22px] font-normal text-[var(--text-primary)] leading-tight truncate">
+                <h1
+                  className={`font-serif text-[22px] font-normal text-[var(--text-primary)] leading-tight ${
+                    isMobile ? 'line-clamp-3 break-words' : 'truncate'
+                  }`}
+                >
                   {patientName}
                 </h1>
                 <div className="text-[12px] text-[var(--text-muted)] truncate mt-0.5 tabular-nums">

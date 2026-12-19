@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.api.deps import get_current_user, get_current_patient
 from backend.app.models import (
     User,
@@ -205,20 +205,29 @@ async def list_saved_insights(
     if item_type:
         stmt = stmt.where(PatientSavedInsight.item_type == item_type)
     stmt = stmt.order_by(PatientSavedInsight.saved_at.desc())
-    res = await db.execute(stmt)
-    items = list(res.scalars().all())
+    # The saved items and the alert and report ids they are checked against do not depend on
+    # each other, so they are asked at the same time instead of one after the other.
+    async def read_items(session: AsyncSession):
+        return (await session.execute(stmt)).scalars().all()
+
+    async def read_alert_ids(session: AsyncSession):
+        return (await session.execute(
+            select(AnomalyAlert.id).where(AnomalyAlert.patient_id == patient.id)
+        )).scalars().all()
+
+    async def read_report_ids(session: AsyncSession):
+        return (await session.execute(
+            select(ClinicalReport.id).where(ClinicalReport.patient_id == patient.id)
+        )).scalars().all()
+
+    item_rows, alert_id_rows, report_id_rows = await gather_sessions(
+        read_items, read_alert_ids, read_report_ids
+    )
+    items = list(item_rows)
 
     # Verify availability of referenced clinical records gracefully without duplicating data
-    alert_ids = {
-        (await db.execute(select(AnomalyAlert.id).where(AnomalyAlert.patient_id == patient.id))).scalars().all()
-        if False
-        else None
-    }
-    _ = alert_ids
-    alerts_res = await db.execute(select(AnomalyAlert.id).where(AnomalyAlert.patient_id == patient.id))
-    valid_alerts = set(alerts_res.scalars().all())
-    reports_res = await db.execute(select(ClinicalReport.id).where(ClinicalReport.patient_id == patient.id))
-    valid_reports = set(reports_res.scalars().all())
+    valid_alerts = set(alert_id_rows)
+    valid_reports = set(report_id_rows)
 
     out: list[SavedInsightResponse] = []
     for item in items:

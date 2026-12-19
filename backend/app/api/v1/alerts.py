@@ -5,15 +5,15 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-from backend.app.core.database import get_db
+from backend.app.core.database import gather_sessions, get_db
 from backend.app.models import (
     User, PatientProfile, DoctorProfile, AnomalyAlert, AppointmentRequest, PatientDoctorAccess
 )
 from backend.app.schemas import (
     AnomalyAlertResponse, AppointmentRequestCreate, AppointmentRequestResponse
 )
-from backend.app.api.deps import get_current_user
+from backend.app.api.deps import get_current_user, patient_profile_of, doctor_profile_of
+from backend.app.api.v1.panel_reads import linked_patients_with_users, patient_name_of
 
 router = APIRouter()
 
@@ -25,8 +25,8 @@ async def list_alerts(
 ):
     """Retrieves anomaly and red-flag alerts for the current patient or doctor."""
     if current_user.role == "patient":
-        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalars().first()
+        # The profile was read together with the user, so the alerts below are the only other round trip.
+        patient = await patient_profile_of(db, current_user)
         if not patient:
             return []
 
@@ -38,8 +38,7 @@ async def list_alerts(
         return res.scalars().all()
 
     elif current_user.role == "doctor":
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             return []
 
@@ -184,8 +183,8 @@ async def list_appointments(
 ):
     """Lists appointments for either the patient or the attending doctor."""
     if current_user.role == "patient":
-        p_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
-        patient = p_res.scalars().first()
+        # The profile was read together with the user, so the appointments below are the only other round trip.
+        patient = await patient_profile_of(db, current_user)
         if not patient:
             return []
 
@@ -210,8 +209,7 @@ async def list_appointments(
         ]
 
     elif current_user.role == "doctor":
-        d_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
-        doctor = d_res.scalars().first()
+        doctor = await doctor_profile_of(db, current_user)
         if not doctor:
             return []
 
@@ -219,21 +217,28 @@ async def list_appointments(
             PatientDoctorAccess.doctor_id == doctor.id,
             PatientDoctorAccess.status == "active",
         )
-        res = await db.execute(
-            select(AppointmentRequest)
-            .where(
-                AppointmentRequest.doctor_id == doctor.id,
-                AppointmentRequest.patient_id.in_(active_patient_ids),
-            )
-            .order_by(AppointmentRequest.created_at.desc())
-            .options(selectinload(AppointmentRequest.patient).selectinload(PatientProfile.user))
+        # The appointments and the patients they name do not depend on each other, so they are
+        # asked at the same time instead of one after the other. Each patient's user comes in the
+        # same SELECT as the patient (panel_reads.linked_patients_with_users).
+        async def read_appointments(session: AsyncSession):
+            return (await session.execute(
+                select(AppointmentRequest)
+                .where(
+                    AppointmentRequest.doctor_id == doctor.id,
+                    AppointmentRequest.patient_id.in_(active_patient_ids),
+                )
+                .order_by(AppointmentRequest.created_at.desc())
+            )).scalars().all()
+
+        appts, patients = await gather_sessions(
+            read_appointments,
+            lambda session: linked_patients_with_users(session, doctor.id),
         )
-        appts = res.scalars().all()
         return [
             {
                 "id": a.id,
                 "patient_id": a.patient_id,
-                "patient_name": a.patient.user.full_name if a.patient and a.patient.user else "Patient",
+                "patient_name": patient_name_of(patients, a.patient_id),
                 "requested_date": a.requested_date,
                 "reason": a.reason,
                 "status": a.status,
